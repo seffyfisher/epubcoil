@@ -3,7 +3,7 @@ import {matcher, matches} from "./find";
 import {DOMParser as PMParser} from "@tiptap/pm/model";
 import {closeHistory} from "@tiptap/pm/history";
 const chapterStates = new Map();
-import { all, get, save, persist, removeBook, removeChapter } from "./storage";
+import { all, get, save, persist, versions, snapshot, removeBook, removeChapter } from "./storage";
 import { esc, newBook, chapter, count, day, maqaf } from "./model";
 import { renderChapter } from "./chapter-render";
 import { Selection } from "@tiptap/pm/state";
@@ -216,6 +216,7 @@ async function create(file) {
       : [chapter(b.id)];
   b.order = cs.map((x) => x.id);
   await persist(b, cs);
+  if(file) await Promise.all(cs.map(ch=>snapshot(ch,"import")));
   books.push(b);
   chapters.push(...cs);
   navigator.storage?.persist?.().catch(() => {});
@@ -283,6 +284,7 @@ function openBook(b, ch) {
     update: ({ editor }) => {
       const old = count(c);
       c.html = editor.getHTML();
+      snapshot(c,"auto");
       let s = stats.find((x) => x.id === day());
       if (!s) {
         s = { id: day(), value: 0 };
@@ -628,13 +630,23 @@ function findPanel(wholeBook) {
     }
     if(!groups.length) results.textContent="לא נמצאו התאמות";
     $("#replace-all").disabled=!groups.length;
-    $("#replace-all").onclick=()=>{for(const [ch,rows] of groups) replace(ch,rows); if(c!==origin)openBook(book,origin);refresh();};
+    $("#replace-all").onclick=async ()=>{await Promise.all(groups.map(([ch])=>snapshot(ch,"replace")));for(const [ch,rows] of groups) replace(ch,rows); if(c!==origin)openBook(book,origin);refresh();};
   }
   for(const el of panel.querySelectorAll("input,select")) el.oninput=refresh;
   refresh(); $("#query").focus();
 }
+async function historyPanel(selected) {
+  const {wordDiff}=await import("./history");
+  const rows=(await versions(c.id)).sort((a,b)=>b.time-a.time);
+  const v=rows.find(x=>x.id===selected)||rows[0];
+  show("גרסאות הפרק",`<label>שם לגרסה (רשות)<input id="version-name"></label><button id="snapshot">שמור גרסה</button><div class="versions">${rows.map(x=>`<button data-version="${x.id}" aria-pressed="${v===x}"><b>${esc(x.name || ({auto:"שמירה אוטומטית",import:"ייבוא",restore:"לפני שחזור",replace:"לפני החלפה",manual:"גרסה שמורה"}[x.reason]))}</b> · ${new Date(x.time).toLocaleString("he-IL")} · ${count(x)} מילים · הפרש ${count(c)-count(x)}</button>`).join("")}</div>${v?`<h3>השוואה לנוסח הנוכחי</h3><div class="word-diff" dir="rtl">${wordDiff(v.html,c.html).map(([tag,t])=>`<${tag}>${esc(t)}</${tag}>`).join(" ")}</div><button id="restore">שחזור הגרסה</button>`:"<p>כאן יישמרו גרסאות הפרק</p>"}`);
+  $("#snapshot").onclick=async()=>{await snapshot(c,"manual",$("#version-name").value.trim());historyPanel();};
+  for(const el of panel.querySelectorAll("[data-version]")) el.onclick=()=>historyPanel(el.dataset.version);
+  if(v) $("#restore").onclick=async()=>{await snapshot(c,"restore");c.title=v.title;$("#chaptertitle").value=c.title;ed.commands.setContent(v.html);side();close();};
+}
 async function action(a) {
   switch (a) {
+    case "history": await historyPanel(); break;
     case "find": case "findbook": findPanel(a==="findbook"); break;
     case "library":
       library();
@@ -844,6 +856,7 @@ function openPalette() {
     [
       "עריכה",
       [
+        ["history","book-copy","היסטוריית גרסאות"],
         ["find","file-text","חיפוש והחלפה",mod+"+F"],
         ["bold", "bold", "מודגש", mod + "+B"],
         ["italic", "italic", "נטוי", mod + "+I"],

@@ -81,3 +81,7 @@ it("maps a Hebrew whole word back to its marked source", () => {
   const options={word:true,nikud:true};
   expect(matches("ושלום שָׁלוֹם",matcher("שלום",options),true).map(({from,to})=>[from,to])).toEqual([[6,13]]);
 });
+import {wordDiff} from "../src/history";
+it("diffs words in Hebrew reading order",()=>{
+ expect(wordDiff("א ב ג","א ד ג")).toEqual([["span","א"],["del","ב"],["ins","ד"],["span","ג"]]);
+});

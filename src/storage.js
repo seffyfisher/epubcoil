@@ -1,8 +1,9 @@
 import { openDB } from "idb";
-const db = await openDB("epubcoil.writer.v1", 1, {
+const db = await openDB("epubcoil.writer.v1", 2, {
   upgrade(db) {
     for (const name of ["books", "chapters", "assets", "stats"])
-      db.createObjectStore(name, { keyPath: "id" });
+      if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "id" });
+    db.createObjectStore("versions",{keyPath:"id"}).createIndex("chapter","chapter");
   },
 });
 export const all = (name) => db.getAll(name);
@@ -23,3 +24,18 @@ export async function removeBook(b) {
   await tx.done;
 }
 export const removeChapter = (id) => db.delete("chapters", id);
+export const versions = id => db.getAllFromIndex("versions","chapter",id);
+const lastAuto=new Map();
+export async function snapshot(ch, reason, name="") {
+  if(reason==="auto"){
+    if(Date.now()-(lastAuto.get(ch.id)||0)<600000)return;
+    lastAuto.set(ch.id,Date.now());
+  }
+  const entry={...ch,id:crypto.randomUUID(),chapter:ch.id,time:Date.now(),reason,name};
+  const tx=db.transaction("versions","readwrite"), store=tx.store;
+  const previous=(await store.index("chapter").getAll(ch.id)).sort((a,b)=>b.time-a.time);
+  if(reason==="auto" && previous.some(v=>v.reason==="auto" && entry.time-v.time<600000)) return;
+  await store.put(entry);
+  for(const old of previous.filter(v=>!v.name).slice(name?50:49)) await store.delete(old.id);
+  await tx.done;
+}

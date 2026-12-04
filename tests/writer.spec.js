@@ -274,3 +274,17 @@ test("replace repeated matches as one undo step", async ({page})=>{
   await body.press("Control+z");
   await expect(body).toHaveText("שלום שלום");
 });
+async function command(page, label){
+ await page.keyboard.press("Control+k");
+ await page.locator("#command-search").fill(label);
+ await page.locator("#command-search").press("Enter");
+}
+test("save and restore a named version",async({page})=>{
+ await page.goto("/writer/");await page.locator("[data-a=new]").first().click();
+ await page.locator(".tiptap").fill("נוסח ראשון");
+ await command(page,"גרסאות");await page.locator("#version-name").fill("טיוטה");await page.locator("#snapshot").click();
+ await expect(page.locator(".versions")).toContainText("טיוטה");
+ await page.locator("[data-a=close]").click();await page.locator(".tiptap").fill("נוסח אחר");
+ await command(page,"גרסאות");await page.locator("[data-version]").filter({hasText:"טיוטה"}).click();
+ await page.locator("#restore").click();await expect(page.locator(".tiptap")).toHaveText("נוסח ראשון");
+});
