@@ -8,8 +8,9 @@ mkdirSync(out + "/scale", { recursive: true });
 export const budgets = {
   importMs: 8000, ttfwMs: 2000, chapterOpenMs: 400, typingP95Ms: 50, typingP95SlowMs: 120,
   // One 60k-word chapter: the 400 ms safety save serializes the whole chapter,
-  // about 100 ms at 4x CPU. Splitting into chapters avoids it (see the 40-chapter run).
-  typingP95SlowLongChapterMs: 170,
+  // about 100-200 ms at 4x CPU depending on the machine. Splitting into chapters avoids it
+  // (see the 40-chapter run, held to typingP95SlowMs).
+  typingP95SlowLongChapterMs: 250,
   saveMs: 150, exportMs: 6000, heapMB: 200, idbMB: 60,
 };
 function makeBook() {
