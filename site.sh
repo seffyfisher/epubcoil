@@ -32,6 +32,13 @@ log "build hub"
 (cd "$WORK/hub" && npm ci --no-audit --no-fund --loglevel=error && npm run build)
 log "build writer"
 (cd "$WORK/writer" && npm ci --no-audit --no-fund --loglevel=error && npm run build)
+# Writer QA gate (unit + worker tests, Chromium QA suite: DOCX corpus with epubcheck,
+# core flows, scale budgets, data safety, axe; then DAISY Ace). SKIP_QA=1 to bypass.
+if [ "${SKIP_QA:-0}" != 1 ]; then
+  log "writer QA gate"
+  [ -x /workspace/qa-tools/node_modules/.bin/ace-puppeteer ] && export ACE_BIN=/workspace/qa-tools/node_modules/.bin/ace-puppeteer
+  (cd "$WORK/writer" && npm --prefix sync ci --no-audit --no-fund --loglevel=error && npm test && npm run qa:gate && npm run qa:ace && npm run build)
+fi
 
 log "assemble $OUT"
 rm -rf "$OUT"; mkdir -p "$OUT"

@@ -26,3 +26,8 @@ if git diff --cached --quiet; then echo "nothing changed"; else
 fi
 BUILT=$(python3 -c "import json;print(json.load(open('deploy.json'))['built'])")
 "$HERE/smoke.sh" https://epub.co.il "$BUILT"
+# Live QA: the core-flow matrix (Chromium, Firefox, WebKit, iPhone, Pixel) against production.
+WRITER_QA=${WRITER_QA:-/workspace/epubcoil-writer}
+if [ "${SKIP_QA:-0}" != 1 ] && [ -f "$WRITER_QA/playwright.qa.config.js" ]; then
+  (cd "$WRITER_QA" && npm run qa:prod)
+fi
