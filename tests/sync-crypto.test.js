@@ -79,3 +79,17 @@ it("enrolls a passkey wrapper while recovering on an additional device", async (
     ),
   ).toBe("ענן");
 });
+
+it("keeps both new chapters visible after concurrent book reorders", async () => {
+  const { mergeBook } = await import("../src/sync/merge.js");
+  const a = { title: "א", order: ["one", "two"] },
+    b = { title: "ב", order: ["three", "one"] };
+  expect(mergeBook(a, b, 1, 2)).toEqual({
+    title: "ב",
+    order: ["three", "one", "two"],
+  });
+  expect(mergeBook(a, b, 2, 1)).toEqual({
+    title: "א",
+    order: ["one", "two", "three"],
+  });
+});

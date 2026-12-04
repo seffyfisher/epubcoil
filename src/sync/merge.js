@@ -8,3 +8,14 @@ export function mergeChapter(local, remote, localTime, remoteTime) {
     localWins,
   };
 }
+
+// A concurrent rename or reorder must not hide chapters created on the other device.
+export function mergeBook(local, remote, localTime, remoteTime) {
+  const localWins = localTime > remoteTime;
+  const preferred = localWins ? local : remote;
+  const other = localWins ? remote : local;
+  return {
+    ...preferred,
+    order: [...new Set([...preferred.order, ...other.order])],
+  };
+}

@@ -1,6 +1,6 @@
 import { db, kinds, enqueue } from "../storage.js";
 import { encryptRecord, decryptRecord } from "./crypto.js";
-import { mergeChapter } from "./merge.js";
+import { mergeChapter, mergeBook } from "./merge.js";
 import { api, endpoint } from "./api.js";
 const stores = Object.fromEntries(
   Object.entries(kinds).map(([k, v]) => [v, k]),
@@ -193,6 +193,10 @@ async function accept(ac, r) {
         channel.postMessage({ conflict });
       }
       if (!merged.localWins) await out.delete(id);
+    } else if (store === "books" && local && remote) {
+      current = mergeBook(local, remote, dirty.updatedAt, r.updatedAt);
+      if (JSON.stringify(current) === JSON.stringify(remote))
+        await out.delete(id);
     } else if (dirty.updatedAt >= r.updatedAt) current = local;
     else await out.delete(id);
   }

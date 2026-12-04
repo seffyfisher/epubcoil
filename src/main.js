@@ -71,7 +71,12 @@ let books = await all("books"),
   notePos,
   urls = new Map(),
   toastTimer;
-for (const a of assets) urls.set(a.id, URL.createObjectURL(a.blob));
+function refreshCovers(){
+  for(const url of urls.values())URL.revokeObjectURL(url);
+  urls.clear();
+  for(const asset of assets)urls.set(asset.id,URL.createObjectURL(asset.blob));
+}
+refreshCovers();
 const current = () =>
   book.order.map((id) => chapters.find((x) => x.id === id)).filter(Boolean);
 const total = (b) =>
@@ -123,7 +128,7 @@ async function refreshBook(id,cloud=false) {
   const [bs,cs,ss,as]=await Promise.all(["books","chapters","stats","assets"].map(all));
   if(book && (id!==book.id || (writable && !cloud) || dirty))return;
   books=bs;chapters=cs;stats=ss;assets=as;
-  for(const a of assets){if(urls.has(a.id)) URL.revokeObjectURL(urls.get(a.id));urls.set(a.id,URL.createObjectURL(a.blob));}
+  refreshCovers();
   const b=book && books.find(x=>x.id===id);
   if(b && !chapters.some(x=>x.book===b.id))return;
   if(b)openBook(b,chapters.find(x=>x.id===c.id)||chapters.find(x=>x.book===b.id),cloud);
@@ -313,6 +318,9 @@ function metrics() {
   $("#chapterlabel").textContent = "פרק " + ordinal(book.order.indexOf(c.id));
 }
 function openBook(b, ch, remote=false) {
+  if(!ch&&!b.order.some(id=>chapters.some(item=>item.id===id))){
+    notify("הפרקים עדיין מסתנכרנים");return;
+  }
   flush();
   if (ed) chapterStates.set(c.id, {html:c.html, state:ed.state});
   ed?.destroy();
@@ -763,6 +771,9 @@ async function action(a) {
     case "history": await historyPanel(); break;
     case "find": case "findbook": findPanel(a==="findbook"); break;
     case "library":
+      await flush();
+      [books,chapters,assets,stats]=await Promise.all(["books","chapters","assets","stats"].map(all));
+      refreshCovers();
       library();
       break;
     case "new":
