@@ -110,3 +110,9 @@ it("computes sprint pace from elapsed time and net words",()=>{
   expect(sprintResult(0,120000,100,140)).toEqual({words:40,wpm:20});
   expect(sprintResult(0,1000,10,5)).toEqual({words:0,wpm:0});
 });
+it("serializes the writer's footnotes and semantic paragraph roles in cloud chapter JSON",async()=>{
+  const {chapterContentJSON}=await import("../src/editor.js");
+  const doc=chapterContentJSON('<p data-role="letter">דף<span data-note="הערה"></span></p>');
+  expect(doc.content[0].attrs.role).toBe("letter");
+  expect(doc.content[0].content[1]).toMatchObject({type:"footnote",attrs:{text:"הערה"}});
+});

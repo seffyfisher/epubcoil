@@ -130,9 +130,22 @@ async function refreshBook(id,cloud=false) {
   else library();
 }
 let remoteTimer;
+addEventListener("writer-before-remote",({detail})=>{if(book?.id===detail.book)detail.saves.push(flush())});
 addEventListener("writer-status",()=>{if($("#cloud-status"))$("#cloud-status").textContent=cloudStatus});
 addEventListener("writer-remote",({detail:id})=>{if(book&&book.id!==id)return;clearTimeout(remoteTimer);remoteTimer=setTimeout(()=>refreshBook(id,true),300)});
-addEventListener("writer-conflict",()=>{notify("נשמר עותק מתנגש");const el=$("#toast");const button=document.createElement("button");button.textContent="הצג";button.onclick=()=>historyPanel();el.append(button)});
+addEventListener("writer-conflict",({detail})=>{
+  notify("נשמר עותק מתנגש");
+  const button=document.createElement("button");button.textContent="הצג";
+  button.onclick=async()=>{
+    await flush();
+    const [target,ch]=await Promise.all([get("books",detail.book),get("chapters",detail.chapter)]);
+    if(!target||!ch)return;
+    books=await all("books");chapters=await all("chapters");
+    openBook(books.find(item=>item.id===target.id),chapters.find(item=>item.id===ch.id),true);
+    await historyPanel(detail.version);
+  };
+  (panel.open?panel.querySelector("[data-feedback]"):$("#toast")).append(button);
+});
 const lease=bookLease(applyRole,flush,refreshBook);
 function flush() {
   clearTimeout(timer);
@@ -334,7 +347,7 @@ function openBook(b, ch, remote=false) {
         s = { id: day(), value: 0 };
         stats.push(s);
       }
-      if(cloudStatus==="לא מחובר" && count(c)>=300 && !localStorage["writer-nudge-dismissed"] && !$("#cloud-nudge")){
+      if(cloudStatus==="לא מחובר" && stats.reduce((sum,entry)=>sum+(entry.value||0),0)+count(c)-old>=300 && !localStorage["writer-nudge-dismissed"] && !$("#cloud-nudge")){
         const line=document.createElement("div");line.id="cloud-nudge";line.innerHTML='<button data-a="account">רוצה גיבוי מוצפן בענן? זה לוקח דקה.</button><button aria-label="סגירה">×</button>';
         line.lastElementChild.onclick=()=>{localStorage["writer-nudge-dismissed"]="1";line.remove()};$(".desk").prepend(line);
       }
@@ -736,6 +749,8 @@ async function historyPanel(selected,cloud=false,loaded) {
   if(ac){$("#history-local").onclick=()=>historyPanel();$("#history-cloud").onclick=()=>historyPanel(null,true).catch(e=>notify(e.message))}
   $("#snapshot").onclick=async()=>{await snapshot(c,"manual",$("#version-name").value.trim());historyPanel();};
   for(const el of panel.querySelectorAll("[data-version]")) el.onclick=()=>historyPanel(el.dataset.version,cloud,rows);
+  $("#snapshot").disabled=!writable;
+  if(v)$("#restore").disabled=!writable;
   if(v) $("#restore").onclick=async()=>{await flush();await snapshot(c,"restore");c.title=v.title;c.html=v.html;mark();await flush();close();openBook(book,c,true);};
 }
 async function action(a) {

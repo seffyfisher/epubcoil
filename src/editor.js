@@ -1,39 +1,66 @@
-import { Editor, Node, Extension } from "@tiptap/core";
+import { Editor, Node, Extension, generateJSON } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Plugin } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { closeHistory } from "@tiptap/pm/history";
 import { smart, maqaf } from "./model";
-export function mountEditor(element, content, prefs, events) {
-  const note = Node.create({
-    name: "footnote",
-    group: "inline",
-    inline: true,
-    atom: true,
-    addAttributes() {
-      return { text: { default: "", parseHTML: (e) => e.dataset.note } };
-    },
-    parseHTML() {
-      return [{ tag: "span[data-note]" }];
-    },
-    renderHTML({ node }) {
-      return [
-        "span",
-        {
-          "data-note": node.attrs.text,
-          class: "footnote",
-          role: "button",
-          tabindex: "0",
-          "aria-label": "עריכת הערת שוליים",
+const note = Node.create({
+  name: "footnote",
+  group: "inline",
+  inline: true,
+  atom: true,
+  addAttributes() {
+    return { text: { default: "", parseHTML: (e) => e.dataset.note } };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-note]" }];
+  },
+  renderHTML({ node }) {
+    return [
+      "span",
+      {
+        "data-note": node.attrs.text,
+        class: "footnote",
+        role: "button",
+        tabindex: "0",
+        "aria-label": "עריכת הערת שוליים",
+      },
+      "",
+    ];
+  },
+});
+const paragraphRoles = Extension.create({
+  name: "paragraphRoles",
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["paragraph"],
+        attributes: {
+          role: {
+            default: null,
+            parseHTML: (el) => el.dataset.role || null,
+            renderHTML: (attrs) =>
+              attrs.role ? { "data-role": attrs.role } : {},
+          },
         },
-        "",
-      ];
-    },
-  });
+      },
+    ];
+  },
+});
+const manuscriptExtensions = [
+  StarterKit.configure({
+    heading: { levels: [2, 3] },
+    link: { openOnClick: false },
+  }),
+  note,
+  paragraphRoles,
+];
+export const chapterContentJSON = (html) =>
+  generateJSON(html, manuscriptExtensions);
+export function mountEditor(element, content, prefs, events) {
   const keyboard = Extension.create({
     name: "writing",
     priority: 200,
-    addGlobalAttributes(){return [{types:["paragraph"],attributes:{role:{default:null,parseHTML:el=>el.dataset.role||null,renderHTML:attrs=>attrs.role?{"data-role":attrs.role}:{}}}}];},
     addKeyboardShortcuts() {
       return {
         "Alt--": () => this.editor.commands.insertContent(maqaf),
@@ -114,14 +141,7 @@ export function mountEditor(element, content, prefs, events) {
   });
   return new Editor({
     element,
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [2, 3] },
-        link: { openOnClick: false },
-      }),
-      note,
-      keyboard,
-    ],
+    extensions: [...manuscriptExtensions, keyboard],
     content,
     editorProps: {
       attributes: {

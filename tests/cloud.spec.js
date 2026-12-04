@@ -75,6 +75,13 @@ test("recover on a second device, reconcile offline edits and restore an encrypt
   await q.locator("#command-search").fill("גרסאות");
   await q.locator("#command-search").press("Enter");
   await expect(q.locator(".versions")).toContainText("עותק מתנגש");
+  await q
+    .locator("[data-version]")
+    .filter({ hasText: "עותק מתנגש" })
+    .first()
+    .click();
+  await expect(q.locator(".word-diff")).toContainText("ראשון");
+  await expect(q.locator(".word-diff")).toContainText("שני");
   await q.locator("#history-cloud").click();
   await expect(q.locator(".versions")).toContainText("גרסת ענן");
   const previous = q
@@ -86,9 +93,32 @@ test("recover on a second device, reconcile offline edits and restore an encrypt
   await expect(q.locator(".word-diff")).toContainText("משותף");
   await q.locator("#restore").click();
   await expect(q.locator(".tiptap")).toHaveText("פרק משותף");
+  await expect(q.locator("#cloud-status")).toHaveText("מגובה", {
+    timeout: 15000,
+  });
   await q.screenshot({ path: screens + "/desktop-sync.png" });
   await q.setViewportSize({ width: 390, height: 844 });
   await q.screenshot({ path: screens + "/mobile-sync.png" });
   await a.context.close();
   await b.context.close();
+});
+
+test("local Worker validates access, size limits and email availability", async ({
+  request,
+}) => {
+  const base = "http://localhost:8793";
+  expect((await request.get(base + "/v1/me")).status()).toBe(401);
+  expect((await request.post(base + "/v1/auth/email")).status()).toBe(501);
+  expect(
+    (
+      await request.get(base + "/v1/config", {
+        headers: { Origin: "https://invalid.example" },
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await request.post(base + "/v1/push", { data: "a".repeat(4000001) })
+    ).status(),
+  ).toBe(413);
 });

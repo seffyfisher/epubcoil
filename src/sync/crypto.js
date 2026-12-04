@@ -77,8 +77,26 @@ export async function createVaultKey(prf, credentialId) {
   };
 }
 
-export async function recoverVaultKey(code, envelope) {
+export async function recoverVaultKey(code, envelope, savePasskeyWrap, prf) {
   const wrapper = await wrappingKey(code, decode(envelope.salt));
+  if (prf && savePasskeyWrap) {
+    const transient = await crypto.subtle.unwrapKey(
+      "raw",
+      decode(envelope.wrapped),
+      wrapper,
+      "AES-KW",
+      "AES-GCM",
+      true,
+      usage,
+    );
+    const wrapped = await crypto.subtle.wrapKey(
+      "raw",
+      transient,
+      await prfKey(prf),
+      "AES-KW",
+    );
+    await savePasskeyWrap(encode(wrapped));
+  }
   return crypto.subtle.unwrapKey(
     "raw",
     decode(envelope.wrapped),

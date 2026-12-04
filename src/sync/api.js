@@ -1,4 +1,5 @@
-const endpoint = import.meta.env.VITE_SYNC_URL || "https://sync.epub.co.il";
+export const endpoint =
+  import.meta.env.VITE_SYNC_URL || "https://sync.epub.co.il";
 export async function api(path, { token, method = "GET", body } = {}) {
   const headers = {};
   if (token) headers.Authorization = "Bearer " + token;
@@ -8,7 +9,15 @@ export async function api(path, { token, method = "GET", body } = {}) {
     headers,
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw new Error("בקשת הסנכרון נכשלה (" + res.status + ")");
+  if (!res.ok) {
+    const message =
+      {
+        401: "הכניסה פגה. אפשר להיכנס שוב עם מפתח הגישה.",
+        429: "הגיבוי יתחדש לאחר הפוגה קצרה.",
+        507: "מכסת הגיבוי בענן מלאה. העותק נשמר במכשיר.",
+      }[res.status] || "בקשת הסנכרון נכשלה (" + res.status + ")";
+    throw Object.assign(new Error(message), { status: res.status });
+  }
   return res.json();
 }
 export async function passkey(register, token) {
@@ -42,4 +51,8 @@ export async function passkey(register, token) {
     prf: cred.getClientExtensionResults().prf?.results?.first,
     credentialId: cred.id,
   };
+}
+
+export function requestEmailLink(email) {
+  return api("auth/email", { method: "POST", body: { email } });
 }

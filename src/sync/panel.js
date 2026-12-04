@@ -26,14 +26,15 @@ export async function accountPanel(show, notify) {
       }
     };
   }
-  async function unlock(session) {
+  async function unlock(session, enroll = false) {
     const envelope = await api("keys", session);
     if (envelope) {
       const wrapped = envelope.prfKeys?.[session.credentialId];
       if (wrapped && session.prf)
         return finish(session, await recoverWithPasskey(session.prf, wrapped));
       const remembered = await db.get("cloud", "device-key:" + session.user);
-      if (remembered) return finish(session, remembered);
+      if (remembered && (!enroll || !session.prf))
+        return finish(session, remembered);
       display(
         '<label>קוד שחזור<input id="recovery-input" dir="ltr" autocomplete="off"></label>' +
           button("unlock", "פתיחת הגיבוי"),
@@ -41,7 +42,20 @@ export async function accountPanel(show, notify) {
       bind("unlock", async () =>
         finish(
           session,
-          await recoverVaultKey($("#recovery-input").value, envelope),
+          await recoverVaultKey(
+            $("#recovery-input").value,
+            envelope,
+            (wrapped) =>
+              api("keys", {
+                ...session,
+                method: "PUT",
+                body: {
+                  credentialId: session.credentialId,
+                  prfWrapped: wrapped,
+                },
+              }),
+            session.prf,
+          ),
         ),
       );
     } else {
@@ -77,7 +91,7 @@ export async function accountPanel(show, notify) {
   const ac = await account();
   if (!ac) {
     display(
-      "<p>הגיבוי מוצפן במכשיר. אפשר לפתוח אותו במכשיר נוסף בעזרת מפתח גישה וקוד השחזור.</p>" +
+      "<p>כל כתבי היד במכשיר הזה יגובו לחשבון. הגיבוי מוצפן במכשיר. אפשר לפתוח אותו במכשיר נוסף בעזרת מפתח גישה וקוד השחזור.</p>" +
         button("register", "יצירת חשבון עם מפתח גישה") +
         button("login", "כניסה עם מפתח גישה") +
         '<div id="google-auth"></div>',
@@ -134,11 +148,19 @@ export async function accountPanel(show, notify) {
       await accountPanel(show, notify);
     });
     bind("add-passkey", async () => {
-      await passkey(true, ac.token);
-      await accountPanel(show, notify);
+      const added = await passkey(true, ac.token);
+      if (added.prf) await unlock(added, true);
+      else {
+        await api("auth/logout", { token: added.token, method: "POST" });
+        await accountPanel(show, notify);
+      }
     });
     bind("logout", async () => {
-      await api("auth/logout", { ...ac, method: "POST" });
+      try {
+        await api("auth/logout", { ...ac, method: "POST" });
+      } catch (e) {
+        if (e.status && e.status !== 401) throw e;
+      }
       await disconnect();
       await accountPanel(show, notify);
     });

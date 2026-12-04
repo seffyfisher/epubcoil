@@ -1,5 +1,10 @@
 // Run against a local Wrangler instance, or pass --production for the live smoke test.
 import assert from "node:assert/strict";
+import {
+  createVaultKey,
+  encryptRecord,
+  decryptRecord,
+} from "../src/sync/crypto.js";
 import { chromium } from "@playwright/test";
 const prod = process.argv.includes("--production");
 const origin = prod ? "https://epub.co.il" : "http://localhost:4173";
@@ -11,7 +16,10 @@ async function request(path, method = "GET", body) {
     method,
     headers: {
       Origin: origin,
-      ...(token && { Authorization: "Bearer " + token }),
+      ...(token &&
+        !path.startsWith("auth/passkey/login") && {
+          Authorization: "Bearer " + token,
+        }),
       "Content-Type": "application/json",
     },
     body: body && JSON.stringify(body),
@@ -60,6 +68,9 @@ try {
     });
     token = result.token;
   }
+  const { key, envelope } = await createVaultKey();
+  await request("keys", "PUT", envelope);
+  const payload = { title: "פרק בדיקה", html: "<p>בדיקה</p>" };
   const record = {
     id: "roundtrip",
     kind: "chapter",
@@ -68,17 +79,27 @@ try {
     baseRev: 0,
     updatedAt: Date.now(),
     deleted: false,
-    iv: "AAAAAAAAAAAAAAAA",
-    ciphertext: "AAAAAAAAAAAAAAAAAAAAAA==",
+    ...(await encryptRecord(key, "roundtrip", "chapter", payload)),
   };
   const push = (record) => request("push", "POST", { records: [record] });
   const first = (await push(record)).results[0];
   assert.equal(first.status, "ok");
   assert.equal((await push(record)).results[0].status, "conflict");
-  assert.equal((await request("pull?since=0")).records[0].rev, first.rev);
+  const pulled = (await request("pull?since=0")).records[0];
+  assert.equal(pulled.rev, first.rev);
+  assert.deepEqual(
+    await decryptRecord(key, pulled.id, pulled.kind, pulled),
+    payload,
+  );
   assert.equal(
-    (await push({ ...record, baseRev: first.rev, deleted: true })).results[0]
-      .status,
+    (
+      await push({
+        ...record,
+        baseRev: first.rev,
+        deleted: true,
+        ...(await encryptRecord(key, "roundtrip", "chapter", null)),
+      })
+    ).results[0].status,
     "ok",
   );
   assert.equal((await request("history/roundtrip")).records.length, 2);

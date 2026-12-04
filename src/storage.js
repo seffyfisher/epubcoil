@@ -23,19 +23,17 @@ export const kinds = {
 };
 export function enqueue(tx, store, id, bookId, deleted = false) {
   const key = kinds[store] + ":" + id;
-  return tx
-    .objectStore("outbox")
-    .put(
-      {
-        id,
-        store,
-        bookId,
-        deleted,
-        updatedAt: Date.now(),
-        nonce: crypto.randomUUID(),
-      },
-      key,
-    );
+  return tx.objectStore("outbox").put(
+    {
+      id,
+      store,
+      bookId,
+      deleted,
+      updatedAt: Date.now(),
+      nonce: crypto.randomUUID(),
+    },
+    key,
+  );
 }
 function written() {
   dispatchEvent(new Event("writer-dirty"));
@@ -53,6 +51,13 @@ export async function persist(book, chapters, stat) {
     ["books", "chapters", "stats", "outbox"],
     "readwrite",
   );
+  const previous = await tx.objectStore("books").get(book.id);
+  if (previous && previous.order.join() !== book.order.join()) {
+    const oldOrder = new Map(previous.order.map((id, i) => [id, i]));
+    for (const [index, id] of book.order.entries()) {
+      if (oldOrder.get(id) !== index) enqueue(tx, "chapters", id, book.id);
+    }
+  }
   tx.objectStore("books").put(book);
   enqueue(tx, "books", book.id, book.id);
   for (const c of chapters) {

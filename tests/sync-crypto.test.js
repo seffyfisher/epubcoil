@@ -54,3 +54,28 @@ it("wraps an additional copy for a passkey that returns PRF material", async () 
     title: "ספר",
   });
 });
+
+it("enrolls a passkey wrapper while recovering on an additional device", async () => {
+  const { recoverWithPasskey } = await import("../src/sync/crypto.js");
+  const { code, key, envelope } = await createVaultKey();
+  const prf = crypto.getRandomValues(new Uint8Array(32));
+  let wrapped;
+  const deviceKey = await recoverVaultKey(
+    code,
+    envelope,
+    (value) => {
+      wrapped = value;
+    },
+    prf,
+  );
+  expect(deviceKey.extractable).toBe(false);
+  const reopened = await recoverWithPasskey(prf, wrapped);
+  expect(
+    await decryptRecord(
+      reopened,
+      "2",
+      "book",
+      await encryptRecord(key, "2", "book", "ענן"),
+    ),
+  ).toBe("ענן");
+});

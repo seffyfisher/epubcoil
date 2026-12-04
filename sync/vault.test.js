@@ -29,6 +29,22 @@ test("enforces the vault quota atomically and bounds revision retention", async 
     }),
   );
   try {
+    const keys = (body) =>
+      mf.dispatchFetch("http://local/v1/keys", {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+    const envelope = {
+      wrapped: "a".repeat(54) + "==",
+      salt: "a".repeat(22) + "==",
+    };
+    assert.equal((await keys(envelope)).status, 200);
+    const extra = { credentialId: "second", prfWrapped: envelope.wrapped };
+    assert.equal((await keys(extra)).status, 200);
+    assert.equal((await keys(extra)).status, 409);
+    const saved = await (await mf.dispatchFetch("http://local/v1/keys")).json();
+    assert.equal(saved.prfKeys.second, extra.prfWrapped);
+    assert.equal(saved.wrapped, envelope.wrapped);
     const push = (records) =>
       mf.dispatchFetch("http://local/v1/push", {
         method: "POST",

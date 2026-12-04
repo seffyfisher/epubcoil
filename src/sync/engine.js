@@ -1,13 +1,13 @@
 import { db, kinds, enqueue } from "../storage.js";
 import { encryptRecord, decryptRecord } from "./crypto.js";
 import { mergeChapter } from "./merge.js";
-import { api } from "./api.js";
+import { api, endpoint } from "./api.js";
 const stores = Object.fromEntries(
   Object.entries(kinds).map(([k, v]) => [v, k]),
 );
 const channel = new BroadcastChannel("writer-cloud");
 const deviceId = (localStorage["writer-device"] ||= crypto.randomUUID());
-const endpoint = import.meta.env.VITE_SYNC_URL || "https://sync.epub.co.il";
+
 let leader = false;
 const tabId = crypto.randomUUID();
 function heartbeat() {
@@ -50,7 +50,8 @@ let timer,
   running = false,
   rerun = false;
 export const account = () => db.get("cloud", "account");
-function state(value, reason = "") {
+function state(value, reason = "", broadcast = leader) {
+  if (broadcast) channel.postMessage({ status: value, reason });
   status = value;
   detail = reason;
   dispatchEvent(new Event("writer-status"));
@@ -59,7 +60,14 @@ function schedule(delay = 2000) {
   clearTimeout(timer);
   timer = setTimeout(sync, delay);
 }
-export async function activate(session, key) {
+function exclusive(action) {
+  return navigator.locks
+    ? navigator.locks.request("writer-cloud-sync", action)
+    : action();
+}
+export const activate = (session, key) =>
+  exclusive(() => setAccount(session, key));
+async function setAccount(session, key) {
   const tx = db.transaction(
     ["cloud", "revs", "outbox", ...Object.keys(kinds)],
     "readwrite",
@@ -81,13 +89,23 @@ export async function activate(session, key) {
   channel.postMessage("wake");
   schedule(0);
 }
-export async function disconnect() {
+export const disconnect = () => exclusive(clearAccount);
+async function clearAccount() {
   await db.delete("cloud", "account");
   socket?.close();
   state("לא מחובר");
   channel.postMessage("wake");
 }
 async function serialize(value, store) {
+  if (store === "chapters" && value) {
+    const { chapterContentJSON } = await import("../editor.js");
+    const book = await db.get("books", value.book);
+    return {
+      ...value,
+      content: chapterContentJSON(value.html),
+      order: book?.order.indexOf(value.id) ?? -1,
+    };
+  }
   if (store !== "assets" || !value) return value;
   const image = await createImageBitmap(value.blob);
   try {
@@ -110,6 +128,10 @@ async function serialize(value, store) {
 }
 async function unpack(ac, r) {
   const value = await decryptRecord(ac.key, r.id, r.kind, r);
+  if (r.kind === "chapter" && value) {
+    const { content, order, ...chapter } = value;
+    return chapter;
+  }
   if (r.kind === "asset" && value)
     return { id: r.id, blob: await (await fetch(value.data)).blob() };
   return value;
@@ -118,6 +140,13 @@ async function accept(ac, r) {
   const store = stores[r.kind],
     id = r.kind + ":" + r.id;
   const remote = await unpack(ac, r);
+  const saves = [];
+  dispatchEvent(
+    new CustomEvent("writer-before-remote", {
+      detail: { book: r.bookId, saves },
+    }),
+  );
+  await Promise.all(saves);
   const tx = db.transaction(
     [
       store,
@@ -159,7 +188,9 @@ async function accept(ac, r) {
         };
         tx.objectStore("versions").put(copy);
         enqueue(tx, "versions", copy.id, r.bookId);
-        dispatchEvent(new CustomEvent("writer-conflict", { detail: r.bookId }));
+        const conflict = { book: r.bookId, chapter: r.id, version: copy.id };
+        dispatchEvent(new CustomEvent("writer-conflict", { detail: conflict }));
+        channel.postMessage({ conflict });
       }
       if (!merged.localWins) await out.delete(id);
     } else if (dirty.updatedAt >= r.updatedAt) current = local;
@@ -182,6 +213,7 @@ async function exchange(ac) {
     cursor = page.cursor;
     await db.put("cloud", cursor, "cursor");
   } while (page.more);
+  let oversized = false;
   for (const entry of await db.getAll("outbox")) {
     const kind = kinds[entry.store],
       id = kind + ":" + entry.id;
@@ -206,6 +238,10 @@ async function exchange(ac) {
       baseRev: (await db.get("revs", id)) || 0,
       ...sealed,
     };
+    if (new TextEncoder().encode(JSON.stringify(record)).length > 1500000) {
+      oversized = true;
+      continue;
+    }
     const {
       results: [result],
     } = await api("push", {
@@ -225,13 +261,15 @@ async function exchange(ac) {
       await tx.objectStore("outbox").delete(id);
     await tx.done;
   }
+  if (oversized)
+    throw new Error("רשומה חורגת ממגבלת 1.5 מגה־בייט. העותק המלא נשמר במכשיר.");
 }
 async function run() {
   const ac = await account();
   if (!ac) {
     socket?.close();
     state("לא מחובר");
-    channel.postMessage({ status });
+
     return;
   }
   if (!navigator.onLine) {
@@ -250,7 +288,7 @@ async function run() {
   const pending = await db.count("outbox");
   state(pending ? "ממתין (" + pending + ")" : "מגובה");
   await db.put("cloud", Date.now(), "last");
-  channel.postMessage({ status });
+
   failures = 0;
 }
 export async function sync() {
@@ -288,9 +326,13 @@ export async function sync() {
   }
 }
 channel.onmessage = ({ data }) => {
-  if (data.book)
+  if (data.conflict)
+    dispatchEvent(
+      new CustomEvent("writer-conflict", { detail: data.conflict }),
+    );
+  else if (data.book)
     dispatchEvent(new CustomEvent("writer-remote", { detail: data.book }));
-  else if (data.status) state(data.status);
+  else if (data.status) state(data.status, data.reason, false);
   else if (leader) schedule();
 };
 addEventListener("writer-dirty", async () => {

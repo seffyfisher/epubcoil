@@ -42,6 +42,25 @@ export class UserVault extends DurableObject {
     if (path === "/v1/keys") {
       if (req.method === "PUT") {
         const env = await req.json();
+        if (env.prfWrapped) {
+          requireThat(
+            typeof env.credentialId === "string" &&
+              /^[A-Za-z0-9_-]{1,2048}$/.test(env.credentialId) &&
+              /^[A-Za-z0-9+/]{54}==$/.test(env.prfWrapped),
+          );
+          const envelope = await this.ctx.storage.get("keys");
+          requireThat(envelope, 404);
+          const wraps = envelope.prfKeys || {};
+          requireThat(
+            Object.keys(wraps).length < 64 &&
+              !Object.hasOwn(wraps, env.credentialId),
+            409,
+          );
+          envelope.prfKeys = { ...wraps, [env.credentialId]: env.prfWrapped };
+          await this.ctx.storage.put("keys", envelope);
+          return json({ ok: true });
+        }
+        requireThat(JSON.stringify(env).length < 16000, 413);
         requireThat(
           typeof env.wrapped === "string" &&
             env.wrapped.length === 56 &&
