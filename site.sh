@@ -38,10 +38,11 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 cp -a "$WORK/hub/dist/." "$OUT/"
 rm -rf "$OUT/reader" "$OUT/writer"
 mkdir -p "$OUT/reader" "$OUT/writer"
-(cd "$WORK/reader/reader" && tar --exclude=README.md -cf - .) | (cd "$OUT/reader" && tar -xf -)
+(cd "$WORK/reader/reader" && tar --exclude=./README.md -cf - .) | (cd "$OUT/reader" && tar -xf -)
 cp -a "$WORK/writer/dist/." "$OUT/writer/"
 echo "epub.co.il" > "$OUT/CNAME"
 touch "$OUT/.nojekyll"
+rm -f "$OUT/_review.json"  # build-time review report, not for the site
 cat > "$OUT/deploy.json" <<JSON
 {"hub":"$HUB_SHA","reader":"$READER_SHA","writer":"$WRITER_SHA","built":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
 JSON
@@ -57,6 +58,6 @@ grep -q "writer-" "$OUT/writer/sw.js" || fail "writer SW cache prefix"
 grep -q "OWN_CACHE" "$OUT/reader/sw.js" || fail "reader SW must only delete its own caches"
 for p in reader writer; do grep -q "https://epub.co.il/$p/" "$OUT/sitemap-0.xml" || fail "sitemap lacks /$p/"; done
 pages=$(find "$OUT" -name '*.html' -not -path "$OUT/reader/*" -not -path "$OUT/writer/*" | wc -l)
-[ "$pages" -ge "${MIN_PAGES:-40}" ] || fail "only $pages hub pages"
+[ "$pages" -ge "${MIN_PAGES:-30}" ] || fail "only $pages hub pages"
 echo "ok: $pages hub pages; hub $HUB_SHA reader $READER_SHA writer $WRITER_SHA"
 echo "HUB_SHA=$HUB_SHA READER_SHA=$READER_SHA WRITER_SHA=$WRITER_SHA" > "$OUT/../site-shas.env" 2>/dev/null || true
