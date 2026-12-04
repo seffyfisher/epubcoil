@@ -1,0 +1,12 @@
+# Copy to .github/workflows/trigger.yml on feature/knowledge-hub, feature/reader-v2 and feature/writer.
+name: Request site deploy
+on:
+  push:
+permissions:
+  contents: write
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh api repos/${{ github.repository }}/dispatches -f event_type=deploy
+        env: { GH_TOKEN: "${{ github.token }}" }

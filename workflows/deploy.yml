@@ -1,0 +1,48 @@
+# Copy to .github/workflows/deploy.yml on main (needs a token with the `workflow` scope to push),
+# then switch Pages to "GitHub Actions": gh api -X PUT repos/seffyfisher/epubcoil/pages -f build_type=workflow
+# Triggers: manual, nightly, or a push to any source branch (see trigger.yml).
+name: Deploy site (hub + reader + writer)
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [deploy]
+  schedule:
+    - cron: "17 2 * * *"
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Fetch pipeline
+        run: |
+          git clone -q --depth 1 -b ops/site-pipeline "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pipeline
+      - name: Build and assemble
+        env:
+          REPO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: pipeline/site.sh "$RUNNER_TEMP/site"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: "${{ runner.temp }}/site" }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - run: git clone -q --depth 1 -b ops/site-pipeline "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" pipeline
+      - run: pipeline/smoke.sh https://epub.co.il
