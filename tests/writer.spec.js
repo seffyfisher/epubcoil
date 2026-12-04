@@ -259,3 +259,18 @@ test("selection tools, command search and live typography", async ({
   await page.locator("[data-field=font]").selectOption("דוד");
   await expect(page.locator(".bookpage")).toHaveCSS("font-family", "David");
 });
+
+test("replace repeated matches as one undo step", async ({page})=>{
+  await page.goto("/writer/");
+  await page.locator('[data-a=new]').first().click();
+  const body=page.locator(".tiptap");
+  await body.fill("שלום שלום");
+  await body.press("Control+Shift+f");
+  await page.locator("#query").fill("שלום");
+  await page.locator("#replacement").fill("אור");
+  await page.locator("#replace-all").click();
+  await expect(body).toHaveText("אור אור");
+  await page.locator('[data-a=close]').click();
+  await body.press("Control+z");
+  await expect(body).toHaveText("שלום שלום");
+});

@@ -1135,3 +1135,7 @@ header,
     font-size: 13px;
   }
 }
+.find-options {display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.find-options input {width:auto}
+#results > div {display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:.5rem}
+#results button {overflow-wrap:anywhere;white-space:normal;text-align:start}

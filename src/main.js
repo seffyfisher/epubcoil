@@ -1,4 +1,8 @@
 import "./style.css";
+import {matcher, matches} from "./find";
+import {DOMParser as PMParser} from "@tiptap/pm/model";
+import {closeHistory} from "@tiptap/pm/history";
+const chapterStates = new Map();
 import { all, get, save, persist, removeBook, removeChapter } from "./storage";
 import { esc, newBook, chapter, count, day, maqaf } from "./model";
 import { renderChapter } from "./chapter-render";
@@ -180,6 +184,7 @@ function cover(b, index = 0) {
 }
 function library() {
   flush();
+  if (ed) chapterStates.set(c.id, {html:c.html, state:ed.state});
   ed?.destroy();
   ed = null;
   sorter?.destroy();
@@ -252,6 +257,7 @@ function metrics() {
 }
 function openBook(b, ch) {
   flush();
+  if (ed) chapterStates.set(c.id, {html:c.html, state:ed.state});
   ed?.destroy();
   ed = null;
   if (book !== b)
@@ -302,6 +308,8 @@ function openBook(b, ch) {
       }
     },
   });
+  const cached = chapterStates.get(c.id);
+  if (cached?.html === c.html) ed.view.updateState(cached.state);
   $(".desk").insertAdjacentHTML(
     "beforeend",
     '<div class="selection-pill" role="toolbar" aria-label="עיצוב הבחירה">' +
@@ -579,8 +587,55 @@ async function output(preview) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+function findPanel(wholeBook) {
+  show("חיפוש והחלפה", `<label>חיפוש<input id="query" type="search"></label><label>החלפה ב<input id="replacement"></label><label>תחום החיפוש<select id="scope"><option value="chapter">בפרק</option><option value="book">בספר כולו</option></select></label><div class="find-options">${[["regex","ביטוי רגולרי"],["case","התאמת אותיות גדולות"],["word","מילה שלמה"],["nikud","התעלמות מניקוד"]].map(([key,title])=>`<label><input type="checkbox" name="${key}">${title}</label>`).join("")}</div><button id="replace-all">החלפת הכול</button><div id="results" aria-live="polite"></div>`);
+  $("#scope").value = wholeBook ? "book" : "chapter";
+  const results=$("#results"), origin=c;
+  function refresh() {
+    results.replaceChildren();
+    const query=$("#query").value, opts=Object.fromEntries([...panel.querySelectorAll("[name]")].map(el=>[el.name,el.checked]));
+    $("#replace-all").disabled=true;
+    if (!query) return;
+    let re;
+    try { re=matcher(query,opts); } catch { results.textContent="הביטוי עדיין אינו תקין"; return; }
+    const groups=[];
+    function replace(ch, rows) {
+      if(c!==ch) openBook(book,ch);
+      const tr=closeHistory(ed.state.tr), template=$("#replacement").value;
+      for(const row of [...rows].reverse()){
+        const value=opts.regex ? template.replace(/\$(\$|&|\d{1,2})/g,(raw,k)=> k==="$" ? "$" : k==="&" ? row.groups[0] : k in row.groups ? row.groups[k] || "" : raw) : template;
+        tr.insertText(value,row.from,row.to);
+      }
+      ed.view.dispatch(tr);
+      ed.view.dispatch(closeHistory(ed.state.tr));
+    }
+    for(const ch of $("#scope").value==="book" ? current() : [origin]) {
+      const doc=ch===c ? ed.state.doc : PMParser.fromSchema(ed.schema).parse(new DOMParser().parseFromString(ch.html,"text/html").body);
+      const rows=[];
+      doc.descendants((node,pos)=>{
+        if(node.isText) for(const m of matches(node.text,re,opts.nikud)) rows.push({...m,from:pos+m.from,to:pos+m.to,snippet:node.text.slice(Math.max(0,m.from-22),m.to+22)});
+      });
+      if(!rows.length) continue;
+      groups.push([ch,rows]);
+      const title=document.createElement("h3"); title.textContent=ch.title; results.append(title);
+      for(const row of rows){
+        const line=document.createElement("div"), jump=document.createElement("button"), one=document.createElement("button");
+        jump.textContent=row.snippet; one.textContent="החלפה";
+        jump.onclick=()=>{close(); if(ch!==c) openBook(book,ch); ed.chain().focus().setTextSelection({from:row.from,to:row.to}).scrollIntoView().run();};
+        one.onclick=()=>{replace(ch,[row]);refresh();};
+        line.append(jump,one); results.append(line);
+      }
+    }
+    if(!groups.length) results.textContent="לא נמצאו התאמות";
+    $("#replace-all").disabled=!groups.length;
+    $("#replace-all").onclick=()=>{for(const [ch,rows] of groups) replace(ch,rows); if(c!==origin)openBook(book,origin);refresh();};
+  }
+  for(const el of panel.querySelectorAll("input,select")) el.oninput=refresh;
+  refresh(); $("#query").focus();
+}
 async function action(a) {
   switch (a) {
+    case "find": case "findbook": findPanel(a==="findbook"); break;
     case "library":
       library();
       break;
@@ -789,6 +844,7 @@ function openPalette() {
     [
       "עריכה",
       [
+        ["find","file-text","חיפוש והחלפה",mod+"+F"],
         ["bold", "bold", "מודגש", mod + "+B"],
         ["italic", "italic", "נטוי", mod + "+I"],
         ["note", "square-pen", "הערת שוליים", mod + "+Alt+F"],
@@ -798,7 +854,7 @@ function openPalette() {
     [
       "תצוגה",
       [
-        ["zen", "maximize", "מצב שקט", mod + "+Shift+F"],
+        ["zen", "maximize", "מצב שקט"],
         ["appearance", "sliders-horizontal", "העדפות כתיבה"],
       ],
     ],
@@ -987,8 +1043,8 @@ document.addEventListener("keydown", (e) => {
           ? "palette"
           : key === "enter"
             ? "add"
-            : key === "f" && e.shiftKey
-              ? "zen"
+            : key === "f" && !e.altKey
+              ? (e.shiftKey ? "findbook" : "find")
               : "";
   if (a) {
     e.preventDefault();

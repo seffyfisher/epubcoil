@@ -75,3 +75,9 @@ it("packages a valid navigable EPUB with per-chapter notes", async () => {
     rmSync(dir, { recursive: true });
   }
 }, 60000);
+
+import {matcher, matches} from "../src/find";
+it("maps a Hebrew whole word back to its marked source", () => {
+  const options={word:true,nikud:true};
+  expect(matches("ושלום שָׁלוֹם",matcher("שלום",options),true).map(({from,to})=>[from,to])).toEqual([[6,13]]);
+});
