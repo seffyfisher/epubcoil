@@ -789,4 +789,27 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
     // Chrome auto-hides after inactivity while reading
     await expect(page.locator('body')).toHaveClass(/chrome-hidden/, { timeout: 8000 });
   });
+  test('l) מרוץ עימוד: אירועי טעינת גופן לפני הפרק הראשון ובזמן החלפת ספר לא זורקים שגיאות', async ({ page }) => {
+    // Regression: the host's fonts "loadingdone" asked the paginator for its page
+    // count before the first section view existed ("reading 'element'"), and
+    // layout ran on a torn-down section ("destructure property 'style'").
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    await page.goto('/reader/');
+    // Fire font events continuously from before the book opens until it is ready.
+    await page.evaluate(() => {
+      window.__fontStorm = setInterval(() => document.fonts.dispatchEvent(new Event('loadingdone')), 5);
+    });
+    for (const file of ['long-hebrew.epub', 'alice-ltr.epub', 'long-hebrew.epub']) {
+      await page.locator('#file-input').setInputFiles(path.join(fixturesDir, file));
+      await page.waitForTimeout(150);
+    }
+    await waitForReaderReady(page);
+    for (let i = 0; i < 3; i++) await page.evaluate(() => window.__reader.next());
+    await page.setViewportSize({ width: 700, height: 600 });
+    await page.waitForTimeout(400);
+    await page.evaluate(() => clearInterval(window.__fontStorm));
+    expect(errors).toEqual([]);
+  });
 });
