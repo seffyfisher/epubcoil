@@ -15,7 +15,9 @@ cd "$MAIN"
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "$MAIN is not on main"; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "$MAIN has uncommitted changes"; exit 1; }
 git pull -q --ff-only origin main
-rsync -a --delete --exclude=.git --exclude=.github "$OUT/" "$MAIN/"
+# Replace the whole tree (except git metadata) with the freshly assembled site.
+find "$MAIN" -mindepth 1 -maxdepth 1 ! -name .git ! -name .github -exec rm -rf {} +
+cp -a "$OUT/." "$MAIN/"
 git add -A
 if git diff --cached --quiet; then echo "nothing changed"; else
   SHAS=$(python3 -c "import json;d=json.load(open('deploy.json'));print('hub %(hub)s reader %(reader)s writer %(writer)s'%d)")
