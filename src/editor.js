@@ -33,6 +33,7 @@ export function mountEditor(element, content, prefs, events) {
   const keyboard = Extension.create({
     name: "writing",
     priority: 200,
+    addGlobalAttributes(){return [{types:["paragraph"],attributes:{role:{default:null,parseHTML:el=>el.dataset.role||null,renderHTML:attrs=>attrs.role?{"data-role":attrs.role}:{}}}}];},
     addKeyboardShortcuts() {
       return {
         "Alt--": () => this.editor.commands.insertContent(maqaf),

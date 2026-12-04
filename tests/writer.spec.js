@@ -310,3 +310,10 @@ test("publication report links to a tip in the manuscript",async({page})=>{
  await issue.locator("button").click();
  await expect.poll(()=>page.evaluate(()=>getSelection()?.rangeCount ? getSelection().getRangeAt(0).cloneContents().textContent : "")).toBe("  ");
 });
+test("semantic letter formatting survives reload and appears in proof",async({page})=>{
+ await page.goto("/writer/");await page.locator("[data-a=new]").first().click();
+ await page.locator(".tiptap").fill("מוקדש לדרך");await command(page,"מכתב");
+ await page.reload();await expect(page.locator(".tiptap p")).toHaveAttribute("data-role","letter");
+ await page.locator("[data-a=publish]").click();await page.locator("[data-field=preset]").selectOption("שירה");
+ await expect(page.locator(".bookpage .letter")).toHaveCSS("font-style","italic");
+});

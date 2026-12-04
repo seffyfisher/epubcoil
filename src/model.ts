@@ -45,7 +45,7 @@ export function newBook(title = "ספר ללא שם") {
     date: day(),
     updated: Date.now(),
     order: [],
-    preset: "רומן",
+    preset: "רומן קלאסי",
     font: "מערכת",
   };
 }

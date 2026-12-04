@@ -1,4 +1,5 @@
 import "./style.css";
+import {presets,presetCSS,presetFor} from "./presets";
 import {bookLease} from "./lease";
 import {matcher, matches} from "./find";
 import {DOMParser as PMParser} from "@tiptap/pm/model";
@@ -433,7 +434,7 @@ const options = (list, val) =>
 function typographyFields() {
   return (
     '<label>סגנון הספר<select data-field="preset">' +
-    options(["רומן", "עיון", "מינימלי"], book.preset) +
+    options(Object.keys(presets), book.preset==="רומן"?"רומן קלאסי":book.preset) +
     '</select></label><label>גופן לייצוא<select data-field="font">' +
     options(["מערכת", "דוד", "פרנק ריהל"], book.font) +
     "</select></label>"
@@ -538,7 +539,7 @@ function publish() {
   const sample = docs.length ? renderChapter(docs[0]).html : "";
   show(
     "פרסום הספר",
-    `<div class="edition"><section class="proof"><div class="bookpage" inert><h3>${esc(ordered[0]?.title)}</h3><div class="fleur">✦</div>${sample}</div></section><section class="edition-controls"><h3>${esc(book.title)}</h3><small>${ordered.length} פרקים · ${total(book)} מילים</small><div class="typography">${typographyFields()}</div><ul class="report">${checks.map(([name, ok, missing, ready]) => `<li class="${ok ? "ready" : "pending"}">${ic(ok ? "check" : "minus")}<span>${name}</span><small>${ok ? ready || "תקין" : missing}</small></li>`).join("")}</ul>${btn("validation","check","דוח בדיקה מלא","label wide")}${btn("export", "download", "הורדת EPUB", "primary label wide")}${btn("preview", "eye", "תצוגה מקדימה בקורא", "bordered label wide")}${btn("settings", "settings", "הגדרות הספר", "label wide")}</section></div>`,
+    `<div class="edition"><section class="proof"><div class="bookpage" inert><h1>${esc(ordered[0]?.title)}</h1><div class="fleur">✦</div>${sample}</div></section><section class="edition-controls"><h3>${esc(book.title)}</h3><small>${ordered.length} פרקים · ${total(book)} מילים</small><div class="typography">${typographyFields()}</div><ul class="report">${checks.map(([name, ok, missing, ready]) => `<li class="${ok ? "ready" : "pending"}">${ic(ok ? "check" : "minus")}<span>${name}</span><small>${ok ? ready || "תקין" : missing}</small></li>`).join("")}</ul>${btn("validation","check","דוח בדיקה מלא","label wide")}${btn("export", "download", "הורדת EPUB", "primary label wide")}${btn("preview", "eye", "תצוגה מקדימה בקורא", "bordered label wide")}${btn("settings", "settings", "הגדרות הספר", "label wide")}</section></div>`,
     "drawer publication",
   );
   updateProof();
@@ -552,6 +553,10 @@ function publish() {
 function updateProof() {
   const page = $(".bookpage");
   if (!page) return;
+  const sample=current()[0];
+  const rendered=renderChapter(new DOMParser().parseFromString(sample?.html||"","text/html").body,book.preset);
+  page.innerHTML=`<h1>${esc(sample?.title)}</h1><div class="fleur">${presetFor(book.preset).ornament}</div>${rendered.html}${rendered.notes.map((n,i)=>`<aside>${i+1} · ${esc(n)}</aside>`).join("")}`;
+  const style=document.createElement("style");style.textContent="@scope (.bookpage) {"+presetCSS(book.preset)+"}";page.append(style);
   page.style.fontFamily =
     book.font === "דוד"
       ? "David"
@@ -562,7 +567,7 @@ function updateProof() {
           : "serif";
   page.style.setProperty(
     "--paragraph-gap",
-    book.preset === "מינימלי" ? "1em" : ".5em",
+    presetFor(book.preset).gap,
   );
 }
 async function packageCurrent(){
@@ -786,6 +791,8 @@ async function action(a) {
         "popup",
       );
       break;
+    case "opening":case "letter":
+      close();ed.chain().focus().setParagraph().updateAttributes("paragraph",{role:a}).run();break;
     case "p":
     case "h2":
     case "h3":
@@ -920,6 +927,7 @@ function openPalette() {
       "עריכה",
       [
         ["history","book-copy","היסטוריית גרסאות"],
+        ["opening","type","פתיח"],["letter","file-text","מכתב או הקדשה"],["quote","quote","ציטוט"],
         ["find","file-text","חיפוש והחלפה",mod+"+F"],
         ["bold", "bold", "מודגש", mod + "+B"],
         ["italic", "italic", "נטוי", mod + "+I"],

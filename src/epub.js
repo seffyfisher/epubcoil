@@ -1,4 +1,5 @@
 import { renderChapter } from "./chapter-render";
+import {presetCSS} from "./presets";
 import JSZip from "jszip";
 import { esc } from "./model";
 export async function packageBook(book, chapters, cover, fontData, license) {
@@ -31,7 +32,7 @@ export async function packageBook(book, chapters, cover, fontData, license) {
   add(
     "book.css",
     (fontData ? "@font-face{font-family:Writing;src:url(font.woff2)}" : "") +
-      `body{font-family:Writing,${book.preset === "עיון" ? "sans-serif" : "serif"};line-height:1.8;margin:5%}p{margin:0 0 ${book.preset === "מינימלי" ? "1em" : ".5em"}}h1{margin-top:12%}img{max-width:100%}.scene{text-align:center}`,
+      `body{font-family:Writing,${book.preset === "עיון" ? "sans-serif" : "serif"};line-height:1.8;margin:5%}p{margin:0 0 ${book.preset === "מינימלי" ? "1em" : ".5em"}}h1{margin-top:12%}img{max-width:100%}.scene{text-align:center}`+presetCSS(book.preset),
   );
   let coverBody;
   if (cover) {
@@ -56,7 +57,7 @@ export async function packageBook(book, chapters, cover, fontData, license) {
     const file = "chapter" + (i + 1) + ".xhtml",
       t = esc(c.title || "פרק");
     const { html: body, notes } = renderChapter(
-      new DOMParser().parseFromString(c.html, "text/html").body,
+      new DOMParser().parseFromString(c.html, "text/html").body,book.preset,
     );
     add(
       file,

@@ -95,3 +95,8 @@ it("locates bidi controls without flagging ordinary Hebrew",()=>{
  expect(proseIssues("שלום")).toEqual([]);
  expect(proseIssues("ימין\u202e")).toHaveLength(1);
 });
+import {presetCSS,presetFor} from "../src/presets";
+it("retains the classic preset for older books",()=>{
+ expect(presetFor("רומן")).toBe(presetFor("רומן קלאסי"));
+ expect(presetCSS("שירה")).toContain("1.2em");
+});
