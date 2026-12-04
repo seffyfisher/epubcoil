@@ -8,6 +8,6 @@ writeFileSync('dist/sw.js',`const name='writer-shell-${h.digest('hex').slice(0,1
 self.oninstall=e=>e.waitUntil(caches.open(name).then(c=>c.addAll(files)));
 self.onmessage=e=>{if(e.data==='update')self.skipWaiting()};
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('writer-')&&k!==name).map(k=>caches.delete(k)))).then(()=>clients.claim()));
-self.onfetch=e=>{const u=new URL(e.request.url);if(e.request.method==='GET'&&u.origin===location.origin&&u.pathname.startsWith('/writer/'))e.respondWith(caches.open(name).then(async c=>await c.match(e.request.mode==='navigate'?'/writer/index.html':e.request)||fetch(e.request)))};
+self.onfetch=e=>{const u=new URL(e.request.url);if(e.request.method==='GET'&&u.origin===location.origin&&u.pathname.startsWith('/writer/'))e.respondWith(caches.open(name).then(async c=>await c.match(e.request.mode==='navigate'?'/writer/index.html':e.request,{ignoreVary:true})||fetch(e.request)))};
 `)
 }}]})

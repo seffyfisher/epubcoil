@@ -1,0 +1,17 @@
+// @vitest-environment jsdom
+import {describe,it,expect} from 'vitest'
+import {smart,words,maqaf,newBook,chapter} from '../src/model'
+import {mapped} from '../src/import'
+import {buildEpub} from '../src/epub'
+import mammoth from 'mammoth'
+import JSZip from 'jszip'
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+describe('Hebrew input',()=>{it.each([
+['צה','"','ל','״'],['תנ','"','ך','״'],['צה”','ל','','״ל'],['ג',"'","י",'׳'],['ז',"'","",'׳'],['צ',"'","י",'׳'],[' ','"','','“'],['(','"','','“'],['hello','"','','”'],['',"'","",'‘'],['end',"'","",'’'],['-','-','','–'],['–','-','','—'],['..','.','','…']
+])('%s + %s', (before,ch,after,want)=>expect(smart(before,ch,after)[1]).toBe(want))
+it('low opening and maqaf',()=>{expect(smart('','"','','low-high')[1]).toBe('„');expect(maqaf.codePointAt(0)).toBe(0x5be)})
+it('counts vocalized words, splits maqaf, keeps abbreviations',()=>expect(words('בַּיִת בית־ספר צה״ל Platform 12')).toBe(6))})
+it('maps a real DOCX with notes and emphasis',async()=>{const {value}=await mammoth.convertToHtml({path:'tests/fixture.docx'});const c=mapped(value,'b');expect(c).toHaveLength(3);expect(c[0].html).toContain('data-note');expect(c[0].html).toContain('<em>');expect(c[1].html).toContain('<h2>');expect(c[1].html).toContain('<strong>')})
+it('packages a valid navigable EPUB with per-chapter notes',async()=>{const b=newBook('דפים & מילים'),cs=['א','ב','ג'].map(n=>chapter(b,n,'<p>ספר <span data-note="בדיקה"></span><span data-note="עוד"></span></p><hr>'));const bytes=await buildEpub(b,cs);expect(new DataView(bytes.buffer).getUint16(8,true)).toBe(0);const zip=await JSZip.loadAsync(bytes);expect(Object.keys(zip.files)[0]).toBe('mimetype');expect(await zip.file('mimetype').async('text')).toBe('application/epub+zip');for(const [file,s] of [['content.opf','page-progression-direction="rtl"'],['nav.xhtml','landmarks'],['chapter1.xhtml','fnref2'],['chapter2.xhtml','id="fn1"']])expect(await zip.file('OEBPS/'+file).async('text')).toContain(s)
+const dir=mkdtempSync('./unit-');try{writeFileSync(dir+'/test.epub',bytes);expect(execFileSync('java',['-jar','/usr/bin/epubcheck',dir+'/test.epub'],{encoding:'utf8'})).toContain('0 errors')}finally{rmSync(dir,{recursive:true})}},60000)

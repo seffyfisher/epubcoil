@@ -2,14 +2,14 @@ import JSZip from 'jszip'
 import {esc} from './model'
 export async function buildEpub(book,chapters,cover,fontData){
 const zip=new JSZip(),put=(n,s)=>zip.file(n,s,{createFolders:false}),add=(n,s)=>put('OEBPS/'+n,s)
-put('mimetype','application/epub+zip');put('META-INF/container.xml','<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+zip.file('mimetype','application/epub+zip',{compression:'STORE'});put('META-INF/container.xml','<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
 const title=esc(book.title),lang=esc(book.language||'he'),id='urn:uuid:'+book.id
 const page=(t,body)=>`<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}" lang="${lang}" dir="rtl"><head><title>${t}</title><link rel="stylesheet" href="book.css" type="text/css"/></head><body>${body}</body></html>`
 let manifest='',spine=''
 function item(id,href,type,prop=''){manifest+=`<item id="${id}" href="${href}" media-type="${type}" ${prop?'properties="'+prop+'"':''}/>`}
 item('css','book.css','text/css');item('nav','nav.xhtml','application/xhtml+xml','nav');item('ncx','toc.ncx','application/x-dtbncx+xml')
 if(fontData){add('font.woff2',fontData);item('font','font.woff2','font/woff2')}
-add('book.css',(fontData?'@font-face{font-family:Writing;src:url(font.woff2)}':'')+`body{direction:rtl;font-family:Writing,${book.preset==='עיון'?'sans-serif':'serif'};line-height:1.8;margin:5%}p{margin:0 0 ${book.preset==='מינימלי'?'1em':'.5em'}}h1{margin-top:12%}img{max-width:100%}.scene{text-align:center}`)
+add('book.css',(fontData?'@font-face{font-family:Writing;src:url(font.woff2)}':'')+`body{font-family:Writing,${book.preset==='עיון'?'sans-serif':'serif'};line-height:1.8;margin:5%}p{margin:0 0 ${book.preset==='מינימלי'?'1em':'.5em'}}h1{margin-top:12%}img{max-width:100%}.scene{text-align:center}`)
 let coverBody='<h1>'+title+'</h1><p>'+esc(book.subtitle)+'</p>'
 if(cover){const path=cover.type==='image/png'?'cover.png':'cover.jpg';add(path,new Uint8Array(await cover.arrayBuffer()));item('cover-image',path,cover.type,'cover-image');coverBody='<img src="'+path+'" alt="כריכה"/>'}
 add('cover.xhtml',page(title,coverBody));item('cover','cover.xhtml','application/xhtml+xml');spine='<itemref idref="cover"/>'
