@@ -7,8 +7,8 @@ export async function fresh(page) {
   const errors = [];
   page.on("pageerror", (e) => {
     if (process.env.QA_STACKS) console.log("PAGEERROR", e.stack);
-    // The embedded reader is a separate app; its errors are tracked apart (see the QA report).
-    if (/\/reader\//.test(e.stack || "")) { readerErrors.push(e.message); return; }
+    // The embedded reader counts too (its paginator race is fixed); kept apart for the report.
+    if (/\/reader\//.test(e.stack || "")) readerErrors.push(e.message);
     errors.push(e.message);
   });
   page.on("console", (m) => { if (/Content Security Policy|Content-Security-Policy/i.test(m.text())) errors.push("CSP: " + m.text().slice(0, 200)); });

@@ -13,7 +13,7 @@ for (const file of books) {
   test(`@readers foliate (epub.co.il/reader): ${file}`, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium");
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => { errors.push(e.message); if (process.env.QA_STACKS) console.log("PAGEERROR", e.stack); });
     await page.goto(reader);
     await page.locator("#file-input").setInputFiles(dir + "/" + file);
     await expect(page.locator("#reader")).toBeVisible({ timeout: 30000 });
@@ -24,11 +24,7 @@ for (const file of books) {
     const toc = await page.locator("#drawer-content").innerText();
     test.info().annotations.push({ type: "toc", description: toc.split("\n").filter(Boolean).slice(0, 8).join(" | ") });
     await page.screenshot({ path: `${dir}/reader-${file}.png` });
-    // Known reader-side race (foliate paginator columnize before the section loads):
-    // logged, rendering unaffected; tracked in the QA report.
-    const known = /Cannot destructure property 'style' of 'el'|reading 'element'/;
-    if (errors.some((e) => known.test(e))) test.info().annotations.push({ type: "reader-known-race", description: errors.join("; ") });
-    expect(errors.filter((e) => !known.test(e))).toEqual([]);
+    expect(errors).toEqual([]);
   });
 
   test(`@readers epub.js: ${file}`, async ({ page, browserName }) => {

@@ -150,7 +150,7 @@ test("preview keeps the book alive in the reader until the overlay closes", asyn
   page,
 }) => {
   const { existsSync } = await import("node:fs"),
-    root = "/workspace/epubcoil/reader/";
+    root = (process.env.QA_READER_DIR || "/workspace/epubcoil/reader").replace(/\/?$/, "/");
   test.skip(
     !existsSync(root + "index.html"),
     "Same-origin reader reference is unavailable",
