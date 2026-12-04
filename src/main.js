@@ -142,7 +142,9 @@ async function refreshBook(id,cloud=false) {
 }
 let remoteTimer;
 addEventListener("writer-before-remote",({detail})=>{if(book?.id===detail.book)detail.saves.push(flush())});
-addEventListener("writer-status",()=>{if($("#cloud-status"))$("#cloud-status").textContent=cloudStatus});
+// The status icon follows the words: backed up, working, or not connected/offline/error.
+const cloudIcon=()=>cloudStatus==="מגובה"?"cloud-check":/מסנכרן|ממתין/.test(cloudStatus)?"refresh-cw":/לא מחובר|לא מקוון|שגיאה/.test(cloudStatus)?"cloud-off":"cloud";
+addEventListener("writer-status",()=>{if($("#cloud-status")){$("#cloud-status").textContent=cloudStatus;const b=$("#cloud-status").closest(".cloud-status");b.querySelector("svg")?.remove();b.insertAdjacentHTML("afterbegin",ic(cloudIcon()));b.dataset.state=cloudIcon()}});
 addEventListener("writer-remote",({detail:id})=>{if(book&&book.id!==id)return;clearTimeout(remoteTimer);remoteTimer=setTimeout(()=>refreshBook(id,true),300)});
 addEventListener("writer-conflict",({detail})=>{
   notify("נשמר עותק מתנגש");
@@ -227,7 +229,7 @@ function shell(actions) {
     "<header>" +
     brand +
     '<div class="tools">' +
-    '<button class="cloud-status" data-a="account">'+ic("cloud-off")+'<span id="cloud-status">'+esc(cloudStatus)+'</span></button>'+actions +
+    '<button class="cloud-status" data-a="account" data-state="'+cloudIcon()+'">'+ic(cloudIcon())+'<span id="cloud-status">'+esc(cloudStatus)+'</span></button>'+actions +
     '<span id="network">' +
     offline() +
     "</span></div></header>"
@@ -1005,7 +1007,7 @@ function openPalette() {
       [
         ["add", "plus", "פרק חדש", mod + "+Enter"],
         ["settings", "settings", "הגדרות הספר"],
-        ["account","cloud-off","גיבוי וסנכרון"],
+        ["account","cloud","גיבוי וסנכרון"],
         ["code","file-text","תצוגת קוד"],
         ["sprint","flame","ספרינט כתיבה · קדימה בלבד"],
         ["publish", "book-open", "פרסום הספר"],

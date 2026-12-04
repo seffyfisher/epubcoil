@@ -1181,3 +1181,6 @@ header,
 .find-field:focus-within {outline:2px solid var(--accent)}
 .find-field input:focus-visible {outline:none}
 .account-paper bdi {overflow-wrap:anywhere}
+.cloud-status[data-state="refresh-cw"] svg{animation:cloud-spin 1.4s linear infinite}
+@keyframes cloud-spin{to{transform:rotate(-360deg)}}
+@media (prefers-reduced-motion:reduce){.cloud-status[data-state="refresh-cw"] svg{animation:none}}

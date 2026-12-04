@@ -38,6 +38,8 @@ test("sign in from the local simulator email and unlock backup", async ({
   await page.screenshot({ path: screens + "/mobile-account.png" });
   await page.locator("[data-a=close]").click();
   await expect(page.locator("#cloud-status")).toHaveText("מגובה");
+  await expect(page.locator(".cloud-status")).toHaveAttribute("data-state", "cloud-check");
+  await page.screenshot({ path: screens + "/mobile-backed-up.png" });
   const next = await browser.newPage();
   await next.goto(base);
   await next.locator("[data-a=account]").click();
