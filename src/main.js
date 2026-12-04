@@ -1,4 +1,5 @@
 import "./style.css";
+import {writingSprints} from "./sprints";
 import {status as cloudStatus, account} from "./sync/engine.js";
 
 import {api} from "./sync/api.js";
@@ -75,6 +76,7 @@ const current = () =>
   book.order.map((id) => chapters.find((x) => x.id === id)).filter(Boolean);
 const total = (b) =>
   chapters.filter((c) => c.book === b.id).reduce((s, c) => s + count(c), 0);
+const sprints=writingSprints({getBook:()=>book,getWords:()=>book?total(book):0,show,close,notify});
 const today = () => stats.find((s) => s.id === day())?.value || 0;
 function streak() {
   let date = new Date(),
@@ -320,7 +322,7 @@ function openBook(b, ch, remote=false) {
         btn("zen", "maximize", "מצב שקט") +
         btn("publish", "book-open", "פרסום", "primary label"),
     ) +
-    `<div class="workspace"><aside class="sidebar"><div class="sidebook"><div class="tinycover">${ic("feather")}</div><div><small>כתב היד שלי</small><h3>${esc(b.title)}</h3></div>${btn("settings", "settings", "הגדרות הספר")}</div><div class="sectiontitle">פרקים ${btn("add", "plus", "הוספת פרק")}</div><nav id="chapterlist"></nav><button class="goal" data-a="appearance"><i id="ring">${ic("pen-line")}</i><span><b>יעד הכתיבה היומי</b><small id="goalcount"></small><small id="streak"></small></span></button></aside><div class="sheetback" data-a="sidebar"></div><section class="desk"><div id="lease-banner" hidden>הספר פתוח לעריכה בלשונית אחרת <button data-a="take">ערוך כאן</button></div><div class="desknav">${btn("sidebar", "panel-right", "רשימת פרקים")}<span>${esc(b.title)}</span>${ic("chevron-left")}<span>עריכה</span><div class="righttools"><span id="saved">${ic("check")}נשמר</span>${btn("settings", "settings", "הגדרות הספר")}</div></div><div class="scroll"><div class="paper"><div class="eyebrow"><em></em><span id="chapterlabel"></span></div><textarea rows="1" id="chaptertitle" aria-label="כותרת הפרק">${esc(c.title)}</textarea><div class="orn"><span></span>✦<span></span></div><div id="editor"></div></div></div><footer><div class="format">${btn("bold", "bold", "מודגש")}${btn("italic", "italic", "נטוי")}${btn("formats", "type", "סגנון פסקה")}${btn("note", "square-pen", "הערת שוליים")}${btn("link", "link", "קישור")}</div><span id="metrics"></span></footer></section></div><button class="leavezen" data-a="zen">${ic("minimize")} יציאה ממצב שקט</button>`;
+    `<div class="workspace"><aside class="sidebar"><div class="sidebook"><div class="tinycover">${ic("feather")}</div><div><small>כתב היד שלי</small><h3>${esc(b.title)}</h3></div>${btn("settings", "settings", "הגדרות הספר")}</div><div class="sectiontitle">פרקים ${btn("add", "plus", "הוספת פרק")}</div><nav id="chapterlist"></nav><button class="goal" data-a="sprint"><i id="ring">${ic("pen-line")}</i><span><b>יעד הכתיבה היומי</b><small id="goalcount"></small><small id="streak"></small></span></button></aside><div class="sheetback" data-a="sidebar"></div><section class="desk"><div id="lease-banner" hidden>הספר פתוח לעריכה בלשונית אחרת <button data-a="take">ערוך כאן</button></div><div class="desknav">${btn("sidebar", "panel-right", "רשימת פרקים")}<span>${esc(b.title)}</span>${ic("chevron-left")}<span>עריכה</span><div class="righttools"><span id="saved">${ic("check")}נשמר</span>${btn("settings", "settings", "הגדרות הספר")}</div></div><div class="scroll"><div class="paper"><div class="eyebrow"><em></em><span id="chapterlabel"></span></div><textarea rows="1" id="chaptertitle" aria-label="כותרת הפרק">${esc(c.title)}</textarea><div class="orn"><span></span>✦<span></span></div><div id="editor"></div></div></div><footer><div class="format">${btn("bold", "bold", "מודגש")}${btn("italic", "italic", "נטוי")}${btn("formats", "type", "סגנון פסקה")}${btn("note", "square-pen", "הערת שוליים")}${btn("link", "link", "קישור")}</div><span id="metrics"></span></footer></section></div><button class="leavezen" data-a="zen">${ic("minimize")} יציאה ממצב שקט</button>`;
   ed = mountEditor($("#editor"), c.html, prefs, {
     note: () => action("note"),
     update: ({ editor }) => {
@@ -341,7 +343,7 @@ function openBook(b, ch, remote=false) {
       if (prev < prefs.goal && s.value >= prefs.goal)
         notify("הגעת ליעד היומי ✦");
       mark();
-      metrics();
+      metrics();sprints.tick();
       if (prefs.typewriter) {
         const sc = $(".scroll");
         sc.scrollBy({
@@ -740,6 +742,7 @@ async function action(a) {
   if(a==="take"){lease.take();return;}
   if(book && !writable && !["library","sidebar","close","appearance","zen","help","palette","account"].includes(a))return;
   switch (a) {
+    case "sprint": sprints.panel(); break;
     case "code": await (await import("./code")).codePanel({book,zip:await packageCurrent(),show,mark,proof:updateProof});break;
     case "account": await (await import("./sync/panel.js")).accountPanel(show,notify); break;
     case "history": await historyPanel(); break;
@@ -951,6 +954,7 @@ function openPalette() {
         ["settings", "settings", "הגדרות הספר"],
         ["account","cloud-off","גיבוי וסנכרון"],
         ["code","file-text","תצוגת קוד"],
+        ["sprint","flame","ספרינט כתיבה · קדימה בלבד"],
         ["publish", "book-open", "פרסום הספר"],
       ],
     ],

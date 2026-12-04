@@ -248,7 +248,7 @@ test("selection tools, command search and live typography", async ({
   await editor.press("Control+k");
   const search = page.getByRole("combobox");
   await search.fill("פר");
-  await expect(page.getByRole("option")).toHaveCount(3);
+  await expect(page.getByRole("option")).toHaveCount(4);
   await search.press("ArrowDown");
   await expect(search).toHaveAttribute("aria-activedescendant", "cmd-settings");
   await search.fill("פרס");
@@ -268,13 +268,22 @@ test("replace repeated matches as one undo step", async ({page})=>{
   await body.press("Control+Shift+f");
   await page.locator("#query").fill("שלום");
   await page.locator("#replacement").fill("אור");
+  await capturePanel(page,"find");
   await page.locator("#replace-all").click();
   await expect(body).toHaveText("אור אור");
   await page.locator('[data-a=close]').click();
   await body.press("Control+z");
   await expect(body).toHaveText("שלום שלום");
 });
+async function capturePanel(page,name){
+  await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
+  await page.screenshot({path:screens+"/desktop-"+name+".png"});
+  await page.setViewportSize({width:390,height:844});
+  await page.screenshot({path:screens+"/mobile-"+name+".png"});
+  await page.setViewportSize({width:1440,height:900});
+}
 async function command(page, label){
+ await expect(page.locator(".tiptap")).toHaveAttribute("contenteditable","true");
  await page.keyboard.press("Control+k");
  await page.locator("#command-search").fill(label);
  await page.locator("#command-search").press("Enter");
@@ -286,6 +295,7 @@ test("save and restore a named version",async({page})=>{
  await expect(page.locator(".versions")).toContainText("טיוטה");
  await page.locator("[data-a=close]").click();await page.locator(".tiptap").fill("נוסח אחר");
  await command(page,"גרסאות");await page.locator("[data-version]").filter({hasText:"טיוטה"}).click();
+ await page.screenshot({path:screens+"/desktop-history.png"});
  await page.locator("#restore").click();await expect(page.locator(".tiptap")).toHaveText("נוסח ראשון");
 });
 test("two tabs follow saves and hand off editing",async({page,context})=>{
@@ -296,6 +306,7 @@ test("two tabs follow saves and hand off editing",async({page,context})=>{
  await expect(second.locator("#lease-banner")).toBeVisible();
  await page.locator(".tiptap").fill("דף חדש");
  await expect(second.locator(".tiptap")).toHaveText("דף חדש");
+ await second.screenshot({path:screens+"/desktop-two-tabs.png"});
  await second.locator("[data-a=take]").click();
  await expect(page.locator("#lease-banner")).toBeVisible();
  await expect(second.locator(".tiptap")).toHaveAttribute("contenteditable","true");
@@ -307,6 +318,8 @@ test("publication report links to a tip in the manuscript",async({page})=>{
  await page.locator(".tiptap").fill("שתי  מילים");
  await page.locator("[data-a=publish]").click();await page.locator("[data-a=validation]").click();
  const issue=page.locator(".issue-list div").filter({hasText:"רווחים כפולים"});
+  await expect(issue).toBeVisible();
+  await capturePanel(page,"validation");
  await issue.locator("button").click();
  await expect.poll(()=>page.evaluate(()=>getSelection()?.rangeCount ? getSelection().getRangeAt(0).cloneContents().textContent : "")).toBe("  ");
 });
@@ -316,6 +329,7 @@ test("semantic letter formatting survives reload and appears in proof",async({pa
  await page.reload();await expect(page.locator(".tiptap p")).toHaveAttribute("data-role","letter");
  await page.locator("[data-a=publish]").click();await page.locator("[data-field=preset]").selectOption("שירה");
  await expect(page.locator(".bookpage .letter")).toHaveCSS("font-style","italic");
+ await page.screenshot({path:screens+"/desktop-styles.png"});
 });
 test("inspect publication source and save validated custom CSS",async({page})=>{
   await page.goto("/writer/");await page.locator("[data-a=new]").first().click();
@@ -332,4 +346,15 @@ test("inspect publication source and save validated custom CSS",async({page})=>{
   await page.reload();await expect(page.locator(".tiptap")).toBeVisible();await command(page,"תצוגת קוד");
   await expect(page.locator("#custom-css")).toHaveValue("p { color: #345448; }");
   await page.screenshot({path:screens+"/desktop-code.png"});
+});
+test("word sprint protects forward writing and records its summary",async({page})=>{
+  await page.goto("/writer/");await page.locator("[data-a=new]").first().click();
+  await command(page,"ספרינט");await page.locator("#sprint-mode").selectOption("words");
+  await page.locator("#word-target input").fill("3");await page.locator("#forward").check();
+
+  await page.locator("#sprint-start").click();const editor=page.locator(".tiptap");
+  await editor.pressSequentially("מילה");await editor.press("Backspace");await expect(editor).toHaveText("מילה");
+  await expect(page.locator("#sprint-clock")).toBeVisible();await page.screenshot({path:screens+"/desktop-sprint.png"});
+  await editor.pressSequentially(" ועוד מילה");await expect(page.locator("#panel")).toContainText("3 מילים");
+  await page.locator("[data-a=close]").click();await editor.press("Control+a");await editor.press("Backspace");await expect(editor).toHaveText("");
 });

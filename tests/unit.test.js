@@ -105,3 +105,8 @@ it("appends custom rules to the generated stylesheet", async()=>{
   const zip=await JSZip.loadAsync(await buildEpub(book,[chapter(book.id)]));
   expect(await zip.file("OEBPS/book.css").async("string")).toMatch(/p \{ color: #345448; \}$/);
 });
+import {sprintResult} from "../src/sprints";
+it("computes sprint pace from elapsed time and net words",()=>{
+  expect(sprintResult(0,120000,100,140)).toEqual({words:40,wpm:20});
+  expect(sprintResult(0,1000,10,5)).toEqual({words:0,wpm:0});
+});
