@@ -1,17 +1,20 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// 4174 so the reader suite never reuses another app's dev server on 4173 (e.g. the writer's vite preview).
+const port = Number(process.env.READER_PORT) || 4174;
+
 export default defineConfig({
   testDir: './tests',
   timeout: 60000,
   workers: 1,
   fullyParallel: false,
   webServer: {
-    command: 'node tests/serve.mjs',
-    port: 4173,
+    command: `PORT=${port} node tests/serve.mjs`,
+    port,
     reuseExistingServer: true,
   },
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: `http://127.0.0.1:${port}`,
     screenshot: 'only-on-failure',
   },
   projects: [

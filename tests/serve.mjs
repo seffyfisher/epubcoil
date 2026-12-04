@@ -21,12 +21,19 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
 };
 
-const port = Number(process.env.PORT) || 4173;
+const port = Number(process.env.PORT) || 4174;
 
 const server = http.createServer(async (req, res) => {
   try {
     const parsedUrl = new URL(req.url, `http://127.0.0.1:${port}`);
     let reqPath = decodeURIComponent(parsedUrl.pathname);
+    // Mirror production (GitHub Pages behind Cloudflare): /x/index.html 308-redirects to /x/.
+    if (reqPath.endsWith('/index.html')) {
+      res.statusCode = 308;
+      res.setHeader('Location', reqPath.slice(0, -'index.html'.length) + parsedUrl.search);
+      res.end();
+      return;
+    }
     if (reqPath.endsWith('/')) {
       reqPath += 'index.html';
     }

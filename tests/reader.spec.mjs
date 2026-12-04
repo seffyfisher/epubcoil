@@ -663,7 +663,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
     expect(manifest.icons).toHaveLength(4);
 
     for (const icon of manifest.icons) {
-      const iconUrl = new URL(icon.src, 'http://127.0.0.1:4173/reader/').href;
+      const iconUrl = new URL(icon.src, `http://127.0.0.1:${Number(process.env.READER_PORT) || 4174}/reader/`).href;
       const res = await page.request.get(iconUrl);
       expect(res.status()).toBe(200);
       const buf = await res.body();
