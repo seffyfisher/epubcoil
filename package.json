@@ -1,0 +1,33 @@
+{
+  "name": "epubcoil-writer",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run tests/unit.test.js",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "e2e": "playwright test",
+    "epubcheck": "java -jar /usr/bin/epubcheck artifacts/sample.epub"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "idb": "^8.0.4",
+    "jszip": "^3.10.2",
+    "lucide-static": "^1.87.0",
+    "mammoth": "^1.13.0",
+    "sortablejs": "^1.15.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "jsdom": "^31.0.1",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
