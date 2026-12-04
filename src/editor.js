@@ -36,6 +36,18 @@ const paragraphRoles = Extension.create({
   addGlobalAttributes() {
     return [
       {
+        // Every text block resolves its own direction (Hebrew paragraph, English
+        // quote), rendered straight from the schema.
+        types: ["paragraph", "heading"],
+        attributes: {
+          dir: {
+            default: "auto",
+            parseHTML: () => "auto",
+            renderHTML: () => ({ dir: "auto" }),
+          },
+        },
+      },
+      {
         types: ["paragraph"],
         attributes: {
           role: {
@@ -82,20 +94,15 @@ export function mountEditor(element, content, prefs, events) {
         new Plugin({
           props: {
             decorations(state) {
-              const active = state.selection.$from,
-                marks = [];
-              state.doc.forEach((node, pos) => {
-                marks.push(
-                  Decoration.node(pos, pos + node.nodeSize, {
-                    class:
-                      active.pos >= pos && active.pos < pos + node.nodeSize
-                        ? "current"
-                        : "",
-                    ...(node.isTextblock ? { dir: "auto" } : {}),
-                  }),
-                );
-              });
-              return DecorationSet.create(state.doc, marks);
+              // One decoration only: a set with a node decoration per block made
+              // ProseMirror's per-child lookup quadratic (~100 ms per keystroke at
+              // 1,200 paragraphs). Bidi direction is a schema attribute instead.
+              const active = state.selection.$from;
+              if (active.depth < 1) return null;
+              const start = active.before(1);
+              return DecorationSet.create(state.doc, [
+                Decoration.node(start, start + active.node(1).nodeSize, { class: "current" }),
+              ]);
             },
             handleTextInput(view, from, to, ch) {
               undo = null;

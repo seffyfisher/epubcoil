@@ -9,7 +9,6 @@ import {bookLease} from "./lease";
 import {matcher, matches} from "./find";
 import {DOMParser as PMParser} from "@tiptap/pm/model";
 import {closeHistory} from "@tiptap/pm/history";
-const chapterStates = new Map();
 import { db, all, get, save, persist, versions, snapshot, removeBook, removeChapter } from "./storage";
 import { esc, newBook, chapter, count, day, maqaf } from "./model";
 import { renderChapter } from "./chapter-render";
@@ -160,7 +159,16 @@ addEventListener("writer-conflict",({detail})=>{
   (panel.open?panel.querySelector("[data-feedback]"):$("#toast")).append(button);
 });
 const lease=bookLease(applyRole,flush,refreshBook);
+let pendingWork = null, pendingTimer = 0;
+function runPending() {
+  clearTimeout(pendingTimer);
+  pendingTimer = 0;
+  const work = pendingWork;
+  pendingWork = null;
+  work?.();
+}
 function flush() {
+  runPending();
   clearTimeout(timer);
   if (!dirty || !book) return saveQueue;
   dirty = false;
@@ -252,7 +260,6 @@ function cover(b, index = 0) {
 function library() {
   lease.release();writable=true;
   flush();
-  if (ed) chapterStates.set(c.id, {html:c.html, state:ed.state});
   ed?.destroy();
   ed = null;
   sorter?.destroy();
@@ -331,7 +338,6 @@ function openBook(b, ch, remote=false) {
     notify("הפרקים עדיין מסתנכרנים");return;
   }
   flush();
-  if (ed) chapterStates.set(c.id, {html:c.html, state:ed.state});
   ed?.destroy();
   ed = null;
   if (book !== b)
@@ -356,6 +362,15 @@ function openBook(b, ch, remote=false) {
   ed = mountEditor($("#editor"), c.html, prefs, {
     note: () => action("note"),
     update: ({ editor }) => {
+      // Serialising, counting and journaling are O(chapter size). Long chapters
+      // coalesce them to one pass per 150 ms so typing stays immediate; flush()
+      // runs any pending pass first, so saves and crash journals never lag.
+      pendingWork = () => afterEdit(editor);
+      if (editor.state.doc.content.size < 40000) return runPending();
+      if (!pendingTimer) pendingTimer = setTimeout(runPending, 150);
+    },
+  });
+  function afterEdit(editor) {
       const old = count(c);
       c.html = editor.getHTML();
       snapshot(c,"auto");
@@ -386,14 +401,11 @@ function openBook(b, ch, remote=false) {
             : "smooth",
         });
       }
-    },
-  });
-  const cached = chapterStates.get(c.id);
-  // Keep the chapter's undo history, but run it with this editor's plugins: the
-  // cached state's plugins belong to the destroyed editor and their blur/focus
-  // handlers dispatched into it ("Applying a mismatched transaction").
-  if (!remote && writable && cached?.html === c.html)
-    ed.view.updateState(cached.state.reconfigure({ plugins: ed.state.plugins }));
+  }
+  // Undo history is per editor instance. Restoring a previous instance's
+  // EditorState mixed two schemas and threw "Applying a mismatched transaction"
+  // (WebKit, Chromium on imported books); named and "replace" versions cover
+  // going back after switching chapters.
   $(".desk").insertAdjacentHTML(
     "beforeend",
     '<div class="selection-pill" role="toolbar" aria-label="עיצוב הבחירה">' +
@@ -1272,6 +1284,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker
     .register("/writer/sw.js", { scope: "/writer/" })
     .then((reg) => {
+      if (!reg) return;
       function available() {
         const t = $("#toast");
         t.innerHTML = "גרסה חדשה זמינה <button>טעינה מחדש</button>";
@@ -1297,5 +1310,8 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
             available();
         };
       };
-    });
+    })
+    // Private windows and some in-app browsers refuse service workers; the
+    // editor still works, it just won't open offline.
+    .catch(() => {});
 }
