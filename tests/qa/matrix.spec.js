@@ -116,7 +116,8 @@ test("@matrix export a valid EPUB (epubcheck)", async ({ page }) => {
 // answer /reader/ first in WebKit, so it is blocked for this test only.
 test.describe(() => { test.use({ serviceWorkers: local ? "block" : "allow" });
 test("@matrix preview opens the book in the reader", async ({ page }) => {
-  const root = "/workspace/epubcoil/reader/";
+  // The reader being shipped (site.sh points this at its reader checkout), else the deployed tree.
+  const root = (process.env.QA_READER_DIR || "/workspace/epubcoil/reader").replace(/\/?$/, "/");
   if (local) {
     test.skip(!existsSync(root + "index.html"), "reader checkout missing");
     await page.route("**/reader/**", (route) => {
@@ -125,6 +126,8 @@ test("@matrix preview opens the book in the reader", async ({ page }) => {
     });
   }
   const errors = await newBook(page);
+  const consoleErrors = [];
+  page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text()); });
   await page.locator(".tiptap").pressSequentially("מילים לקריאה בתצוגה");
   await act(page, "publish");
   await act(page, "preview");
@@ -132,7 +135,12 @@ test("@matrix preview opens the book in the reader", async ({ page }) => {
   await expect(frame.locator("#reader")).toBeVisible({ timeout: 30000 });
   await expect(frame.locator("#error-banner")).toBeHidden();
   await page.screenshot({ path: `${out}/matrix/preview-${test.info().project.name}.png` });
+  // Let late layout and font events land, then close while the reader may still be working.
+  await page.waitForTimeout(1200);
+  await act(page, "close");
+  await page.waitForTimeout(300);
   expect(errors).toEqual([]);
+  expect(consoleErrors).toEqual([]);
 });
 });
 
@@ -172,4 +180,12 @@ test("@matrix themes switch and persist", async ({ page }) => {
   await expect(page.locator("body")).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test("@matrix head: Hebrew meta description for search", async ({ page }) => {
+  await fresh(page);
+  const d = await page.locator('meta[name="description"]').getAttribute("content");
+  expect(d).toMatch(/[\u0590-\u05FF]/);
+  expect(d.length).toBeGreaterThan(50);
+  expect(d.length).toBeLessThan(160);
 });
