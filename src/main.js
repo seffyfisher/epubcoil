@@ -559,7 +559,7 @@ function publish() {
   const sample = docs.length ? renderChapter(docs[0]).html : "";
   show(
     "פרסום הספר",
-    `<div class="edition"><section class="proof"><div class="bookpage" inert><h1>${esc(ordered[0]?.title)}</h1><div class="fleur">✦</div>${sample}</div></section><section class="edition-controls"><h3>${esc(book.title)}</h3><small>${ordered.length} פרקים · ${total(book)} מילים</small><div class="typography">${typographyFields()}</div><ul class="report">${checks.map(([name, ok, missing, ready]) => `<li class="${ok ? "ready" : "pending"}">${ic(ok ? "check" : "minus")}<span>${name}</span><small>${ok ? ready || "תקין" : missing}</small></li>`).join("")}</ul>${btn("validation","check","דוח בדיקה מלא","label wide")}${btn("export", "download", "הורדת EPUB", "primary label wide")}${btn("preview", "eye", "תצוגה מקדימה בקורא", "bordered label wide")}${btn("settings", "settings", "הגדרות הספר", "label wide")}</section></div>`,
+    `<div class="edition"><section class="proof"><div class="bookpage" inert><h1>${esc(ordered[0]?.title)}</h1><div class="fleur">✦</div>${sample}</div></section><section class="edition-controls"><h3>${esc(book.title)}</h3><small>${ordered.length} פרקים · ${total(book)} מילים</small><div class="typography">${typographyFields()}</div><ul class="report">${checks.map(([name, ok, missing, ready]) => `<li class="${ok ? "ready" : "pending"}">${ic(ok ? "check" : "minus")}<span>${name}</span><small>${ok ? ready || "תקין" : missing}</small></li>`).join("")}</ul>${btn("validation","check","דוח בדיקה מלא","label wide")}${btn("code","file-text","תצוגת קוד","label wide")}${btn("export", "download", "הורדת EPUB", "primary label wide")}${btn("preview", "eye", "תצוגה מקדימה בקורא", "bordered label wide")}${btn("settings", "settings", "הגדרות הספר", "label wide")}</section></div>`,
     "drawer publication",
   );
   updateProof();
@@ -576,7 +576,7 @@ function updateProof() {
   const sample=current()[0];
   const rendered=renderChapter(new DOMParser().parseFromString(sample?.html||"","text/html").body,book.preset);
   page.innerHTML=`<h1>${esc(sample?.title)}</h1><div class="fleur">${presetFor(book.preset).ornament}</div>${rendered.html}${rendered.notes.map((n,i)=>`<aside>${i+1} · ${esc(n)}</aside>`).join("")}`;
-  const style=document.createElement("style");style.textContent="@scope (.bookpage) {"+presetCSS(book.preset)+"}";page.append(style);
+  const style=document.createElement("style");style.textContent="@scope (.bookpage) {"+presetCSS(book.preset)+(book.customCSS||"")+"}";page.append(style);
   page.style.fontFamily =
     book.font === "דוד"
       ? "David"
@@ -740,6 +740,7 @@ async function action(a) {
   if(a==="take"){lease.take();return;}
   if(book && !writable && !["library","sidebar","close","appearance","zen","help","palette","account"].includes(a))return;
   switch (a) {
+    case "code": await (await import("./code")).codePanel({book,zip:await packageCurrent(),show,mark,proof:updateProof});break;
     case "account": await (await import("./sync/panel.js")).accountPanel(show,notify); break;
     case "history": await historyPanel(); break;
     case "find": case "findbook": findPanel(a==="findbook"); break;
@@ -949,6 +950,7 @@ function openPalette() {
         ["add", "plus", "פרק חדש", mod + "+Enter"],
         ["settings", "settings", "הגדרות הספר"],
         ["account","cloud-off","גיבוי וסנכרון"],
+        ["code","file-text","תצוגת קוד"],
         ["publish", "book-open", "פרסום הספר"],
       ],
     ],

@@ -100,3 +100,8 @@ it("retains the classic preset for older books",()=>{
  expect(presetFor("רומן")).toBe(presetFor("רומן קלאסי"));
  expect(presetCSS("שירה")).toContain("1.2em");
 });
+it("appends custom rules to the generated stylesheet", async()=>{
+  const book={...newBook(),customCSS:"p { color: #345448; }"};
+  const zip=await JSZip.loadAsync(await buildEpub(book,[chapter(book.id)]));
+  expect(await zip.file("OEBPS/book.css").async("string")).toMatch(/p \{ color: #345448; \}$/);
+});

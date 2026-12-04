@@ -32,7 +32,7 @@ export async function packageBook(book, chapters, cover, fontData, license) {
   add(
     "book.css",
     (fontData ? "@font-face{font-family:Writing;src:url(font.woff2)}" : "") +
-      `body{font-family:Writing,${book.preset === "עיון" ? "sans-serif" : "serif"};line-height:1.8;margin:5%}p{margin:0 0 ${book.preset === "מינימלי" ? "1em" : ".5em"}}h1{margin-top:12%}img{max-width:100%}.scene{text-align:center}`+presetCSS(book.preset),
+      `body{font-family:Writing,${book.preset === "עיון" ? "sans-serif" : "serif"};line-height:1.8;margin:5%}p{margin:0 0 ${book.preset === "מינימלי" ? "1em" : ".5em"}}h1{margin-top:12%}img{max-width:100%}.scene{text-align:center}`+presetCSS(book.preset)+(book.customCSS?"\n"+book.customCSS:""),
   );
   let coverBody;
   if (cover) {

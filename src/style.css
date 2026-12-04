@@ -1142,3 +1142,4 @@ header,
 @media(max-width:600px){header .cloud-status{max-width:6rem;line-height:1.15;font-size:.7rem}}
 #cloud-nudge{text-align:center;background:var(--paper);padding:.35rem}#cloud-nudge button{font:inherit;color:inherit}
 @media(max-width:600px){header .tools{gap:0}header .cloud-status{flex-direction:column;max-width:3.3rem;white-space:normal;padding:0 .2rem}header .brand{gap:.15rem}header .tools .divider{display:none}header .offline{display:none}}
+#source-code,#custom-css{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;font:13px/1.6 monospace;background:var(--paper);color:var(--ink);padding:.8rem;border:1px solid var(--line);border-radius:.4rem}#source-code{max-height:38vh;overflow:auto}#source-code b{color:var(--accent);font-weight:500}#custom-css{width:100%;min-height:6rem}

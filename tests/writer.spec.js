@@ -317,3 +317,19 @@ test("semantic letter formatting survives reload and appears in proof",async({pa
  await page.locator("[data-a=publish]").click();await page.locator("[data-field=preset]").selectOption("שירה");
  await expect(page.locator(".bookpage .letter")).toHaveCSS("font-style","italic");
 });
+test("inspect publication source and save validated custom CSS",async({page})=>{
+  await page.goto("/writer/");await page.locator("[data-a=new]").first().click();
+  await page.locator(".tiptap").fill("בין דפי הספר");
+  await command(page,"תצוגת קוד");
+  await page.locator("#source-file").selectOption("OEBPS/chapter1.xhtml");
+  await expect(page.locator("#source-code")).toContainText("בין דפי הספר");
+  await page.locator("#custom-css").fill("p { color: #345448; }");
+  await expect(page.locator("#custom-css")).toHaveAttribute("aria-invalid","false");
+  await page.locator("#source-file").selectOption("OEBPS/book.css");
+  await expect(page.locator("#source-code")).toContainText("#345448");
+  await page.locator("#custom-css").fill("p { color:");
+  await expect(page.locator("#custom-css")).toHaveAttribute("aria-invalid","true");
+  await page.reload();await expect(page.locator(".tiptap")).toBeVisible();await command(page,"תצוגת קוד");
+  await expect(page.locator("#custom-css")).toHaveValue("p { color: #345448; }");
+  await page.screenshot({path:screens+"/desktop-code.png"});
+});
