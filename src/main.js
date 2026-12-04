@@ -1,4 +1,5 @@
 import "./style.css";
+import {bookLease} from "./lease";
 import {matcher, matches} from "./find";
 import {DOMParser as PMParser} from "@tiptap/pm/model";
 import {closeHistory} from "@tiptap/pm/history";
@@ -101,6 +102,26 @@ function notify(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("visible"), 2300);
 }
+let writable=true;
+function applyRole(value) {
+  writable=value;
+  if(!ed)return;
+  ed.setEditable(value,false);
+  $("#chaptertitle").readOnly=!value;
+  $("#lease-banner").hidden=value;
+  sorter?.option("disabled",!value);
+  if(!value && panel.open)close();
+}
+async function refreshBook(id) {
+  const [bs,cs,ss,as]=await Promise.all(["books","chapters","stats","assets"].map(all));
+  if(book && (id!==book.id || writable))return;
+  books=bs;chapters=cs;stats=ss;assets=as;
+  for(const a of assets){if(urls.has(a.id)) URL.revokeObjectURL(urls.get(a.id));urls.set(a.id,URL.createObjectURL(a.blob));}
+  const b=book && books.find(x=>x.id===id);
+  if(b)openBook(b,current().find(x=>x.id===c.id)||chapters.find(x=>x.id===b.order[0]));
+  else library();
+}
+const lease=bookLease(applyRole,flush,refreshBook);
 function flush() {
   clearTimeout(timer);
   if (!dirty || !book) return saveQueue;
@@ -112,6 +133,7 @@ function flush() {
     .catch(() => {})
     .then(() => persist(...snapshot))
     .then(() => {
+      lease.changed(snapshot[0].id);
       if (localStorage.getItem(key) === value) localStorage.removeItem(key);
       if (!dirty && $("#saved")) $("#saved").innerHTML = ic("check") + "נשמר";
     })
@@ -183,6 +205,7 @@ function cover(b, index = 0) {
   return `<div class="cover ink${index % 4}" ${urls.has(b.id) ? 'style="background-image:url(' + urls.get(b.id) + ')"' : ""}>${urls.has(b.id) ? "" : '<div class="coverlines"></div><i>' + ic("feather") + "</i><strong>" + esc(b.title) + "</strong><small>" + esc(b.author || "כתב יד") + "</small>"}</div>`;
 }
 function library() {
+  lease.release();writable=true;
   flush();
   if (ed) chapterStates.set(c.id, {html:c.html, state:ed.state});
   ed?.destroy();
@@ -217,6 +240,7 @@ async function create(file) {
   b.order = cs.map((x) => x.id);
   await persist(b, cs);
   if(file) await Promise.all(cs.map(ch=>snapshot(ch,"import")));
+  lease.changed(b.id);
   books.push(b);
   chapters.push(...cs);
   navigator.storage?.persist?.().catch(() => {});
@@ -266,6 +290,7 @@ function openBook(b, ch) {
       "collapsed",
       sessionStorage["writer-binder"] !== "open",
     );
+  const changing=book?.id!==b.id;
   book = b;
   c = ch || current()[0];
   localStorage["writer-active"] = JSON.stringify([b.id, c.id]);
@@ -278,7 +303,7 @@ function openBook(b, ch) {
         btn("zen", "maximize", "מצב שקט") +
         btn("publish", "book-open", "פרסום", "primary label"),
     ) +
-    `<div class="workspace"><aside class="sidebar"><div class="sidebook"><div class="tinycover">${ic("feather")}</div><div><small>כתב היד שלי</small><h3>${esc(b.title)}</h3></div>${btn("settings", "settings", "הגדרות הספר")}</div><div class="sectiontitle">פרקים ${btn("add", "plus", "הוספת פרק")}</div><nav id="chapterlist"></nav><button class="goal" data-a="appearance"><i id="ring">${ic("pen-line")}</i><span><b>יעד הכתיבה היומי</b><small id="goalcount"></small><small id="streak"></small></span></button></aside><div class="sheetback" data-a="sidebar"></div><section class="desk"><div class="desknav">${btn("sidebar", "panel-right", "רשימת פרקים")}<span>${esc(b.title)}</span>${ic("chevron-left")}<span>עריכה</span><div class="righttools"><span id="saved">${ic("check")}נשמר</span>${btn("settings", "settings", "הגדרות הספר")}</div></div><div class="scroll"><div class="paper"><div class="eyebrow"><em></em><span id="chapterlabel"></span></div><textarea rows="1" id="chaptertitle" aria-label="כותרת הפרק">${esc(c.title)}</textarea><div class="orn"><span></span>✦<span></span></div><div id="editor"></div></div></div><footer><div class="format">${btn("bold", "bold", "מודגש")}${btn("italic", "italic", "נטוי")}${btn("formats", "type", "סגנון פסקה")}${btn("note", "square-pen", "הערת שוליים")}${btn("link", "link", "קישור")}</div><span id="metrics"></span></footer></section></div><button class="leavezen" data-a="zen">${ic("minimize")} יציאה ממצב שקט</button>`;
+    `<div class="workspace"><aside class="sidebar"><div class="sidebook"><div class="tinycover">${ic("feather")}</div><div><small>כתב היד שלי</small><h3>${esc(b.title)}</h3></div>${btn("settings", "settings", "הגדרות הספר")}</div><div class="sectiontitle">פרקים ${btn("add", "plus", "הוספת פרק")}</div><nav id="chapterlist"></nav><button class="goal" data-a="appearance"><i id="ring">${ic("pen-line")}</i><span><b>יעד הכתיבה היומי</b><small id="goalcount"></small><small id="streak"></small></span></button></aside><div class="sheetback" data-a="sidebar"></div><section class="desk"><div id="lease-banner" hidden>הספר פתוח לעריכה בלשונית אחרת <button data-a="take">ערוך כאן</button></div><div class="desknav">${btn("sidebar", "panel-right", "רשימת פרקים")}<span>${esc(b.title)}</span>${ic("chevron-left")}<span>עריכה</span><div class="righttools"><span id="saved">${ic("check")}נשמר</span>${btn("settings", "settings", "הגדרות הספר")}</div></div><div class="scroll"><div class="paper"><div class="eyebrow"><em></em><span id="chapterlabel"></span></div><textarea rows="1" id="chaptertitle" aria-label="כותרת הפרק">${esc(c.title)}</textarea><div class="orn"><span></span>✦<span></span></div><div id="editor"></div></div></div><footer><div class="format">${btn("bold", "bold", "מודגש")}${btn("italic", "italic", "נטוי")}${btn("formats", "type", "סגנון פסקה")}${btn("note", "square-pen", "הערת שוליים")}${btn("link", "link", "קישור")}</div><span id="metrics"></span></footer></section></div><button class="leavezen" data-a="zen">${ic("minimize")} יציאה ממצב שקט</button>`;
   ed = mountEditor($("#editor"), c.html, prefs, {
     note: () => action("note"),
     update: ({ editor }) => {
@@ -311,7 +336,7 @@ function openBook(b, ch) {
     },
   });
   const cached = chapterStates.get(c.id);
-  if (cached?.html === c.html) ed.view.updateState(cached.state);
+  if (writable && cached?.html === c.html) ed.view.updateState(cached.state);
   $(".desk").insertAdjacentHTML(
     "beforeend",
     '<div class="selection-pill" role="toolbar" aria-label="עיצוב הבחירה">' +
@@ -331,7 +356,8 @@ function openBook(b, ch) {
   $(".paper").oninput = () => document.body.classList.add("typing");
   side();
   metrics();
-  ed.commands.focus("start", { scrollIntoView: false });
+  if(changing)lease.claim(b.id); else applyRole(writable);
+  if(writable)ed.commands.focus("start", { scrollIntoView: false });
   $("#chaptertitle").oninput = (e) => {
     c.title = e.target.value;
     side();
@@ -645,6 +671,8 @@ async function historyPanel(selected) {
   if(v) $("#restore").onclick=async()=>{await snapshot(c,"restore");c.title=v.title;$("#chaptertitle").value=c.title;ed.commands.setContent(v.html);side();close();};
 }
 async function action(a) {
+  if(a==="take"){lease.take();return;}
+  if(book && !writable && !["library","sidebar","close","appearance","zen","help","palette"].includes(a))return;
   switch (a) {
     case "history": await historyPanel(); break;
     case "find": case "findbook": findPanel(a==="findbook"); break;
@@ -959,6 +987,7 @@ document.addEventListener("click", async (e) => {
   const el = e.target.closest("button,[data-note],[data-a]");
   if (!el) return;
   if (el.matches("[data-note]")) {
+    if(!writable)return;
     notePos = ed.view.posAtDOM(
       el.parentNode,
       Array.prototype.indexOf.call(el.parentNode.childNodes, el),
@@ -975,6 +1004,7 @@ document.addEventListener("click", async (e) => {
   if (el.dataset.open) openBook(books.find((x) => x.id === el.dataset.open));
   if (el.dataset.delete && confirm("למחוק את הספר מהמכשיר?")) {
     await removeBook(books.find((x) => x.id === el.dataset.delete));
+    lease.changed(el.dataset.delete);
     books = books.filter((x) => x.id !== el.dataset.delete);
     chapters = chapters.filter((x) => x.book !== el.dataset.delete);
     library();
@@ -1035,7 +1065,7 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (!book) return;
-  if (e.altKey && ["ArrowUp", "ArrowDown"].includes(e.key)) {
+  if (writable && e.altKey && ["ArrowUp", "ArrowDown"].includes(e.key)) {
     const i = book.order.indexOf(c.id),
       j = i + (e.key === "ArrowUp" ? -1 : 1);
     if (j >= 0 && j < book.order.length) {

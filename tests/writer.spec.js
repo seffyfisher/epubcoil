@@ -288,3 +288,17 @@ test("save and restore a named version",async({page})=>{
  await command(page,"גרסאות");await page.locator("[data-version]").filter({hasText:"טיוטה"}).click();
  await page.locator("#restore").click();await expect(page.locator(".tiptap")).toHaveText("נוסח ראשון");
 });
+test("two tabs follow saves and hand off editing",async({page,context})=>{
+ await page.goto("/writer/");await page.locator("[data-a=new]").first().click();
+ await page.locator(".tiptap").fill("כתב יד");
+ await expect(page.locator("#saved")).toContainText("נשמר");
+ const second=await context.newPage();await second.goto("/writer/");
+ await expect(second.locator("#lease-banner")).toBeVisible();
+ await page.locator(".tiptap").fill("דף חדש");
+ await expect(second.locator(".tiptap")).toHaveText("דף חדש");
+ await second.locator("[data-a=take]").click();
+ await expect(page.locator("#lease-banner")).toBeVisible();
+ await expect(second.locator(".tiptap")).toHaveAttribute("contenteditable","true");
+ await second.locator(".tiptap").fill("נוסח שני");
+ await expect(page.locator(".tiptap")).toHaveText("נוסח שני");
+});

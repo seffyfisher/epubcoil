@@ -1140,3 +1140,4 @@ header,
 #results > div {display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:.5rem}
 #results button {overflow-wrap:anywhere;white-space:normal;text-align:start}
 .versions {display:grid;gap:.35rem;margin:1rem 0}.versions button {text-align:start;white-space:normal}.word-diff {line-height:2;padding:1em}.word-diff ins {background:#dcecdc;color:#19351d}.word-diff del {background:#f6dfda;color:#582d25}
+#lease-banner {text-align:center;padding:.65rem;background:var(--paper)}

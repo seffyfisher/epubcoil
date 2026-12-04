@@ -85,3 +85,8 @@ import {wordDiff} from "../src/history";
 it("diffs words in Hebrew reading order",()=>{
  expect(wordDiff("א ב ג","א ד ג")).toEqual([["span","א"],["del","ב"],["ins","ד"],["span","ג"]]);
 });
+import {alive} from "../src/lease";
+it("expires abandoned heartbeat leases",()=>{
+ expect(alive({until:102},101)).toBe(true);
+ expect(alive({until:102},102)).toBe(false);
+});
