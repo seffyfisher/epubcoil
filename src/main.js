@@ -16,6 +16,12 @@ import { renderChapter } from "./chapter-render";
 import { Selection } from "@tiptap/pm/state";
 import { mountEditor } from "./editor";
 import Sortable from "sortablejs";
+function readSignIn(){
+  const token=new URLSearchParams(location.hash.slice(1)).get("signin");
+  if(token!==null) history.replaceState(history.state,"",location.pathname+location.search);
+  return token;
+}
+const signIn=readSignIn();
 const icons = import.meta.glob("./icons/*.svg", {
   eager: true,
   query: "?raw",
@@ -652,10 +658,10 @@ function badge(issues){
 async function validationPanel(){
   const issues=await report(await packageCurrent());
   badge(issues);
-  show("דוח בדיקה",["error","warning","tip"].map((level,i)=>{
-    const rows=issues.filter(x=>x.level===level);
-    return `<section class="issue-list"><h3>${["שגיאות","אזהרות","הצעות"][i]} · ${rows.length}</h3>${rows.map(x=>`<div><span>${esc(x.message)}</span><button data-issue="${issues.indexOf(x)}">מעבר למיקום</button></div>`).join("")}</section>`;
-  }).join(""));
+  const levels=["error","warning","tip"], names=["שגיאות","אזהרות","הצעות"];
+  const chips=levels.map((level,i)=>`<span>${names[i]} <b>${issues.filter(x=>x.level===level).length}</b></span>`).join("");
+  show("דוח בדיקה",`<div class="summary-chips">${chips}</div><section class="issue-list">${issues.map((x,i)=>`<div>${ic(["target","circle-help","feather"][levels.indexOf(x.level)])}<span><b>${esc(current().find(ch=>ch.id===x.chapter)?.title || (x.field?"פרטי הספר":"מבנה הספר"))}</b><small>${esc(x.message)}</small></span><button class="bordered" data-issue="${i}">מעבר</button></div>`).join("") || '<p>✓ הכול תקין</p>'}</section><button class="bordered" id="check-again">בדיקה חוזרת</button>`,"drawer paper-sheet");
+  $("#check-again").onclick=validationPanel;
   for(const el of panel.querySelectorAll("[data-issue]"))el.onclick=()=>{
     const issue=issues[el.dataset.issue];
     close();
@@ -698,17 +704,21 @@ async function output(preview) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 function findPanel(wholeBook) {
-  show("חיפוש והחלפה", `<label>חיפוש<input id="query" type="search"></label><label>החלפה ב<input id="replacement"></label><label>תחום החיפוש<select id="scope"><option value="chapter">בפרק</option><option value="book">בספר כולו</option></select></label><div class="find-options">${[["regex","ביטוי רגולרי"],["case","התאמת אותיות גדולות"],["word","מילה שלמה"],["nikud","התעלמות מניקוד"]].map(([key,title])=>`<label><input type="checkbox" name="${key}">${title}</label>`).join("")}</div><button id="replace-all">החלפת הכול</button><div id="results" aria-live="polite"></div>`);
+  const field=(id,label,icon)=>`<label for="${id}">${label}</label><div class="find-field">${ic(icon)}<input id="${id}"><button aria-label="ניקוי ${label}" data-clear="${id}">${ic("x")}</button></div>`;
+  show("חיפוש והחלפה", `${field("query","חיפוש","search")}${field("replacement","החלפה ב","pen-line")}<label>תחום החיפוש<select id="scope"><option value="chapter">בפרק</option><option value="book">בספר כולו</option></select></label><div class="find-options">${[["regex","ביטוי רגולרי"],["case","התאמת אותיות גדולות"],["word","מילה שלמה"],["nikud","התעלמות מניקוד"]].map(([key,title])=>`<label><input type="checkbox" name="${key}">${title}</label>`).join("")}</div><div class="paper-actions"><button class="primary" id="replace-one">החלפה</button><button class="bordered" id="replace-all">החלפת הכול</button><output id="match-count"></output></div><div id="results"></div>`,"drawer paper-sheet");
   $("#scope").value = wholeBook ? "book" : "chapter";
   const results=$("#results"), origin=c;
   function refresh() {
     results.replaceChildren();
     const query=$("#query").value, opts=Object.fromEntries([...panel.querySelectorAll("[name]")].map(el=>[el.name,el.checked]));
     $("#replace-all").disabled=true;
+    $("#replace-one").disabled=true;
+    $("#match-count").textContent="";
+    $("#query").onkeydown=$("#replacement").onkeydown=null;
     if (!query) return;
     let re;
     try { re=matcher(query,opts); } catch { results.textContent="הביטוי עדיין אינו תקין"; return; }
-    const groups=[];
+    const groups=[], replacements=[];
     function replace(ch, rows) {
       if(c!==ch) openBook(book,ch);
       const tr=closeHistory(ed.state.tr), template=$("#replacement").value;
@@ -723,24 +733,41 @@ function findPanel(wholeBook) {
       const doc=ch===c ? ed.state.doc : PMParser.fromSchema(ed.schema).parse(new DOMParser().parseFromString(ch.html,"text/html").body);
       const rows=[];
       doc.descendants((node,pos)=>{
-        if(node.isText) for(const m of matches(node.text,re,opts.nikud)) rows.push({...m,from:pos+m.from,to:pos+m.to,snippet:node.text.slice(Math.max(0,m.from-22),m.to+22)});
+        if(node.isText) for(const m of matches(node.text,re,opts.nikud)) rows.push({...m,from:pos+m.from,to:pos+m.to,before:node.text.slice(Math.max(0,m.from-22),m.from),hit:node.text.slice(m.from,m.to),after:node.text.slice(m.to,m.to+22)});
       });
       if(!rows.length) continue;
       groups.push([ch,rows]);
       const title=document.createElement("h3"); title.textContent=ch.title; results.append(title);
       for(const row of rows){
-        const line=document.createElement("div"), jump=document.createElement("button"), one=document.createElement("button");
-        jump.textContent=row.snippet; one.textContent="החלפה";
+        const line=document.createElement("div"), jump=document.createElement("button");
+        jump.innerHTML=esc(row.before)+"<mark>"+esc(row.hit)+"</mark>"+esc(row.after);
         jump.onclick=()=>{close(); if(ch!==c) openBook(book,ch); ed.chain().focus().setTextSelection({from:row.from,to:row.to}).scrollIntoView().run();};
-        one.onclick=()=>{replace(ch,[row]);refresh();};
-        line.append(jump,one); results.append(line);
+        replacements.push(()=>{replace(ch,[row]);refresh();});
+        line.append(jump); results.append(line);
       }
     }
+    const buttons=[...results.querySelectorAll("button")];
+    let index=0;
+    function select(delta){
+      if(!buttons.length)return;
+      buttons[index].removeAttribute("aria-current");
+      index=(index+delta+buttons.length)%buttons.length;
+      buttons[index].setAttribute("aria-current","true");
+      $("#match-count").textContent=(index+1)+" מתוך "+buttons.length;
+      if(delta) buttons[index].scrollIntoView({block:"nearest"});
+    }
+    select(0);
+    for(const input of [$("#query"),$("#replacement")])input.onkeydown=e=>{
+      if(e.key==="Enter"){e.preventDefault();select(e.shiftKey?-1:1);}
+    };
+    $("#replace-one").disabled=!buttons.length;
+    $("#replace-one").onclick=()=>replacements[index]?.();
     if(!groups.length) results.textContent="לא נמצאו התאמות";
     $("#replace-all").disabled=!groups.length;
     $("#replace-all").onclick=async ()=>{await Promise.all(groups.map(([ch])=>snapshot(ch,"replace")));for(const [ch,rows] of groups) replace(ch,rows); if(c!==origin)openBook(book,origin);refresh();};
   }
-  for(const el of panel.querySelectorAll("input,select")) el.oninput=refresh;
+  for(const el of panel.querySelectorAll("input:not(#replacement),select")) el.oninput=refresh;
+  for(const clear of panel.querySelectorAll("[data-clear]"))clear.onclick=()=>{const input=$("#"+clear.dataset.clear);input.value="";input.focus();refresh();};
   refresh(); $("#query").focus();
 }
 async function historyPanel(selected,cloud=false,loaded) {
@@ -1229,6 +1256,11 @@ if (last)
     chapters.find((c) => c.id === active[1]),
   );
 else library();
+async function openEmailLink(token){
+  if(token!==null) await (await import("./sync/panel.js")).accountPanel(show,notify,token).catch(e=>notify(e.message));
+}
+addEventListener("hashchange",()=>openEmailLink(readSignIn()));
+openEmailLink(signIn);
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker
     .register("/writer/sw.js", { scope: "/writer/" })

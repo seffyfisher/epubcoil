@@ -1144,3 +1144,40 @@ header,
 @media(max-width:600px){header .tools{gap:0}header .cloud-status{flex-direction:column;max-width:3.3rem;white-space:normal;padding:0 .2rem}header .brand{gap:.15rem}header .tools .divider{display:none}header .offline{display:none}}
 #source-code,#custom-css{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;font:13px/1.6 monospace;background:var(--paper);color:var(--ink);padding:.8rem;border:1px solid var(--line);border-radius:.4rem}#source-code{max-height:38vh;overflow:auto}#source-code b{color:var(--accent);font-weight:500}#custom-css{width:100%;min-height:6rem}
 #sprint-clock{position:absolute;inset-inline-end:1rem;bottom:3.2rem;border-radius:50%;width:3.5rem;height:3.5rem;font:600 .85rem Assistant,sans-serif;font-variant-numeric:tabular-nums;background:radial-gradient(var(--paper) 63%,transparent 65%),conic-gradient(var(--accent) var(--progress),var(--line) 0);color:var(--ink);z-index:1}
+
+.account-paper {width:460px;max-height:88dvh}
+.account-paper section {border-block-start:1px solid var(--line);padding-block:14px}
+.account-paper section:first-of-type {border:0;padding-top:0}
+.account-paper h3,.paper-sheet h3 {margin:0 0 6px;font:700 21px David,serif}
+.account-paper p {margin:4px 0 12px;color:var(--muted)}
+.account-paper ul {padding-inline-start:20px;margin-block:8px}
+.paper-actions,.summary-chips {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.account-paper button,.paper-sheet button {min-height:36px}
+.account-paper :is(#backup,#login,#send-link,#verify-code) {background:var(--accent);color:var(--paper)}
+.account-paper .danger-zone {padding-bottom:0}
+.danger-zone button {color:light-dark(#86372d,#ffa99d)}
+.paper-sheet label {margin:12px 0 4px}
+.find-field {display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding-inline:10px}
+.find-field input {min-width:0;flex:1;background:transparent;color:inherit;border:0;font:inherit;height:40px}
+.find-field svg,.issue-list svg {width:18px;height:18px;flex-shrink:0}
+.paper-sheet .find-options {margin:16px 0;gap:8px}
+.paper-sheet .find-options label {display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:20px;padding:8px;margin:0;font-size:14px}
+.find-options label:has(:checked),#results [aria-current] {background:var(--active)}
+#match-count {margin-inline-start:auto;color:var(--muted)}
+#results button {width:100%;text-align:start;justify-content:start;display:block;overflow-wrap:anywhere}
+#results mark {background:var(--active);color:inherit;font-weight:bold}
+.summary-chips span {padding:4px 10px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.issue-list {margin:16px 0}
+.issue-list div {align-items:center}
+.issue-list span {flex:1;min-width:0}
+.issue-list small {display:block;color:var(--muted)}
+:is(.account-paper,.paper-sheet) :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:600px){
+  dialog:is(.paper-sheet,.account-paper){margin:auto 0 0;width:100%;max-width:100%;height:auto;max-height:90dvh;border-radius:16px 16px 0 0;padding:20px 20px max(20px,env(safe-area-inset-bottom))}
+}
+.paper-sheet #results {margin-top:20px}
+.paper-sheet #results h3 {margin-top:16px}
+.paper-sheet #results mark {background:transparent;text-decoration:underline;text-decoration-color:var(--gold);text-underline-offset:3px}
+.find-field:focus-within {outline:2px solid var(--accent)}
+.find-field input:focus-visible {outline:none}
+.account-paper bdi {overflow-wrap:anywhere}

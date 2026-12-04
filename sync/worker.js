@@ -5,6 +5,7 @@ import {
   verifyRegistrationResponse,
   verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
+import { emailRoute, initializeEmail } from "./email.js";
 import { verifyGoogle } from "./google.js";
 import { json, limited, requireThat } from "./common.js";
 export { UserVault } from "./vault.js";
@@ -45,6 +46,12 @@ export default {
     let result;
     try {
       if (path === "/health") result = json({ ok: true });
+      else if (path === "/v1/auth/methods" && req.method === "GET")
+        result = json({
+          passkey: true,
+          google: !!env.GOOGLE_CLIENT_ID,
+          email: env.EMAIL_ENABLED === "1",
+        });
       else if (path === "/v1/config")
         result = json({ googleClientId: env.GOOGLE_CLIENT_ID || "" });
       else {
@@ -75,13 +82,14 @@ export class Directory extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
+    initializeEmail(this.sql);
     this.sql
       .exec(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,google TEXT UNIQUE);
     CREATE TABLE IF NOT EXISTS credentials(id TEXT PRIMARY KEY,user TEXT,key BLOB,counter INTEGER,created INTEGER);
     CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user TEXT,expires INTEGER);
     CREATE TABLE IF NOT EXISTS challenges(id TEXT PRIMARY KEY,user TEXT,session TEXT,action TEXT,origin TEXT,expires INTEGER);`);
   }
-  async session(user) {
+  async session(user, extras = {}) {
     const token = Buffer.from(
       crypto.getRandomValues(new Uint8Array(32)),
     ).toString("base64url");
@@ -91,7 +99,7 @@ export class Directory extends DurableObject {
       user,
       Date.now() + 30 * day,
     );
-    return json({ user, token });
+    return json({ user, token, ...extras });
   }
   async fetch(req) {
     try {
@@ -132,6 +140,8 @@ export class Directory extends DurableObject {
       requireThat(user, 401);
     }
     if (req.method === "POST" && path.startsWith("/v1/auth/")) {
+      if (path.startsWith("/v1/auth/email/"))
+        return emailRoute(this, path.slice(15), req, user);
       if (path.endsWith("/email"))
         return json({ note: "כניסה בדוא״ל עדיין אינה זמינה" }, 501);
       if (path.endsWith("/logout")) {
@@ -251,7 +261,16 @@ export class Directory extends DurableObject {
       return this.session(cred.user);
     }
     requireThat(user, 401);
-    if (path === "/v1/me" && req.method === "GET") return json({ user });
+    if (path === "/v1/me" && req.method === "GET")
+      return json({
+        user,
+        google: !!this.sql
+          .exec("SELECT google FROM users WHERE id=?", user)
+          .one().google,
+        email: this.sql
+          .exec("SELECT email FROM addresses WHERE user=?", user)
+          .toArray()[0]?.email,
+      });
     if (path === "/v1/devices" && req.method === "GET")
       return json(
         this.sql
@@ -270,7 +289,13 @@ export class Directory extends DurableObject {
     const result = await this.env.VAULT.getByName(user).fetch(req);
     if (path === "/v1/account" && result.ok)
       this.ctx.storage.transactionSync(() => {
-        for (const table of ["sessions", "credentials", "challenges"])
+        for (const table of [
+          "sessions",
+          "credentials",
+          "challenges",
+          "addresses",
+          "email_requests",
+        ])
           this.sql.exec("DELETE FROM " + table + " WHERE user=?", user);
         this.sql.exec("DELETE FROM users WHERE id=?", user);
       });

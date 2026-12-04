@@ -52,7 +52,3 @@ export async function passkey(register, token) {
     credentialId: cred.id,
   };
 }
-
-export function requestEmailLink(email) {
-  return api("auth/email", { method: "POST", body: { email } });
-}

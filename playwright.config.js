@@ -13,7 +13,7 @@ export default defineConfig({
       url: "http://localhost:4173/writer/",
     },
     {
-      command: "cd sync && npx wrangler dev --local --port 8793 --var DEV:1",
+      command: "cd sync && npx wrangler dev --local --port 8793 --var DEV:1 --var EMAIL_ENABLED:1",
       url: "http://localhost:8793/health",
     },
     {
