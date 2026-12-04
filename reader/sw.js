@@ -8,13 +8,13 @@
  */
 
 // Bump VERSION on every deploy that changes any shell file (triggers the update prompt).
-const VERSION = 'reader-v2-20261204-r10';
+const VERSION = 'reader-v2-20261204-r11';
 // Only ever delete this app's own caches: other apps on the origin (e.g. /writer/) keep theirs.
 const OWN_CACHE = key => key.startsWith('reader-') || key.startsWith('epubcoil-reader-');
 
 const SHELL_ASSETS = [
+  // './' only: the host 308-redirects index.html, and a redirected response cannot answer a navigation.
   './',
-  './index.html',
   './reader.css',
   './manifest.webmanifest',
   './app.js',
@@ -129,15 +129,14 @@ self.addEventListener('fetch', event => {
       (async () => {
         try {
           const networkResponse = await fetch(event.request);
-          if (networkResponse && networkResponse.ok) {
+          if (networkResponse && networkResponse.ok && !networkResponse.redirected) {
             const cache = await caches.open(VERSION);
-            cache.put('./index.html', networkResponse.clone());
+            cache.put('./', networkResponse.clone());
           }
           return networkResponse;
         } catch {
           const cache = await caches.open(VERSION);
           return (
-            (await cache.match('./index.html', { ignoreSearch: true })) ||
             (await cache.match('./', { ignoreSearch: true })) ||
             Response.error()
           );
