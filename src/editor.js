@@ -1,5 +1,7 @@
 import { Editor, Node, Extension, generateJSON } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
+import Image from "@tiptap/extension-image";
+import { TableKit } from "@tiptap/extension-table";
 import { Plugin } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { closeHistory } from "@tiptap/pm/history";
@@ -52,6 +54,10 @@ const manuscriptExtensions = [
     heading: { levels: [2, 3] },
     link: { openOnClick: false },
   }),
+  // Imported manuscripts carry pictures and tables; without these nodes the
+  // first edit of such a chapter silently dropped them.
+  Image.configure({ allowBase64: true }),
+  TableKit.configure({ table: { resizable: false } }),
   note,
   paragraphRoles,
 ];

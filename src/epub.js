@@ -5,7 +5,7 @@ import { esc } from "./model";
 export async function packageBook(book, chapters, cover, fontData, license) {
   const zip = new JSZip(),
     put = (n, s) => zip.file(n, s, { createFolders: false }),
-    add = (n, s) => put("OEBPS/" + n, s);
+    add = (n, s, o) => zip.file("OEBPS/" + n, s, { createFolders: false, ...o });
   zip.file("mimetype", "application/epub+zip", { compression: "STORE" });
   put(
     "META-INF/container.xml",
@@ -32,7 +32,7 @@ export async function packageBook(book, chapters, cover, fontData, license) {
   add(
     "book.css",
     (fontData ? "@font-face{font-family:Writing;src:url(font.woff2)}" : "") +
-      `body{font-family:Writing,${book.preset === "עיון" ? "sans-serif" : "serif"};line-height:1.8;margin:5%}p{margin:0 0 ${book.preset === "מינימלי" ? "1em" : ".5em"}}h1{margin-top:12%}img{max-width:100%}.scene{text-align:center}`+presetCSS(book.preset)+(book.customCSS?"\n"+book.customCSS:""),
+      `body{font-family:Writing,${book.preset === "עיון" ? "sans-serif" : "serif"};line-height:1.8;margin:5%}p{margin:0 0 ${book.preset === "מינימלי" ? "1em" : ".5em"}}h1{margin-top:12%}img{max-width:100%;height:auto}table{border-collapse:collapse;margin:1em 0;width:100%}td,th{border:1px solid #999;padding:.3em .5em;vertical-align:top}td p,th p{margin:0}.scene{text-align:center}`+presetCSS(book.preset)+(book.customCSS?"\n"+book.customCSS:""),
   );
   let coverBody;
   if (cover) {
@@ -53,12 +53,18 @@ export async function packageBook(book, chapters, cover, fontData, license) {
   spine = '<itemref idref="cover"/>';
   let toc = "",
     ncx = "";
+  const images = [];
   chapters.forEach((c, i) => {
     const file = "chapter" + (i + 1) + ".xhtml",
       t = esc(c.title || "פרק");
+    const before = images.length;
     const { html: body, notes } = renderChapter(
-      new DOMParser().parseFromString(c.html, "text/html").body,book.preset,
+      new DOMParser().parseFromString(c.html, "text/html").body,book.preset,images,
     );
+    for (const [k, img] of images.slice(before).entries()) {
+      add(img.href, img.data, { base64: true });
+      item("img" + (before + k + 1), img.href, img.type);
+    }
     add(
       file,
       page(

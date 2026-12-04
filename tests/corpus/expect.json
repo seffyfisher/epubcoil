@@ -1,0 +1,132 @@
+{
+ "by-jabotinsky-footnotes.docx": {
+  "producer": "pandoc",
+  "source": "benyehuda.org/read/4226",
+  "chapters": [
+   "פתיחה",
+   "חיל־הספר",
+   "הצעת ההחלטה"
+  ],
+  "notes": 5,
+  "contains": [
+   "האַטמוֹספירה",
+   "נסחה של דחיה"
+  ]
+ },
+ "by-gordon-niqqud.docx": {
+  "producer": "LibreOffice",
+  "source": "benyehuda.org/read/6880",
+  "chapters": [
+   "מַרְאוֹת נְגָעִים"
+  ],
+  "notes": 0,
+  "contains": [
+   "יָבֹא כָּל-בָּשָׂר",
+   "אֶתְקֹן הַמְּעֻוָּת"
+  ]
+ },
+ "by-peretz-noheadings.docx": {
+  "producer": "python-docx",
+  "source": "benyehuda.org/read/1360",
+  "chapters": 1,
+  "notes": 0,
+  "contains": [
+   "טשאכנוֹבקה"
+  ]
+ },
+ "images.docx": {
+  "producer": "python-docx",
+  "chapters": [
+   "מפה של העיר",
+   "הדרך חזרה"
+  ],
+  "notes": 0,
+  "images": 1,
+  "contains": [
+   "המפה נשארה תלויה"
+  ]
+ },
+ "tables.docx": {
+  "producer": "python-docx",
+  "chapters": [
+   "לוח הזמנים"
+  ],
+  "notes": 0,
+  "tables": 1,
+  "contains": [
+   "הספרייה",
+   "אחרי הטבלה ממשיך הסיפור"
+  ]
+ },
+ "lists.docx": {
+  "producer": "pandoc",
+  "chapters": [
+   "רשימות"
+  ],
+  "notes": 0,
+  "lists": {
+   "ul": 1,
+   "ol": 1,
+   "li_min": 8
+  },
+  "contains": [
+   "מחודד",
+   "הליכה לים"
+  ]
+ },
+ "mixed-bidi.docx": {
+  "producer": "python-docx",
+  "chapters": [
+   "Chapter 1: פתיחה",
+   "פרק 2"
+  ],
+  "notes": 2,
+  "contains": [
+   "The Old Man and the Sea",
+   "₪49.90",
+   "C++"
+  ]
+ },
+ "gdocs-export.docx": {
+  "producer": "python-docx (Google Docs structure)",
+  "title": "יומן הקיץ",
+  "chapters": [
+   "יוני",
+   "יולי",
+   "אוגוסט"
+  ],
+  "notes": 1,
+  "contains": [
+   "זה היה הכלל היחיד",
+   "החום"
+  ]
+ },
+ "many-footnotes.docx": {
+  "producer": "pandoc",
+  "chapters": [
+   "פרק 1",
+   "פרק 2",
+   "פרק 3",
+   "פרק 4",
+   "פרק 5",
+   "פרק 6"
+  ],
+  "notes": 40,
+  "contains": [
+   "פסקה 7 בפרק 6"
+  ]
+ },
+ "word-manuscript.docx": {
+  "producer": "python-docx",
+  "chapters": [
+   "הבית ברחוב הנביאים",
+   "הגשם",
+   "המכתב"
+  ],
+  "notes": 0,
+  "contains": [
+   "אנחנו מאחרים",
+   "אחרי השבירה"
+  ]
+ }
+}

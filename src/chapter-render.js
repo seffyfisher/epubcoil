@@ -1,7 +1,10 @@
 import {presetFor} from "./presets";
 import { esc } from "./model";
 
-export function renderChapter(body,preset) {
+const imageTypes = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
+/** Renders manuscript HTML to EPUB XHTML. When `images` is an array, embedded
+ * data: pictures are collected into it and referenced as package files. */
+export function renderChapter(body,preset,images) {
   const notes = [];
   function render(n) {
     if (n.nodeType === 3)
@@ -15,6 +18,20 @@ export function renderChapter(body,preset) {
       inner = Array.from(n.childNodes, render).join("");
     if (tag === "hr") return `<p class="scene">${presetFor(preset).ornament}</p>`;
     if (tag === "br") return "<br/>";
+    if (tag === "img") {
+      const src = n.getAttribute("src") || "", alt = esc(n.getAttribute("alt") || "");
+      const m = /^data:(image\/[a-z+]+);base64,(.*)$/s.exec(src);
+      if (!m || !imageTypes[m[1]]) return "";
+      if (!images) return `<img src="${esc(src)}" alt="${alt}"/>`;
+      const href = "images/image" + (images.length + 1) + "." + imageTypes[m[1]];
+      images.push({ href, type: m[1], data: m[2] });
+      return `<img src="${href}" alt="${alt}"/>`;
+    }
+    if (["td", "th"].includes(tag)) {
+      const span = ["colspan", "rowspan"].map((a) => { const v = Number(n.getAttribute(a)); return v > 1 ? ` ${a}="${v}"` : ""; }).join("");
+      return "<" + tag + span + ">" + inner + "</" + tag + ">";
+    }
+    if (tag === "table") return "<table>" + inner + "</table>";
     if (tag === "a" && /^(https?:|mailto:)/i.test(n.getAttribute("href") || ""))
       return '<a href="' + esc(n.getAttribute("href")) + '">' + inner + "</a>";
     if(tag==="p" && ["opening","letter"].includes(n.dataset.role))return `<p class="${n.dataset.role}">${inner}</p>`;
@@ -32,6 +49,9 @@ export function renderChapter(body,preset) {
       "i",
       "sub",
       "sup",
+      "thead",
+      "tbody",
+      "tr",
     ].includes(tag)
       ? "<" + tag + ">" + inner + "</" + tag + ">"
       : inner;

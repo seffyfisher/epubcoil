@@ -282,6 +282,7 @@ async function create(file) {
     cs = file
       ? await (await import("./import")).importFile(file, b.id)
       : [chapter(b.id)];
+  if (cs.bookTitle) b.title = cs.bookTitle;
   b.order = cs.map((x) => x.id);
   await persist(b, cs);
   if(file) await Promise.all(cs.map(ch=>snapshot(ch,"import")));
@@ -388,7 +389,11 @@ function openBook(b, ch, remote=false) {
     },
   });
   const cached = chapterStates.get(c.id);
-  if (!remote && writable && cached?.html === c.html) ed.view.updateState(cached.state);
+  // Keep the chapter's undo history, but run it with this editor's plugins: the
+  // cached state's plugins belong to the destroyed editor and their blur/focus
+  // handlers dispatched into it ("Applying a mismatched transaction").
+  if (!remote && writable && cached?.html === c.html)
+    ed.view.updateState(cached.state.reconfigure({ plugins: ed.state.plugins }));
   $(".desk").insertAdjacentHTML(
     "beforeend",
     '<div class="selection-pill" role="toolbar" aria-label="עיצוב הבחירה">' +

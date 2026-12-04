@@ -17,6 +17,8 @@
   "type": "module",
   "dependencies": {
     "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-image": "^3.35.1",
+    "@tiptap/extension-table": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
     "idb": "^8.0.4",
     "jszip": "^3.10.2",
@@ -25,6 +27,7 @@
     "sortablejs": "^1.15.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.2",
     "jsdom": "^31.0.1",
     "prettier": "^3.10.2",
