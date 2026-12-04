@@ -1406,6 +1406,24 @@ export async function initApp() {
   initLaunchQueue(file => openBookFile(file, { persist: true }));
   initFullscreenControl($('#fullscreen-btn'));
 
+  // Deep link: /reader/?book=<url> opens that book directly (used by /writer/ preview).
+  const params = new URLSearchParams(globalThis.location.search);
+  if (params.get('book')) {
+    const resume = { lastOpen: settings.lastOpen, onLibrary: settings.onLibrary };
+    await openDemoBook();
+    if (params.has('preview')) {
+      // A writer preview must not replace the reader's own resume point.
+      const restore = () => {
+        settings.lastOpen = resume.lastOpen;
+        settings.onLibrary = resume.onLibrary;
+        putSettings(settings);
+      };
+      restore();
+      globalThis.addEventListener('pagehide', restore);
+    }
+    return;
+  }
+
   // Resume last opened book if the user was reading when the app was closed/reloaded
   if (settings.lastOpen && !settings.onLibrary) {
     await openSavedBook(settings.lastOpen);
