@@ -1,24 +1,28 @@
 import { defineConfig } from "vite";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+const outDir = process.env.WRITER_BUILD_DIR || "dist";
 export default defineConfig({
+  build: { outDir },
   base: "/writer/",
   plugins: [
     {
       name: "writer-offline",
       apply: "build",
       closeBundle() {
-        const files = readdirSync("dist", {
+        const files = readdirSync(outDir, {
           recursive: true,
           withFileTypes: true,
         })
           .filter((x) => x.isFile() && x.name !== "sw.js")
-          .map((x) => (x.parentPath + "/" + x.name).split("dist/").pop())
+          .map((x) => (x.parentPath + "/" + x.name).split(outDir + "/").pop())
           .sort();
         const h = createHash("sha256");
-        files.forEach((f) => h.update(f).update(readFileSync("dist/" + f)));
+        files.forEach((f) =>
+          h.update(f).update(readFileSync(outDir + "/" + f)),
+        );
         writeFileSync(
-          "dist/sw.js",
+          outDir + "/sw.js",
           `const name='writer-shell-${h.digest("hex").slice(0, 12)}',files=${JSON.stringify(files.map((f) => "/writer/" + (f === "index.html" ? "" : f)))};
 // The host redirects /writer/index.html to /writer/, and a redirected response cannot answer a navigation, so store clean copies.
 const clean=async r=>r.redirected?new Response(await r.blob(),{status:r.status,statusText:r.statusText,headers:r.headers}):r;

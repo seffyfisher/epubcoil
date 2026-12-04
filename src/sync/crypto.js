@@ -8,7 +8,7 @@ function encode(bytes) {
     binary += String.fromCharCode(...view.subarray(i, i + 8192));
   return btoa(binary);
 }
-const decode = (value) => Uint8Array.from(atob(value), c => c.charCodeAt(0));
+const decode = (value) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
 const usage = ["encrypt", "decrypt"];
 
 async function wrappingKey(code, salt) {
@@ -31,7 +31,7 @@ async function wrappingKey(code, salt) {
   );
 }
 
-export async function createVaultKey() {
+export async function createVaultKey(prf, credentialId) {
   const code = Array.from(random(24), (byte) => alphabet[byte & 31])
     .join("")
     .match(/.{4}/g)
@@ -58,10 +58,22 @@ export async function createVaultKey() {
     false,
     usage,
   );
+  const prfKeys = prf
+    ? {
+        [credentialId]: encode(
+          await crypto.subtle.wrapKey(
+            "raw",
+            temporary,
+            await prfKey(prf),
+            "AES-KW",
+          ),
+        ),
+      }
+    : {};
   return {
     code,
     key,
-    envelope: { wrapped: encode(wrapped), salt: encode(salt) },
+    envelope: { wrapped: encode(wrapped), salt: encode(salt), prfKeys },
   };
 }
 
@@ -103,4 +115,22 @@ export async function decryptRecord(key, id, kind, { iv, ciphertext }) {
     decode(ciphertext),
   );
   return JSON.parse(new TextDecoder().decode(plain));
+}
+
+async function prfKey(bytes) {
+  return crypto.subtle.importKey("raw", bytes, "AES-KW", false, [
+    "wrapKey",
+    "unwrapKey",
+  ]);
+}
+export async function recoverWithPasskey(prf, wrapped) {
+  return crypto.subtle.unwrapKey(
+    "raw",
+    decode(wrapped),
+    await prfKey(prf),
+    "AES-KW",
+    "AES-GCM",
+    false,
+    usage,
+  );
 }

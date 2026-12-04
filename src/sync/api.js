@@ -17,12 +17,29 @@ export async function passkey(register, token) {
   const publicKey = register
     ? PublicKeyCredential.parseCreationOptionsFromJSON(options)
     : PublicKeyCredential.parseRequestOptionsFromJSON(options);
+  publicKey.extensions = {
+    prf: {
+      eval: {
+        first: await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode("epubcoil.writer.prf.v1"),
+        ),
+      },
+    },
+  };
   const cred = await navigator.credentials[register ? "create" : "get"]({
     publicKey,
   });
-  return api(route + "/verify", {
+  const response = cred.toJSON();
+  delete response.clientExtensionResults.prf;
+  const session = await api(route + "/verify", {
     method: "POST",
     token,
-    body: { challenge: options.challenge, response: cred.toJSON() },
+    body: { challenge: options.challenge, response },
   });
+  return {
+    ...session,
+    prf: cred.getClientExtensionResults().prf?.results?.first,
+    credentialId: cred.id,
+  };
 }

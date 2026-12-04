@@ -26,3 +26,31 @@ it("recovers a non-extractable device key and authenticates the record identity"
     recoverVaultKey((code[0] === "A" ? "B" : "A") + code.slice(1), envelope),
   ).rejects.toThrow();
 });
+
+import { mergeChapter } from "../src/sync/merge.js";
+it("preserves both differing edits and adopts identical drafts", () => {
+  const a = { title: "א", html: "טיוטה" },
+    b = { ...a, html: "שינוי" };
+  expect(mergeChapter(a, b, 1, 2)).toEqual({
+    current: b,
+    other: a,
+    localWins: false,
+  });
+  expect(mergeChapter(a, b, 3, 2)).toEqual({
+    current: a,
+    other: b,
+    localWins: true,
+  });
+  expect(mergeChapter(a, { ...a }, 3, 2)).toEqual({ current: a });
+});
+
+it("wraps an additional copy for a passkey that returns PRF material", async () => {
+  const { recoverWithPasskey } = await import("../src/sync/crypto.js");
+  const prf = crypto.getRandomValues(new Uint8Array(32));
+  const { key, envelope } = await createVaultKey(prf, "credential");
+  const deviceKey = await recoverWithPasskey(prf, envelope.prfKeys.credential);
+  const sealed = await encryptRecord(key, "1", "book", { title: "ספר" });
+  expect(await decryptRecord(deviceKey, "1", "book", sealed)).toEqual({
+    title: "ספר",
+  });
+});

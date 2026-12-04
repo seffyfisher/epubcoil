@@ -10,6 +10,18 @@ export class UserVault extends DurableObject {
     CREATE UNIQUE INDEX IF NOT EXISTS head ON records(kind,id) WHERE current=1;
     CREATE INDEX IF NOT EXISTS versions ON records(kind,id,rev);`);
   }
+  async alarm() {
+    this.sql.exec(
+      "DELETE FROM records WHERE (kind,id) IN (SELECT kind,id FROM records WHERE current=1 AND expires>0 AND expires<=?)",
+      Date.now(),
+    );
+    const next = this.sql
+      .exec(
+        "SELECT MIN(expires) AS time FROM records WHERE current=1 AND expires>0",
+      )
+      .one().time;
+    if (next) await this.ctx.storage.setAlarm(next);
+  }
   async fetch(req) {
     try {
       return await this.route(req);
@@ -60,6 +72,11 @@ export class UserVault extends DurableObject {
       const results = this.ctx.storage.transactionSync(() =>
         records.map((r) => this.push(r)),
       );
+      if (
+        records.some((r) => r.deleted) &&
+        !(await this.ctx.storage.getAlarm())
+      )
+        await this.ctx.storage.setAlarm(Date.now() + 30 * day);
       for (const ws of this.ctx.getWebSockets()) {
         try {
           ws.send("pull");
@@ -141,11 +158,14 @@ export class UserVault extends DurableObject {
       r.id,
       r.kind === "chapter" ? 20 : 1,
     );
-    this.sql.exec(
-      "DELETE FROM records WHERE expires>0 AND expires<?",
-      Date.now(),
+
+    requireThat(
+      this.sql.databaseSize <=
+        (this.env.DEV === "1" && this.env.TEST_QUOTA
+          ? Number(this.env.TEST_QUOTA)
+          : 200000000),
+      507,
     );
-    requireThat(this.sql.databaseSize <= 200000000, 507);
     return { status: "ok", rev };
   }
 }

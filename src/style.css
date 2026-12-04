@@ -1137,3 +1137,8 @@ header,
 #lease-banner {text-align:center;padding:.65rem;background:var(--paper)}
 [data-issues]:not([data-issues=""])::after {content:attr(data-issues);border-radius:1em;font-size:.7em;border:1px solid;padding:0 .4em}
 .issue-list div {display:flex;align-items:baseline;justify-content:space-between;padding:.5em 0;gap:1em;border-bottom:1px solid var(--line)}
+.cloud-status {display:inline-flex;align-items:center;gap:.3rem;color:var(--muted);font-size:.8rem}
+#recovery-code {display:block;text-align:center;padding:1rem;letter-spacing:.08em}
+@media(max-width:600px){header .cloud-status{max-width:6rem;line-height:1.15;font-size:.7rem}}
+#cloud-nudge{text-align:center;background:var(--paper);padding:.35rem}#cloud-nudge button{font:inherit;color:inherit}
+@media(max-width:600px){header .tools{gap:0}header .cloud-status{flex-direction:column;max-width:3.3rem;white-space:normal;padding:0 .2rem}header .brand{gap:.15rem}header .tools .divider{display:none}header .offline{display:none}}

@@ -1,11 +1,15 @@
 import "./style.css";
+import {status as cloudStatus, account} from "./sync/engine.js";
+
+import {api} from "./sync/api.js";
+import {decryptRecord} from "./sync/crypto.js";
 import {presets,presetCSS,presetFor} from "./presets";
 import {bookLease} from "./lease";
 import {matcher, matches} from "./find";
 import {DOMParser as PMParser} from "@tiptap/pm/model";
 import {closeHistory} from "@tiptap/pm/history";
 const chapterStates = new Map();
-import { all, get, save, persist, versions, snapshot, removeBook, removeChapter } from "./storage";
+import { db, all, get, save, persist, versions, snapshot, removeBook, removeChapter } from "./storage";
 import { esc, newBook, chapter, count, day, maqaf } from "./model";
 import { renderChapter } from "./chapter-render";
 import { Selection } from "@tiptap/pm/state";
@@ -113,15 +117,20 @@ function applyRole(value) {
   sorter?.option("disabled",!value);
   if(!value && panel.open)close();
 }
-async function refreshBook(id) {
+async function refreshBook(id,cloud=false) {
   const [bs,cs,ss,as]=await Promise.all(["books","chapters","stats","assets"].map(all));
-  if(book && (id!==book.id || writable))return;
+  if(book && (id!==book.id || (writable && !cloud) || dirty))return;
   books=bs;chapters=cs;stats=ss;assets=as;
   for(const a of assets){if(urls.has(a.id)) URL.revokeObjectURL(urls.get(a.id));urls.set(a.id,URL.createObjectURL(a.blob));}
   const b=book && books.find(x=>x.id===id);
-  if(b)openBook(b,current().find(x=>x.id===c.id)||chapters.find(x=>x.id===b.order[0]));
+  if(b && !chapters.some(x=>x.book===b.id))return;
+  if(b)openBook(b,chapters.find(x=>x.id===c.id)||chapters.find(x=>x.book===b.id),cloud);
   else library();
 }
+let remoteTimer;
+addEventListener("writer-status",()=>{if($("#cloud-status"))$("#cloud-status").textContent=cloudStatus});
+addEventListener("writer-remote",({detail:id})=>{if(book&&book.id!==id)return;clearTimeout(remoteTimer);remoteTimer=setTimeout(()=>refreshBook(id,true),300)});
+addEventListener("writer-conflict",()=>{notify("נשמר עותק מתנגש");const el=$("#toast");const button=document.createElement("button");button.textContent="הצג";button.onclick=()=>historyPanel();el.append(button)});
 const lease=bookLease(applyRole,flush,refreshBook);
 function flush() {
   clearTimeout(timer);
@@ -192,12 +201,19 @@ function shell(actions) {
     "<header>" +
     brand +
     '<div class="tools">' +
-    actions +
+    '<button class="cloud-status" data-a="account">'+ic("cloud-off")+'<span id="cloud-status">'+esc(cloudStatus)+'</span></button>'+actions +
     '<span id="network">' +
     offline() +
     "</span></div></header>"
   );
 }
+document.addEventListener("pointerover",async e=>{
+  const button=e.target.closest?.(".cloud-status");
+  if(button && cloudStatus==="מגובה"){
+    const last=await db.get("cloud","last");
+    if(last)button.title="גיבוי אחרון "+new Intl.RelativeTimeFormat("he",{numeric:"auto"}).format(-Math.floor((Date.now()-last)/60000),"minute");
+  }
+});
 for (const ev of ["online", "offline"])
   addEventListener(ev, () => {
     if ($("#network")) $("#network").innerHTML = offline();
@@ -281,7 +297,7 @@ function metrics() {
   $("#streak").textContent = streak() + " ימי רצף";
   $("#chapterlabel").textContent = "פרק " + ordinal(book.order.indexOf(c.id));
 }
-function openBook(b, ch) {
+function openBook(b, ch, remote=false) {
   flush();
   if (ed) chapterStates.set(c.id, {html:c.html, state:ed.state});
   ed?.destroy();
@@ -316,6 +332,10 @@ function openBook(b, ch) {
         s = { id: day(), value: 0 };
         stats.push(s);
       }
+      if(cloudStatus==="לא מחובר" && count(c)>=300 && !localStorage["writer-nudge-dismissed"] && !$("#cloud-nudge")){
+        const line=document.createElement("div");line.id="cloud-nudge";line.innerHTML='<button data-a="account">רוצה גיבוי מוצפן בענן? זה לוקח דקה.</button><button aria-label="סגירה">×</button>';
+        line.lastElementChild.onclick=()=>{localStorage["writer-nudge-dismissed"]="1";line.remove()};$(".desk").prepend(line);
+      }
       const prev = s.value;
       s.value += count(c) - old;
       if (prev < prefs.goal && s.value >= prefs.goal)
@@ -337,7 +357,7 @@ function openBook(b, ch) {
     },
   });
   const cached = chapterStates.get(c.id);
-  if (writable && cached?.html === c.html) ed.view.updateState(cached.state);
+  if (!remote && writable && cached?.html === c.html) ed.view.updateState(cached.state);
   $(".desk").insertAdjacentHTML(
     "beforeend",
     '<div class="selection-pill" role="toolbar" aria-label="עיצוב הבחירה">' +
@@ -700,19 +720,27 @@ function findPanel(wholeBook) {
   for(const el of panel.querySelectorAll("input,select")) el.oninput=refresh;
   refresh(); $("#query").focus();
 }
-async function historyPanel(selected) {
+async function historyPanel(selected,cloud=false,loaded) {
   const {wordDiff}=await import("./history");
-  const rows=(await versions(c.id)).sort((a,b)=>b.time-a.time);
+  const ac=await account();
+  let rows;
+  if(loaded)rows=loaded;
+  else if(cloud && ac){
+    const {records}=await api("history/"+encodeURIComponent(c.id),ac);
+    rows=await Promise.all(records.filter(r=>!r.deleted).map(async r=>({...await decryptRecord(ac.key,r.id,r.kind,r),id:String(r.rev),name:"גרסת ענן",time:r.updatedAt})));
+  }else rows=(await versions(c.id)).sort((a,b)=>b.time-a.time);
   const v=rows.find(x=>x.id===selected)||rows[0];
-  show("גרסאות הפרק",`<label>שם לגרסה (רשות)<input id="version-name"></label><button id="snapshot">שמור גרסה</button><div class="versions">${rows.map(x=>`<button data-version="${x.id}" aria-pressed="${v===x}"><b>${esc(x.name || ({auto:"שמירה אוטומטית",import:"ייבוא",restore:"לפני שחזור",replace:"לפני החלפה",manual:"גרסה שמורה"}[x.reason]))}</b> · ${new Date(x.time).toLocaleString("he-IL")} · ${count(x)} מילים · הפרש ${count(c)-count(x)}</button>`).join("")}</div>${v?`<h3>השוואה לנוסח הנוכחי</h3><div class="word-diff" dir="rtl">${wordDiff(v.html,c.html).map(([tag,t])=>`<${tag}>${esc(t)}</${tag}>`).join(" ")}</div><button id="restore">שחזור הגרסה</button>`:"<p>כאן יישמרו גרסאות הפרק</p>"}`);
+  show("גרסאות הפרק",`${ac?'<button id="history-local">במכשיר</button><button id="history-cloud">בענן</button>':""}<label>שם לגרסה (רשות)<input id="version-name"></label><button id="snapshot">שמור גרסה</button><div class="versions">${rows.map(x=>`<button data-version="${x.id}" aria-pressed="${v===x}"><b>${esc(x.name || ({auto:"שמירה אוטומטית",import:"ייבוא",restore:"לפני שחזור",replace:"לפני החלפה",manual:"גרסה שמורה"}[x.reason]))}</b> · ${new Date(x.time).toLocaleString("he-IL")} · ${cloud?esc(new DOMParser().parseFromString(x.html,"text/html").body.textContent.slice(0,40))+" · ":""}${count(x)} מילים · הפרש ${count(c)-count(x)}</button>`).join("")}</div>${v?`<h3>השוואה לנוסח הנוכחי</h3><div class="word-diff" dir="rtl">${wordDiff(v.html,c.html).map(([tag,t])=>`<${tag}>${esc(t)}</${tag}>`).join(" ")}</div><button id="restore">שחזור הגרסה</button>`:"<p>כאן יישמרו גרסאות הפרק</p>"}`);
+  if(ac){$("#history-local").onclick=()=>historyPanel();$("#history-cloud").onclick=()=>historyPanel(null,true).catch(e=>notify(e.message))}
   $("#snapshot").onclick=async()=>{await snapshot(c,"manual",$("#version-name").value.trim());historyPanel();};
-  for(const el of panel.querySelectorAll("[data-version]")) el.onclick=()=>historyPanel(el.dataset.version);
-  if(v) $("#restore").onclick=async()=>{await snapshot(c,"restore");c.title=v.title;$("#chaptertitle").value=c.title;ed.commands.setContent(v.html);side();close();};
+  for(const el of panel.querySelectorAll("[data-version]")) el.onclick=()=>historyPanel(el.dataset.version,cloud,rows);
+  if(v) $("#restore").onclick=async()=>{await flush();await snapshot(c,"restore");c.title=v.title;c.html=v.html;mark();await flush();close();openBook(book,c,true);};
 }
 async function action(a) {
   if(a==="take"){lease.take();return;}
-  if(book && !writable && !["library","sidebar","close","appearance","zen","help","palette"].includes(a))return;
+  if(book && !writable && !["library","sidebar","close","appearance","zen","help","palette","account"].includes(a))return;
   switch (a) {
+    case "account": await (await import("./sync/panel.js")).accountPanel(show,notify); break;
     case "history": await historyPanel(); break;
     case "find": case "findbook": findPanel(a==="findbook"); break;
     case "library":
@@ -920,6 +948,7 @@ function openPalette() {
       [
         ["add", "plus", "פרק חדש", mod + "+Enter"],
         ["settings", "settings", "הגדרות הספר"],
+        ["account","cloud-off","גיבוי וסנכרון"],
         ["publish", "book-open", "פרסום הספר"],
       ],
     ],
@@ -1045,7 +1074,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (el.dataset.open) openBook(books.find((x) => x.id === el.dataset.open));
-  if (el.dataset.delete && confirm("למחוק את הספר מהמכשיר?")) {
+  if (el.dataset.delete && confirm("למחוק את הספר מהמכשיר ומכל המכשירים המסונכרנים?")) {
     await removeBook(books.find((x) => x.id === el.dataset.delete));
     lease.changed(el.dataset.delete);
     books = books.filter((x) => x.id !== el.dataset.delete);
