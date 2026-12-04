@@ -35,7 +35,11 @@ log "build writer"
 # Writer QA gate (unit + worker tests, Chromium QA suite: DOCX corpus with epubcheck,
 # core flows, scale budgets, data safety, axe; then DAISY Ace). SKIP_QA=1 to bypass.
 if [ "${SKIP_QA:-0}" != 1 ]; then
+  log "reader tests"
+  (cd "$WORK/reader" && npm ci --no-audit --no-fund --loglevel=error && npx playwright test)
   log "writer QA gate"
+  # The writer's preview tests embed the reader that is about to ship, not the live one.
+  export QA_READER_DIR="$WORK/reader/reader"
   [ -x /workspace/qa-tools/node_modules/.bin/ace-puppeteer ] && export ACE_BIN=/workspace/qa-tools/node_modules/.bin/ace-puppeteer
   (cd "$WORK/writer" && npm --prefix sync ci --no-audit --no-fund --loglevel=error && npm test && npm run qa:gate && npm run qa:ace && npm run build)
 fi
