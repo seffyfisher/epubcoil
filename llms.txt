@@ -25,11 +25,11 @@
 - מה זה EPUB — https://epub.co.il/basics/what-is-epub/
   EPUB הוא פורמט פתוח לפרסום ספרים דיגיטליים, המבוסס על טכנולוגיות ווב ונארז בדרך כלל כקובץ ZIP. בקורא תואם הטקסט יכול להסתגל למסך, לגודל האות ולהעדפות הקריאה, או להישמר בפריסה קבועה כשזו נחוצה.
 
-- איך שולחים EPUB לקינדל — https://epub.co.il/reading/send-to-kindle/
-  אפשר לשלוח EPUB אישי לספריית Kindle דרך Send to Kindle בדפדפן, ביישומי Kindle או בדוא״ל לחשבון Kindle. השירות מקבל EPUB, ממיר את המסמך לפורמט קריאה של Kindle ומסנכרן אותו אל הספרייה.
-
 - איך פותחים קובץ EPUB בטלפון, במחשב ובקורא דיו אלקטרוני — https://epub.co.il/reading/open-epub/
   כדי לפתוח EPUB מורידים או מעבירים את הקובץ לאפליקציית קריאה שתומכת בו, ואז בוחרים בה מתוך שיתוף הקובץ או מתוך אפשרות ייבוא. במחשב אפשר להשתמש למשל ב־Thorium Reader או Calibre, ובמכשירי Apple ב־Apple Books; קובצי DRM עשויים להיפתח רק באפליקציה או בחשבון שהופצו דרכם.
+
+- איך שולחים EPUB לקינדל — https://epub.co.il/reading/send-to-kindle/
+  אפשר לשלוח EPUB אישי לספריית Kindle דרך Send to Kindle בדפדפן, ביישומי Kindle או בדוא״ל לחשבון Kindle. השירות מקבל EPUB, ממיר את המסמך לפורמט קריאה של Kindle ומסנכרן אותו אל הספרייה.
 
 - EPUB בעברית: כיוון ימין־לשמאל (RTL) בשלוש שכבות — https://epub.co.il/hebrew/rtl-basics/
   ספר EPUB עברי תקין מגדיר RTL בשלוש שכבות: `page-progression-direction="rtl"` ב־spine, ‏`dir="rtl"` ותגי שפה במסמכי התוכן, ו־CSS תומך. CSS לבדו אינו תחליף לכיוון ולשפה במבנה המסמך.
@@ -51,9 +51,9 @@
 
 - מסמך ניווט: https://epub.co.il/glossary/nav-document/
 
-- מסמך חבילה: https://epub.co.il/glossary/opf/
-
 - כיוון התקדמות עמודים: https://epub.co.il/glossary/page-progression-direction/
+
+- מסמך חבילה: https://epub.co.il/glossary/opf/
 
 - עמוד השדרה: https://epub.co.il/glossary/spine/
 
