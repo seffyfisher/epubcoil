@@ -13,6 +13,8 @@ export default defineConfig({
   logger: { level: "error" },
   integrations: [
     sitemap({
+      // Static apps copied from public/ (and /writer/ deployed beside them) are not Astro pages.
+      customPages: ["https://epub.co.il/reader/", "https://epub.co.il/writer/"],
       filter: (page) => !page.includes("/404/") && !page.includes("_review"),
     }),
     {
