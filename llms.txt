@@ -51,9 +51,9 @@
 
 - מסמך ניווט: https://epub.co.il/glossary/nav-document/
 
-- כיוון התקדמות עמודים: https://epub.co.il/glossary/page-progression-direction/
-
 - מסמך חבילה: https://epub.co.il/glossary/opf/
+
+- כיוון התקדמות עמודים: https://epub.co.il/glossary/page-progression-direction/
 
 - עמוד השדרה: https://epub.co.il/glossary/spine/
 
