@@ -8,7 +8,9 @@
  */
 
 // Bump VERSION on every deploy that changes any shell file (triggers the update prompt).
-const VERSION = 'epubcoil-reader-v2-20261025-r9';
+const VERSION = 'reader-v2-20261204-r10';
+// Only ever delete this app's own caches: other apps on the origin (e.g. /writer/) keep theirs.
+const OWN_CACHE = key => key.startsWith('reader-') || key.startsWith('epubcoil-reader-');
 
 const SHELL_ASSETS = [
   './',
@@ -93,7 +95,7 @@ self.addEventListener('activate', event => {
     (async () => {
       const keys = await caches.keys();
       await Promise.all(
-        keys.filter(key => key !== VERSION).map(key => caches.delete(key)),
+        keys.filter(key => OWN_CACHE(key) && key !== VERSION).map(key => caches.delete(key)),
       );
       await self.clients.claim();
     })(),
