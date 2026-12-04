@@ -9,7 +9,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "e2e": "playwright test",
-    "epubcheck": "for book in artifacts/*.epub; do java -jar /usr/bin/epubcheck \"$book\" || exit 1; done"
+    "epubcheck": "for book in artifacts/*.epub; do java -jar /usr/bin/epubcheck \"$book\" || exit 1; done",
+    "qa": "playwright test -c playwright.qa.config.js",
+    "qa:gate": "playwright test -c playwright.qa.config.js --project=chromium --grep-invert @readers",
+    "qa:browsers": "playwright test -c playwright.qa.config.js --grep '@matrix|@safety|@a11y'",
+    "qa:prod": "QA_BASE=https://epub.co.il QA_OUT=artifacts/qa-prod playwright test -c playwright.qa.config.js --grep @matrix",
+    "qa:readers": "playwright test -c playwright.qa.config.js --project=chromium --grep @readers",
+    "qa:ace": "scripts/qa-ace.sh"
   },
   "keywords": [],
   "author": "",

@@ -76,7 +76,7 @@ export async function packageBook(book, chapters, cover, fontData, license) {
           notes
             .map(
               (n, k) =>
-                `<aside epub:type="footnote" id="fn${k + 1}"><p><a href="#fnref${k + 1}">${k + 1}</a> ${esc(n)}</p></aside>`,
+                `<aside epub:type="footnote" role="doc-footnote" id="fn${k + 1}"><p><a role="doc-backlink" href="#fnref${k + 1}">${k + 1}</a> ${esc(n)}</p></aside>`,
             )
             .join(""),
       ),
@@ -90,9 +90,9 @@ export async function packageBook(book, chapters, cover, fontData, license) {
     "nav.xhtml",
     page(
       "תוכן העניינים",
-      '<nav epub:type="toc"><h1>תוכן העניינים</h1><ol>' +
+      '<nav epub:type="toc" role="doc-toc" aria-label="תוכן העניינים"><h1>תוכן העניינים</h1><ol>' +
         toc +
-        '</ol></nav><nav epub:type="landmarks"><h2>ציוני דרך</h2><ol><li><a epub:type="cover" href="cover.xhtml">כריכה</a></li><li><a epub:type="bodymatter" href="chapter1.xhtml">תחילת הספר</a></li></ol></nav>',
+        '</ol></nav><nav epub:type="landmarks" aria-label="ציוני דרך"><h2>ציוני דרך</h2><ol><li><a epub:type="cover" href="cover.xhtml">כריכה</a></li><li><a epub:type="bodymatter" href="chapter1.xhtml">תחילת הספר</a></li></ol></nav>',
     ),
   );
   add(
@@ -101,9 +101,20 @@ export async function packageBook(book, chapters, cover, fontData, license) {
   );
   add(
     "content.opf",
-    `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${id}</dc:identifier><dc:title id="title">${title}</dc:title>${book.subtitle ? '<meta refines="#title" property="title-type">main</meta><dc:title id="subtitle">' + esc(book.subtitle) + '</dc:title><meta refines="#subtitle" property="title-type">subtitle</meta>' : ""}<dc:language>${lang}</dc:language><dc:creator>${esc(book.author || "ללא שם")}</dc:creator>${["description", "publisher", "date"].map((k) => (book[k] ? "<dc:" + k + ">" + esc(book[k]) + "</dc:" + k + ">" : "")).join("")}${book.isbn ? "<dc:identifier>" + esc(book.isbn) + "</dc:identifier>" : ""}<meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d{3}Z$/, "Z")}</meta><meta name="cover" content="cover-image"/></metadata><manifest>${manifest}</manifest><spine toc="ncx" page-progression-direction="rtl">${spine}</spine></package>`,
+    `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="${lang}" dir="rtl"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${id}</dc:identifier><dc:title id="title">${title}</dc:title>${book.subtitle ? '<meta refines="#title" property="title-type">main</meta><dc:title id="subtitle">' + esc(book.subtitle) + '</dc:title><meta refines="#subtitle" property="title-type">subtitle</meta>' : ""}<dc:language>${lang}</dc:language><dc:creator>${esc(book.author || "ללא שם")}</dc:creator>${["description", "publisher", "date"].map((k) => (book[k] ? "<dc:" + k + ">" + esc(book[k]) + "</dc:" + k + ">" : "")).join("")}${book.isbn ? "<dc:identifier>" + esc(book.isbn) + "</dc:identifier>" : ""}<meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d{3}Z$/, "Z")}</meta><meta name="cover" content="cover-image"/>${a11yMeta(images.length > 0)}</metadata><manifest>${manifest}</manifest><spine toc="ncx" page-progression-direction="rtl">${spine}</spine></package>`,
   );
   return zip;
+}
+// EPUB Accessibility 1.1 discovery metadata (checked by DAISY Ace).
+function a11yMeta(pictures) {
+  const m = (p, v) => `<meta property="schema:${p}">${v}</meta>`;
+  return (
+    m("accessMode", "textual") + (pictures ? m("accessMode", "visual") : "") +
+    m("accessModeSufficient", "textual") +
+    ["structuralNavigation", "tableOfContents", "readingOrder", "displayTransformability", ...(pictures ? ["alternativeText"] : [])].map((f) => m("accessibilityFeature", f)).join("") +
+    m("accessibilityHazard", "none") +
+    m("accessibilitySummary", "ספר דיגיטלי בעברית עם תוכן עניינים, ניווט לפי פרקים והערות שוליים מקושרות. הטקסט ניתן להגדלה ולשינוי גופן.")
+  );
 }
 export async function buildEpub(...args){
   const zip=await packageBook(...args);

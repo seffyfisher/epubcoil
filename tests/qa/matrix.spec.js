@@ -48,11 +48,12 @@ test("@matrix chapters: add, rename and reorder persist", async ({ page }, info)
     const a = await page.locator(".chapter").nth(2).locator(".handle").boundingBox(), b = await page.locator(".chapter").nth(0).boundingBox();
     const cdp = await page.context().newCDPSession(page), x = a.x + a.width / 2, y = a.y + a.height / 2;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
-    await page.waitForTimeout(100);
-    for (let i = 1; i <= 15; i++) {
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + ((b.y + 4 - y) * i) / 15, id: 1 }] });
-      await page.waitForTimeout(30);
+    await page.waitForTimeout(250);
+    for (let i = 1; i <= 20; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + ((b.y + 4 - y) * i) / 20, id: 1 }] });
+      await page.waitForTimeout(40);
     }
+    await page.waitForTimeout(250);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   } else {
     // Desktop, and iPhone with a hardware keyboard (WebKit has no touch injection here;

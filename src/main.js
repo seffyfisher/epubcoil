@@ -120,6 +120,12 @@ function notify(text) {
   toastTimer = setTimeout(() => el.classList.remove("visible"), 2300);
 }
 let writable=true;
+// Focus synchronously: TipTap's focus command defers view.focus() to the next
+// frame, which stole focus from the chapter title if it was clicked right away.
+function focusStart() {
+  ed.commands.setTextSelection(1);
+  ed.view.focus();
+}
 function applyRole(value) {
   writable=value;
   if(!ed)return;
@@ -130,7 +136,7 @@ function applyRole(value) {
   if(!value && panel.open)close();
   // The lease resolves after openBook; land keyboard users in the text
   // instead of leaving focus on <body>.
-  if(value && (!document.activeElement || document.activeElement===document.body))ed.commands.focus("start",{scrollIntoView:false});
+  if(value && (!document.activeElement || document.activeElement===document.body))focusStart();
 }
 async function refreshBook(id,cloud=false) {
   const [bs,cs,ss,as]=await Promise.all(["books","chapters","stats","assets"].map(all));
@@ -433,7 +439,7 @@ function openBook(b, ch, remote=false) {
   metrics();
   badge([...(b.author.trim()?[]:[1]),...(urls.has(b.id)?[]:[1]),...current().filter(ch=>!count(ch))]);
   if(changing)lease.claim(b.id); else applyRole(writable);
-  if(writable)ed.commands.focus("start", { scrollIntoView: false });
+  if(writable)focusStart();
   $("#chaptertitle").oninput = (e) => {
     c.title = e.target.value;
     side();
@@ -585,8 +591,16 @@ function picker(accept, cb) {
     cb(input.files[0]).catch(() => notify("לא הצלחנו לקרוא את הקובץ"));
   input.click();
 }
+// The dialog hands focus back to the editor but leaves the DOM selection
+// inside the closed panel, so typing went nowhere. Put the caret back.
+function restoreCaret() {
+  const active = document.activeElement;
+  if (ed && writable && (!active || active === document.body || ed.view.dom.contains(active)))
+    ed.view.focus();
+}
 function close() {
   panel.close();
+  restoreCaret();
 }
 function publish() {
   const ordered = current();
@@ -1199,6 +1213,7 @@ panel.addEventListener("input", (e) => {
   }
 });
 panel.onclose = () => {
+  restoreCaret();
   if (book && $(".sidebook h3")) {
     $(".sidebook h3").textContent = book.title;
     $(".desknav>span").textContent = book.title;

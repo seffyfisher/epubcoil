@@ -11,6 +11,7 @@ export async function fresh(page) {
     if (/\/reader\//.test(e.stack || "")) { readerErrors.push(e.message); return; }
     errors.push(e.message);
   });
+  page.on("console", (m) => { if (/Content Security Policy|Content-Security-Policy/i.test(m.text())) errors.push("CSP: " + m.text().slice(0, 200)); });
   await page.goto("/writer/");
   await expect(page.locator("[data-a=new]").first()).toBeVisible();
   return errors;

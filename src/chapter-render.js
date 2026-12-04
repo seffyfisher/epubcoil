@@ -12,7 +12,7 @@ export function renderChapter(body,preset,images) {
     if (n.nodeType !== 1) return "";
     if (n.hasAttribute("data-note")) {
       const j = notes.push(n.dataset.note);
-      return `<a epub:type="noteref" href="#fn${j}" id="fnref${j}">${j}</a>`;
+      return `<a epub:type="noteref" role="doc-noteref" href="#fn${j}" id="fnref${j}">${j}</a>`;
     }
     const tag = n.localName,
       inner = Array.from(n.childNodes, render).join("");

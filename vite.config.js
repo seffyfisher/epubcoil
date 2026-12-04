@@ -2,10 +2,34 @@ import { defineConfig } from "vite";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 const outDir = process.env.WRITER_BUILD_DIR || "dist";
+// Content Security Policy (GitHub Pages can't send headers, so it ships as a meta
+// tag). Styles stay 'unsafe-inline' for the editor's inline styles and the
+// writer's own custom CSS; scripts are same-origin only (plus Google sign-in).
+const sync = process.env.VITE_SYNC_URL || "https://sync.epub.co.il";
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' https://accounts.google.com/gsi/client",
+  `connect-src 'self' blob: ${sync} ${sync.replace(/^http/, "ws")} https://accounts.google.com/gsi/`,
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+  "frame-src 'self' blob: https://accounts.google.com/gsi/",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
 export default defineConfig({
   build: { outDir },
   base: "/writer/",
   plugins: [
+    {
+      name: "writer-csp",
+      apply: "build",
+      transformIndexHtml: (html) =>
+        html.replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`),
+    },
     {
       name: "writer-offline",
       apply: "build",
