@@ -14,6 +14,7 @@ import { esc, newBook, chapter, count, day, maqaf } from "./model";
 import { renderChapter } from "./chapter-render";
 import { Selection } from "@tiptap/pm/state";
 import { mountEditor } from "./editor";
+import { keepHistory, restoreHistory, forgetHistory } from "./undo-carry";
 import Sortable from "sortablejs";
 function readSignIn(){
   const token=new URLSearchParams(location.hash.slice(1)).get("signin");
@@ -272,6 +273,7 @@ function cover(b, index = 0) {
 function library() {
   lease.release();writable=true;
   flush();
+  forgetHistory();
   ed?.destroy();
   ed = null;
   sorter?.destroy();
@@ -350,8 +352,10 @@ function openBook(b, ch, remote=false) {
     notify("הפרקים עדיין מסתנכרנים");return;
   }
   flush();
+  if (ed && c && book?.id === b.id) keepHistory(c.id, c.html, ed.state);
   ed?.destroy();
   ed = null;
+  if (book?.id !== b.id) forgetHistory();
   if (book !== b)
     document.body.classList.toggle(
       "collapsed",
@@ -414,10 +418,12 @@ function openBook(b, ch, remote=false) {
         });
       }
   }
-  // Undo history is per editor instance. Restoring a previous instance's
-  // EditorState mixed two schemas and threw "Applying a mismatched transaction"
-  // (WebKit, Chromium on imported books); named and "replace" versions cover
-  // going back after switching chapters.
+  // Bring back this chapter's undo/redo history, rebuilt in this editor's schema
+  // (see undo-carry.js for why the old state can't be reused directly).
+  if (!remote && writable) {
+    const restored = restoreHistory(c.id, c.html, ed.state);
+    if (restored) ed.view.updateState(restored);
+  }
   $(".desk").insertAdjacentHTML(
     "beforeend",
     '<div class="selection-pill" role="toolbar" aria-label="עיצוב הבחירה">' +
