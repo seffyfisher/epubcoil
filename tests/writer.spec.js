@@ -57,6 +57,7 @@ test("write, recover, import, reorder, publish, and work offline", async ({
     "data-note",
     /הכחולה/,
   );
+  await act("sidebar");
   await page.locator(".chapter").nth(1).click();
   await page.keyboard.press("Alt+ArrowDown");
   await expect(page.locator(".chapter").last()).toContainText("מפת הרוח");
@@ -100,6 +101,7 @@ test("write, recover, import, reorder, publish, and work offline", async ({
   await expect(editor).toContainText("מחר.");
   await context.setOffline(false);
   await page.locator(".chapter").first().click();
+  await act("sidebar");
   for (const [device, width, height] of [
     ["desktop", 1440, 900],
     ["mobile", 390, 844],
@@ -214,4 +216,46 @@ test("publication validation and download fallback when the reader is unavailabl
       { encoding: "utf8" },
     ),
   ).toContain("0 errors / 0 warnings");
+});
+
+test("selection tools, command search and live typography", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/writer/");
+  await page.locator("[data-a=new]").first().click();
+  const editor = page.locator(".tiptap"),
+    pill = page.locator(".selection-pill");
+  await editor.pressSequentially("דפים על השולחן");
+  await expect(page.locator("body")).toHaveClass(/typing/);
+  await editor.press("Escape");
+  await expect(page.locator("body")).not.toHaveClass(/typing/);
+  await editor.press("Control+a");
+  await expect(pill).toBeVisible();
+  const box = await pill.boundingBox(),
+    paragraph = await editor.locator("p").boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.y + box.height).toBeLessThanOrEqual(paragraph.y + 6);
+  await pill.locator("[data-a=bold]").click();
+  await expect(editor.locator("strong")).toHaveText("דפים על השולחן");
+  await pill.locator("[data-a=note]").click();
+  await page.locator("#notetext").fill("מן המחברת");
+  await page.locator("[data-a=savenote]").click();
+  await expect(editor.locator("strong")).toHaveText("דפים על השולחן");
+  await editor.press("End");
+  await expect(pill).toBeHidden();
+  await editor.press("Control+k");
+  const search = page.getByRole("combobox");
+  await search.fill("פר");
+  await expect(page.getByRole("option")).toHaveCount(3);
+  await search.press("ArrowDown");
+  await expect(search).toHaveAttribute("aria-activedescendant", "cmd-settings");
+  await search.fill("פרס");
+  await search.press("Enter");
+  await expect(page.locator(".bookpage strong")).toHaveText("דפים על השולחן");
+  await page.locator("[data-field=preset]").selectOption("מינימלי");
+  await expect(page.locator(".bookpage p")).toHaveCSS("margin-bottom", "13px");
+  await page.locator("[data-field=font]").selectOption("דוד");
+  await expect(page.locator(".bookpage")).toHaveCSS("font-family", "David");
 });

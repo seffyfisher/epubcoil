@@ -1,6 +1,8 @@
 import "./style.css";
 import { all, get, save, persist, removeBook, removeChapter } from "./storage";
 import { esc, newBook, chapter, count, day, maqaf } from "./model";
+import { renderChapter } from "./chapter-render";
+import { Selection } from "@tiptap/pm/state";
 import { mountEditor } from "./editor";
 import Sortable from "sortablejs";
 const icons = import.meta.glob("./icons/*.svg", {
@@ -55,10 +57,8 @@ let books = await all("books"),
   zen = false,
   sorter,
   saveQueue = Promise.resolve(),
-  mode = "",
   notePos,
   urls = new Map(),
-  typingTimer,
   toastTimer;
 for (const a of assets) urls.set(a.id, URL.createObjectURL(a.blob));
 const current = () =>
@@ -254,10 +254,15 @@ function openBook(b, ch) {
   flush();
   ed?.destroy();
   ed = null;
+  if (book !== b)
+    document.body.classList.toggle(
+      "collapsed",
+      sessionStorage["writer-binder"] !== "open",
+    );
   book = b;
   c = ch || current()[0];
   localStorage["writer-active"] = JSON.stringify([b.id, c.id]);
-  document.body.classList.remove("sheet");
+  document.body.classList.remove("sheet", "typing");
   app.innerHTML =
     shell(
       btn("library", "library-big", "הספרייה שלי", "label") +
@@ -283,14 +288,6 @@ function openBook(b, ch) {
         notify("הגעת ליעד היומי ✦");
       mark();
       metrics();
-      if (zen) {
-        document.body.classList.add("typing");
-        clearTimeout(typingTimer);
-        typingTimer = setTimeout(
-          () => document.body.classList.remove("typing"),
-          2000,
-        );
-      }
       if (prefs.typewriter) {
         const sc = $(".scroll");
         sc.scrollBy({
@@ -305,6 +302,23 @@ function openBook(b, ch) {
       }
     },
   });
+  $(".desk").insertAdjacentHTML(
+    "beforeend",
+    '<div class="selection-pill" role="toolbar" aria-label="עיצוב הבחירה">' +
+      [
+        ["bold", "bold", "מודגש"],
+        ["italic", "italic", "נטוי"],
+        ["h2", "heading-2", "כותרת משנה"],
+        ["quote", "quote", "ציטוט"],
+        ["link", "link", "קישור"],
+        ["note", "square-pen", "הערת שוליים"],
+      ]
+        .map((row) => btn(...row))
+        .join("") +
+      "</div>",
+  );
+  $(".selection-pill").onmousedown = (e) => e.preventDefault();
+  $(".paper").oninput = () => document.body.classList.add("typing");
   side();
   metrics();
   ed.commands.focus("start", { scrollIntoView: false });
@@ -314,8 +328,52 @@ function openBook(b, ch) {
     mark();
   };
 }
+function placePill() {
+  const pill = $(".selection-pill");
+  if (!pill) return;
+  const selection = getSelection();
+  const active =
+    !panel.open &&
+    selection.rangeCount &&
+    !selection.isCollapsed &&
+    ed?.view.dom.contains(selection.anchorNode) &&
+    ed.view.dom.contains(selection.focusNode);
+  const viewport = window.visualViewport;
+  const left = viewport?.offsetLeft || 0,
+    top = viewport?.offsetTop || 0;
+  const right = left + (viewport?.width || innerWidth),
+    bottom = top + (viewport?.height || innerHeight);
+  const bounds = $(".scroll").getBoundingClientRect();
+  const rect =
+    active &&
+    Array.from(selection.getRangeAt(0).getClientRects()).find(
+      (r) =>
+        r.width &&
+        r.bottom > Math.max(bounds.top, top) &&
+        r.top < Math.min(bounds.bottom, bottom),
+    );
+  pill.classList.toggle("visible", !!rect);
+  if (!rect) return;
+  pill.style.left =
+    Math.max(
+      left + 6,
+      Math.min(
+        right - pill.offsetWidth - 6,
+        (rect.left + rect.right - pill.offsetWidth) / 2,
+      ),
+    ) + "px";
+  pill.style.top =
+    Math.min(
+      bottom - pill.offsetHeight - 6,
+      Math.max(top + 6, rect.top - pill.offsetHeight - 8),
+    ) + "px";
+}
+document.addEventListener("selectionchange", placePill);
+document.addEventListener("scroll", placePill, true);
+addEventListener("resize", placePill);
+window.visualViewport?.addEventListener("resize", placePill);
+window.visualViewport?.addEventListener("scroll", placePill);
 function show(title, html, kind = "drawer") {
-  mode = kind;
   panel.className = kind;
   panel.setAttribute("aria-label", title);
   panel.innerHTML =
@@ -326,6 +384,7 @@ function show(title, html, kind = "drawer") {
     "</div>" +
     html;
   if (!panel.open) panel.showModal();
+  placePill();
 }
 const options = (list, val) =>
   list
@@ -334,6 +393,15 @@ const options = (list, val) =>
         "<option " + (x === val ? "selected" : "") + ">" + esc(x) + "</option>",
     )
     .join("");
+function typographyFields() {
+  return (
+    '<label>סגנון הספר<select data-field="preset">' +
+    options(["רומן", "עיון", "מינימלי"], book.preset) +
+    '</select></label><label>גופן לייצוא<select data-field="font">' +
+    options(["מערכת", "דוד", "פרנק ריהל"], book.font) +
+    "</select></label>"
+  );
+}
 function settings() {
   show(
     "הגדרות הספר",
@@ -353,11 +421,7 @@ function settings() {
             `<label>${t}${k === "description" ? '<textarea data-field="description">' + esc(book[k]) + "</textarea>" : '<input data-field="' + k + '" value="' + esc(book[k]) + '" ' + (k === "date" ? 'type="date"' : "") + ">"}</label>`,
         )
         .join("") +
-      '<label>סגנון הספר<select data-field="preset">' +
-      options(["רומן", "עיון", "מינימלי"], book.preset) +
-      '</select></label><label>גופן לייצוא<select data-field="font">' +
-      options(["מערכת", "דוד", "פרנק ריהל"], book.font) +
-      "</select></label>",
+      typographyFields(),
   );
 }
 function appearance() {
@@ -413,20 +477,49 @@ function close() {
   panel.close();
 }
 function publish() {
+  const ordered = current();
+  const docs = ordered.map(
+    (ch) => new DOMParser().parseFromString(ch.html, "text/html").body,
+  );
+  const notes = docs.flatMap((doc) => [...doc.querySelectorAll("[data-note]")]);
+  const checks = [
+    ["שם הספר", book.title.trim(), "חסר"],
+    ["מחבר", book.author.trim(), "חסר"],
+    ["כריכה", urls.has(book.id), "ברירת מחדל"],
+    [
+      "תוכן בכל הפרקים",
+      ordered.length && ordered.every((ch) => count(ch)),
+      "יש פרק ריק",
+    ],
+    [
+      "הערות שוליים",
+      notes.every((el) => el.dataset.note.trim()),
+      "חסר תוכן",
+      notes.length ? "מקושרות" : "ללא הערות",
+    ],
+  ];
+  const sample = docs.length ? renderChapter(docs[0]).html : "";
   show(
     "פרסום הספר",
-    '<div class="pubhero">' +
-      cover(book) +
-      "<h3>" +
-      esc(book.title) +
-      "</h3><p>" +
-      book.order.length +
-      " פרקים · " +
-      total(book) +
-      " מילים</p></div><h3>מהדורה דיגיטלית</h3><p>קובץ EPUB עם תוכן עניינים, הערות שוליים וכיוון קריאה מימין לשמאל.</p>" +
-      btn("export", "download", "הורדת EPUB", "primary label wide") +
-      btn("preview", "eye", "תצוגה מקדימה בקורא", "bordered label wide") +
-      btn("settings", "settings", "הגדרות הספר", "label wide"),
+    `<div class="edition"><section class="proof"><div class="bookpage" inert><h3>${esc(ordered[0]?.title)}</h3><div class="fleur">✦</div>${sample}</div></section><section class="edition-controls"><h3>${esc(book.title)}</h3><small>${ordered.length} פרקים · ${total(book)} מילים</small><div class="typography">${typographyFields()}</div><ul class="report">${checks.map(([name, ok, missing, ready]) => `<li class="${ok ? "ready" : "pending"}">${ic(ok ? "check" : "minus")}<span>${name}</span><small>${ok ? ready || "תקין" : missing}</small></li>`).join("")}</ul>${btn("export", "download", "הורדת EPUB", "primary label wide")}${btn("preview", "eye", "תצוגה מקדימה בקורא", "bordered label wide")}${btn("settings", "settings", "הגדרות הספר", "label wide")}</section></div>`,
+    "drawer publication",
+  );
+  updateProof();
+}
+function updateProof() {
+  const page = $(".bookpage");
+  if (!page) return;
+  page.style.fontFamily =
+    book.font === "דוד"
+      ? "David"
+      : book.font === "פרנק ריהל"
+        ? "Frank"
+        : book.preset === "עיון"
+          ? "sans-serif"
+          : "serif";
+  page.style.setProperty(
+    "--paragraph-gap",
+    book.preset === "מינימלי" ? "1em" : ".5em",
   );
 }
 async function output(preview) {
@@ -507,7 +600,13 @@ async function action(a) {
       break;
     }
     case "sidebar":
-      document.body.classList.toggle(innerWidth < 760 ? "sheet" : "collapsed");
+      if (innerWidth < 760) document.body.classList.toggle("sheet");
+      else
+        sessionStorage["writer-binder"] = document.body.classList.toggle(
+          "collapsed",
+        )
+          ? "closed"
+          : "open";
       break;
     case "close":
       close();
@@ -631,12 +730,17 @@ async function action(a) {
     case "savenote": {
       const text = $("#notetext").value;
       close();
-      if (notePos == null)
+      if (notePos == null) {
+        const end = ed.state.selection.$to;
+        const position = Selection.findFrom(end, -1, true)?.to ?? end.pos;
         ed.chain()
           .focus()
-          .insertContent({ type: "footnote", attrs: { text } })
+          .insertContentAt(position, {
+            type: "footnote",
+            attrs: { text },
+          })
           .run();
-      else
+      } else
         ed.view.dispatch(
           ed.state.tr.setNodeMarkup(notePos, undefined, { text }),
         );
@@ -647,17 +751,7 @@ async function action(a) {
       await output(a === "preview");
       break;
     case "palette":
-      show(
-        "פקודות כתיבה",
-        commands([
-          ["add", "plus", "פרק חדש"],
-          ["zen", "maximize", "מצב שקט"],
-          ["appearance", "sliders-horizontal", "העדפות כתיבה"],
-          ["publish", "download", "פרסום הספר"],
-          ["maqaf", "minus", "מקף עברי"],
-        ]),
-        "popup",
-      );
+      openPalette();
       break;
     case "help":
       show(
@@ -680,6 +774,88 @@ async function action(a) {
       );
       break;
   }
+}
+function openPalette() {
+  const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
+  const groups = [
+    [
+      "כתב היד",
+      [
+        ["add", "plus", "פרק חדש", mod + "+Enter"],
+        ["settings", "settings", "הגדרות הספר"],
+        ["publish", "book-open", "פרסום הספר"],
+      ],
+    ],
+    [
+      "עריכה",
+      [
+        ["bold", "bold", "מודגש", mod + "+B"],
+        ["italic", "italic", "נטוי", mod + "+I"],
+        ["note", "square-pen", "הערת שוליים", mod + "+Alt+F"],
+        ["maqaf", "minus", "מקף עברי", "Alt+−"],
+      ],
+    ],
+    [
+      "תצוגה",
+      [
+        ["zen", "maximize", "מצב שקט", mod + "+Shift+F"],
+        ["appearance", "sliders-horizontal", "העדפות כתיבה"],
+      ],
+    ],
+  ];
+  show(
+    "פקודות כתיבה",
+    '<input id="command-search" aria-label="חיפוש פקודה" placeholder="חיפוש פקודה…" role="combobox" aria-expanded="true" aria-controls="command-list"><div id="command-list" role="listbox" aria-label="פקודות"></div>',
+    "popup palette",
+  );
+  const input = $("#command-search"),
+    list = $("#command-list");
+  let selected = 0;
+  function highlight() {
+    const items = [...list.querySelectorAll("button")];
+    items.forEach((item, i) =>
+      item.setAttribute("aria-selected", i === selected),
+    );
+    if (items[selected]) {
+      input.setAttribute("aria-activedescendant", items[selected].id);
+      items[selected].scrollIntoView({ block: "nearest" });
+    } else input.removeAttribute("aria-activedescendant");
+  }
+  function filter() {
+    const query = input.value.replace(/\s/g, "");
+    list.innerHTML =
+      groups
+        .map(([group, rows]) => {
+          const matches = rows.filter(([, , label]) => {
+            let i = 0;
+            for (const char of label) if (char === query[i]) i++;
+            return i === query.length;
+          });
+          return matches.length
+            ? `<div role="group" aria-label="${group}"><h3>${group}</h3>${matches.map(([a, icon, label, key]) => `<button role="option" tabindex="-1" id="cmd-${a}" data-a="${a}">${ic(icon)}${label}<kbd>${key || ""}</kbd></button>`).join("")}</div>`
+            : "";
+        })
+        .join("") || "<p>לא נמצאו פקודות</p>";
+    selected = 0;
+    highlight();
+  }
+  input.oninput = filter;
+  input.onkeydown = (e) => {
+    const items = list.querySelectorAll("button");
+    if (e.key === "Enter") {
+      e.preventDefault();
+      items[selected]?.click();
+    }
+    if (items.length && ["ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      selected =
+        (selected + (e.key === "ArrowDown" ? 1 : -1) + items.length) %
+        items.length;
+      highlight();
+    }
+  };
+  filter();
+  input.focus();
 }
 function commands(rows) {
   return rows.map(([a, i, t]) => btn(a, i, t, "label wide")).join("");
@@ -740,8 +916,7 @@ document.addEventListener("click", async (e) => {
       chapters.find((x) => x.id === el.dataset.ch),
     );
   if (el.dataset.a) {
-    if (mode === "popup" && panel.open && ["add", "zen"].includes(el.dataset.a))
-      close();
+    if (el.closest("#command-list")) close();
     try {
       await action(el.dataset.a);
     } catch (err) {
@@ -754,6 +929,7 @@ panel.addEventListener("input", (e) => {
   const el = e.target;
   if (el.dataset.field) {
     book[el.dataset.field] = el.value;
+    updateProof();
     mark();
   }
   if (el.dataset.pref) {
@@ -778,6 +954,7 @@ panel.onclick = (e) => {
     close();
 };
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") document.body.classList.remove("typing");
   if (panel.open) return;
   if (e.target.id === "chaptertitle" && e.key === "Enter") {
     e.preventDefault();
@@ -821,7 +998,7 @@ document.addEventListener("keydown", (e) => {
     } else action(a);
   }
 });
-document.addEventListener("mousemove", () =>
+document.addEventListener("pointermove", () =>
   document.body.classList.remove("typing"),
 );
 document.addEventListener("fullscreenchange", () => {
