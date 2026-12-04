@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "e2e": "playwright test",
-    "epubcheck": "java -jar /usr/bin/epubcheck artifacts/sample.epub"
+    "epubcheck": "for book in artifacts/*.epub; do java -jar /usr/bin/epubcheck \"$book\" || exit 1; done"
   },
   "keywords": [],
   "author": "",
@@ -27,6 +27,8 @@
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "jsdom": "^31.0.1",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   }
