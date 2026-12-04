@@ -1,7 +1,7 @@
 import { renderChapter } from "./chapter-render";
 import JSZip from "jszip";
 import { esc } from "./model";
-export async function buildEpub(book, chapters, cover, fontData, license) {
+export async function packageBook(book, chapters, cover, fontData, license) {
   const zip = new JSZip(),
     put = (n, s) => zip.file(n, s, { createFolders: false }),
     add = (n, s) => put("OEBPS/" + n, s);
@@ -96,6 +96,10 @@ export async function buildEpub(book, chapters, cover, fontData, license) {
     "content.opf",
     `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${id}</dc:identifier><dc:title id="title">${title}</dc:title>${book.subtitle ? '<meta refines="#title" property="title-type">main</meta><dc:title id="subtitle">' + esc(book.subtitle) + '</dc:title><meta refines="#subtitle" property="title-type">subtitle</meta>' : ""}<dc:language>${lang}</dc:language><dc:creator>${esc(book.author || "ללא שם")}</dc:creator>${["description", "publisher", "date"].map((k) => (book[k] ? "<dc:" + k + ">" + esc(book[k]) + "</dc:" + k + ">" : "")).join("")}${book.isbn ? "<dc:identifier>" + esc(book.isbn) + "</dc:identifier>" : ""}<meta property="dcterms:modified">${new Date().toISOString().replace(/\.\d{3}Z$/, "Z")}</meta><meta name="cover" content="cover-image"/></metadata><manifest>${manifest}</manifest><spine toc="ncx" page-progression-direction="rtl">${spine}</spine></package>`,
   );
+  return zip;
+}
+export async function buildEpub(...args){
+  const zip=await packageBook(...args);
   return zip.generateAsync({
     type: "uint8array",
     compression: "DEFLATE",

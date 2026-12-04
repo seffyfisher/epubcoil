@@ -1141,3 +1141,5 @@ header,
 #results button {overflow-wrap:anywhere;white-space:normal;text-align:start}
 .versions {display:grid;gap:.35rem;margin:1rem 0}.versions button {text-align:start;white-space:normal}.word-diff {line-height:2;padding:1em}.word-diff ins {background:#dcecdc;color:#19351d}.word-diff del {background:#f6dfda;color:#582d25}
 #lease-banner {text-align:center;padding:.65rem;background:var(--paper)}
+[data-issues]:not([data-issues=""])::after {content:attr(data-issues);border-radius:1em;font-size:.7em;border:1px solid;padding:0 .4em}
+.issue-list div {display:flex;align-items:baseline;justify-content:space-between;padding:.5em 0;gap:1em;border-bottom:1px solid var(--line)}

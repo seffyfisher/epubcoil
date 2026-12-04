@@ -356,6 +356,7 @@ function openBook(b, ch) {
   $(".paper").oninput = () => document.body.classList.add("typing");
   side();
   metrics();
+  badge([...(b.author.trim()?[]:[1]),...(urls.has(b.id)?[]:[1]),...current().filter(ch=>!count(ch))]);
   if(changing)lease.claim(b.id); else applyRole(writable);
   if(writable)ed.commands.focus("start", { scrollIntoView: false });
   $("#chaptertitle").oninput = (e) => {
@@ -537,10 +538,16 @@ function publish() {
   const sample = docs.length ? renderChapter(docs[0]).html : "";
   show(
     "פרסום הספר",
-    `<div class="edition"><section class="proof"><div class="bookpage" inert><h3>${esc(ordered[0]?.title)}</h3><div class="fleur">✦</div>${sample}</div></section><section class="edition-controls"><h3>${esc(book.title)}</h3><small>${ordered.length} פרקים · ${total(book)} מילים</small><div class="typography">${typographyFields()}</div><ul class="report">${checks.map(([name, ok, missing, ready]) => `<li class="${ok ? "ready" : "pending"}">${ic(ok ? "check" : "minus")}<span>${name}</span><small>${ok ? ready || "תקין" : missing}</small></li>`).join("")}</ul>${btn("export", "download", "הורדת EPUB", "primary label wide")}${btn("preview", "eye", "תצוגה מקדימה בקורא", "bordered label wide")}${btn("settings", "settings", "הגדרות הספר", "label wide")}</section></div>`,
+    `<div class="edition"><section class="proof"><div class="bookpage" inert><h3>${esc(ordered[0]?.title)}</h3><div class="fleur">✦</div>${sample}</div></section><section class="edition-controls"><h3>${esc(book.title)}</h3><small>${ordered.length} פרקים · ${total(book)} מילים</small><div class="typography">${typographyFields()}</div><ul class="report">${checks.map(([name, ok, missing, ready]) => `<li class="${ok ? "ready" : "pending"}">${ic(ok ? "check" : "minus")}<span>${name}</span><small>${ok ? ready || "תקין" : missing}</small></li>`).join("")}</ul>${btn("validation","check","דוח בדיקה מלא","label wide")}${btn("export", "download", "הורדת EPUB", "primary label wide")}${btn("preview", "eye", "תצוגה מקדימה בקורא", "bordered label wide")}${btn("settings", "settings", "הגדרות הספר", "label wide")}</section></div>`,
     "drawer publication",
   );
   updateProof();
+  const download=panel.querySelector('[data-a="export"]'), selected=book;
+  packageCurrent().then(report).then(issues=>{
+    if(selected!==book)return;
+    badge(issues);
+    if(issues.some(i=>i.level==="error"))download.querySelector("span").textContent="הורדת EPUB עם שגיאות";
+  });
 }
 function updateProof() {
   const page = $(".bookpage");
@@ -558,12 +565,7 @@ function updateProof() {
     book.preset === "מינימלי" ? "1em" : ".5em",
   );
 }
-async function output(preview) {
-  if (!book.title.trim() || !current().some((x) => count(x) > 0)) {
-    notify("דרושים שם לספר ופרק עם תוכן");
-    return;
-  }
-  await flush();
+async function packageCurrent(){
   const font =
     book.font === "מערכת"
       ? null
@@ -582,15 +584,47 @@ async function output(preview) {
         )
       ).text()
     : null;
-  const bytes = await (
+  return await (
     await import("./epub")
-  ).buildEpub(
+  ).packageBook(
     book,
     current(),
     (await get("assets", book.id))?.blob,
     font,
     license,
   );
+}
+async function report(zip){
+  return (await import("./validate")).inspectPackage(zip,book,current(),(await get("assets",book.id))?.blob);
+}
+function badge(issues){
+  const button=$('[data-a="publish"]'); if(!button)return;
+  button.dataset.issues=issues.length || "";
+}
+async function validationPanel(){
+  const issues=await report(await packageCurrent());
+  badge(issues);
+  show("דוח בדיקה",["error","warning","tip"].map((level,i)=>{
+    const rows=issues.filter(x=>x.level===level);
+    return `<section class="issue-list"><h3>${["שגיאות","אזהרות","הצעות"][i]} · ${rows.length}</h3>${rows.map(x=>`<div><span>${esc(x.message)}</span><button data-issue="${issues.indexOf(x)}">מעבר למיקום</button></div>`).join("")}</section>`;
+  }).join(""));
+  for(const el of panel.querySelectorAll("[data-issue]"))el.onclick=()=>{
+    const issue=issues[el.dataset.issue];
+    close();
+    if(issue.field){settings();$(`[data-field="${issue.field}"],[data-a="${issue.field}"]`)?.focus();return;}
+    const ch=current().find(ch=>ch.id===issue.chapter)||c;
+    if(ch!==c)openBook(book,ch);
+    let at;
+    if(issue.needle)ed.state.doc.descendants((node,pos)=>{if(!at&&node.isText&&node.text.includes(issue.needle))at=pos+node.text.indexOf(issue.needle);});
+    ed.chain().focus().setTextSelection(at?{from:at,to:at+issue.needle.length}:1).scrollIntoView().run();
+  };
+}
+async function output(preview) {
+  await flush();
+  const zip=await packageCurrent(), issues=await report(zip);
+  const errors=issues.filter(i=>i.level==="error");
+  if(errors.length){notify(errors[0].message);if(!confirm("נמצאו שגיאות. להוריד את הספר בכל זאת?"))return;}
+  const bytes=await zip.generateAsync({type:"uint8array",compression:"DEFLATE"});
   const url = URL.createObjectURL(
     new Blob([bytes], { type: "application/epub+zip" }),
   );
@@ -709,6 +743,7 @@ async function action(a) {
     case "settings":
       settings();
       break;
+    case "validation": await validationPanel();break;
     case "publish":
       publish();
       break;

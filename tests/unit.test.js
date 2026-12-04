@@ -90,3 +90,8 @@ it("expires abandoned heartbeat leases",()=>{
  expect(alive({until:102},101)).toBe(true);
  expect(alive({until:102},102)).toBe(false);
 });
+import {proseIssues} from "../src/validate";
+it("locates bidi controls without flagging ordinary Hebrew",()=>{
+ expect(proseIssues("שלום")).toEqual([]);
+ expect(proseIssues("ימין\u202e")).toHaveLength(1);
+});

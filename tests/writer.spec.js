@@ -302,3 +302,11 @@ test("two tabs follow saves and hand off editing",async({page,context})=>{
  await second.locator(".tiptap").fill("נוסח שני");
  await expect(page.locator(".tiptap")).toHaveText("נוסח שני");
 });
+test("publication report links to a tip in the manuscript",async({page})=>{
+ await page.goto("/writer/");await page.locator("[data-a=new]").first().click();
+ await page.locator(".tiptap").fill("שתי  מילים");
+ await page.locator("[data-a=publish]").click();await page.locator("[data-a=validation]").click();
+ const issue=page.locator(".issue-list div").filter({hasText:"רווחים כפולים"});
+ await issue.locator("button").click();
+ await expect.poll(()=>page.evaluate(()=>getSelection()?.rangeCount ? getSelection().getRangeAt(0).cloneContents().textContent : "")).toBe("  ");
+});
