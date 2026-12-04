@@ -128,6 +128,9 @@ function applyRole(value) {
   $("#lease-banner").hidden=value;
   sorter?.option("disabled",!value);
   if(!value && panel.open)close();
+  // The lease resolves after openBook; land keyboard users in the text
+  // instead of leaving focus on <body>.
+  if(value && (!document.activeElement || document.activeElement===document.body))ed.commands.focus("start",{scrollIntoView:false});
 }
 async function refreshBook(id,cloud=false) {
   const [bs,cs,ss,as]=await Promise.all(["books","chapters","stats","assets"].map(all));
@@ -170,6 +173,7 @@ function runPending() {
 function flush() {
   runPending();
   clearTimeout(timer);
+  timer = 0;
   if (!dirty || !book) return saveQueue;
   dirty = false;
   const key = journalKey,
@@ -204,8 +208,10 @@ function mark(ch = c) {
     return;
   }
   if ($("#saved")) $("#saved").textContent = "שומר…";
-  clearTimeout(timer);
-  timer = setTimeout(flush, 400);
+  // A fixed 400 ms cadence, not a debounce: a writer who never pauses still
+  // reaches IndexedDB every 400 ms. The localStorage journal is not durable
+  // when the browser is killed (it is flushed lazily), so it can't be the only copy.
+  if (!timer) timer = setTimeout(flush, 400);
 }
 const recovery = Object.keys(localStorage)
   .filter((key) => key.startsWith(journalPrefix))
@@ -358,7 +364,7 @@ function openBook(b, ch, remote=false) {
         btn("zen", "maximize", "מצב שקט") +
         btn("publish", "book-open", "פרסום", "primary label"),
     ) +
-    `<div class="workspace"><aside class="sidebar"><div class="sidebook"><div class="tinycover">${ic("feather")}</div><div><small>כתב היד שלי</small><h3>${esc(b.title)}</h3></div>${btn("settings", "settings", "הגדרות הספר")}</div><div class="sectiontitle">פרקים ${btn("add", "plus", "הוספת פרק")}</div><nav id="chapterlist"></nav><button class="goal" data-a="sprint"><i id="ring">${ic("pen-line")}</i><span><b>יעד הכתיבה היומי</b><small id="goalcount"></small><small id="streak"></small></span></button></aside><div class="sheetback" data-a="sidebar"></div><section class="desk"><div id="lease-banner" hidden>הספר פתוח לעריכה בלשונית אחרת <button data-a="take">ערוך כאן</button></div><div class="desknav">${btn("sidebar", "panel-right", "רשימת פרקים")}<span>${esc(b.title)}</span>${ic("chevron-left")}<span>עריכה</span><div class="righttools"><span id="saved">${ic("check")}נשמר</span>${btn("settings", "settings", "הגדרות הספר")}</div></div><div class="scroll"><div class="paper"><div class="eyebrow"><em></em><span id="chapterlabel"></span></div><textarea rows="1" id="chaptertitle" aria-label="כותרת הפרק">${esc(c.title)}</textarea><div class="orn"><span></span>✦<span></span></div><div id="editor"></div></div></div><footer><div class="format">${btn("bold", "bold", "מודגש")}${btn("italic", "italic", "נטוי")}${btn("formats", "type", "סגנון פסקה")}${btn("note", "square-pen", "הערת שוליים")}${btn("link", "link", "קישור")}</div><span id="metrics"></span></footer></section></div><button class="leavezen" data-a="zen">${ic("minimize")} יציאה ממצב שקט</button>`;
+    `<div class="workspace"><aside class="sidebar"><div class="sidebook"><div class="tinycover">${ic("feather")}</div><div><small>כתב היד שלי</small><h3>${esc(b.title)}</h3></div>${btn("settings", "settings", "הגדרות הספר")}</div><div class="sectiontitle">פרקים ${btn("add", "plus", "הוספת פרק")}</div><nav id="chapterlist"></nav><button class="goal" data-a="sprint"><i id="ring">${ic("pen-line")}</i><span><b>יעד הכתיבה היומי</b><small id="goalcount"></small><small id="streak"></small></span></button></aside><div class="sheetback" data-a="sidebar"></div><section class="desk"><h1 class="visually-hidden">${esc(b.title)}</h1><div id="lease-banner" hidden>הספר פתוח לעריכה בלשונית אחרת <button data-a="take">ערוך כאן</button></div><div class="desknav">${btn("sidebar", "panel-right", "רשימת פרקים")}<span>${esc(b.title)}</span>${ic("chevron-left")}<span>עריכה</span><div class="righttools"><span id="saved">${ic("check")}נשמר</span>${btn("settings", "settings", "הגדרות הספר")}</div></div><div class="scroll"><div class="paper"><div class="eyebrow"><em></em><span id="chapterlabel"></span></div><textarea rows="1" id="chaptertitle" aria-label="כותרת הפרק">${esc(c.title)}</textarea><div class="orn"><span></span>✦<span></span></div><div id="editor"></div></div></div><footer><div class="format">${btn("bold", "bold", "מודגש")}${btn("italic", "italic", "נטוי")}${btn("formats", "type", "סגנון פסקה")}${btn("note", "square-pen", "הערת שוליים")}${btn("link", "link", "קישור")}</div><span id="metrics"></span></footer></section></div><button class="leavezen" data-a="zen">${ic("minimize")} יציאה ממצב שקט</button>`;
   ed = mountEditor($("#editor"), c.html, prefs, {
     note: () => action("note"),
     update: ({ editor }) => {
@@ -1079,7 +1085,7 @@ function openPalette() {
             return i === query.length;
           });
           return matches.length
-            ? `<div role="group" aria-label="${group}"><h3>${group}</h3>${matches.map(([a, icon, label, key]) => `<button role="option" tabindex="-1" id="cmd-${a}" data-a="${a}">${ic(icon)}${label}<kbd>${key || ""}</kbd></button>`).join("")}</div>`
+            ? `<div role="group" aria-label="${group}"><h3 aria-hidden="true">${group}</h3>${matches.map(([a, icon, label, key]) => `<button role="option" tabindex="-1" id="cmd-${a}" data-a="${a}">${ic(icon)}${label}<kbd>${key || ""}</kbd></button>`).join("")}</div>`
             : "";
         })
         .join("") || "<p>לא נמצאו פקודות</p>";

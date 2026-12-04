@@ -10,10 +10,10 @@ export default defineConfig({
   use: { baseURL: base, launchOptions: { args: ["--no-sandbox"] } },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], ...desktop } },
-    { name: "firefox", use: { ...devices["Desktop Firefox"], ...desktop, launchOptions: {} }, grep: /@matrix|@safety/ },
-    { name: "webkit", use: { ...devices["Desktop Safari"], ...desktop, launchOptions: {} }, grep: /@matrix|@safety/ },
-    { name: "iphone", use: { ...devices["iPhone 14"], locale: "he-IL", launchOptions: {} }, grep: /@matrix|@safety/ },
-    { name: "pixel", use: { ...devices["Pixel 7"], locale: "he-IL" }, grep: /@matrix|@safety/ },
+    { name: "firefox", use: { ...devices["Desktop Firefox"], ...desktop, launchOptions: {} }, grep: /@matrix|@safety|@a11y/ },
+    { name: "webkit", use: { ...devices["Desktop Safari"], ...desktop, launchOptions: {} }, grep: /@matrix|@safety|@a11y/ },
+    { name: "iphone", use: { ...devices["iPhone 14"], locale: "he-IL", launchOptions: {} }, grep: /@matrix|@safety|@a11y/ },
+    { name: "pixel", use: { ...devices["Pixel 7"], locale: "he-IL" }, grep: /@matrix|@safety|@a11y/ },
   ],
   webServer: process.env.QA_BASE ? undefined : [{ command: "npm run preview -- --port 4173 --strictPort", url: "http://localhost:4173/writer/", reuseExistingServer: true }],
 });

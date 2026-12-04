@@ -1098,6 +1098,9 @@ header,
   color: var(--muted);
   font-size: 12px;
 }
+.palette [aria-selected="true"] kbd {
+  color: var(--ink);
+}
 @media (max-width: 759px) {
   .desk .paper {
     width: 100%;
@@ -1184,3 +1187,12 @@ header,
 .cloud-status[data-state="refresh-cw"] svg{animation:cloud-spin 1.4s linear infinite}
 @keyframes cloud-spin{to{transform:rotate(-360deg)}}
 @media (prefers-reduced-motion:reduce){.cloud-status[data-state="refresh-cw"] svg{animation:none}}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

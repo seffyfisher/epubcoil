@@ -4,22 +4,35 @@ import { act, fresh, readBook } from "./helpers.js";
 
 const typeFast = async (page, text) => { for (const ch of text) await page.keyboard.type(ch); };
 
-test("@safety renderer crash mid-typing loses nothing that was on screen", async ({ page, context, browserName }) => {
-  test.skip(browserName !== "chromium", "Page.crash is Chromium-only; other engines use the close test below");
-  await fresh(page);
+// The hardest kill: SIGKILL the whole browser (as a phone does when it reclaims
+// memory or the battery dies) and reopen the same profile. A writer who types
+// without pausing must not lose more than the last second.
+test("@safety SIGKILL the browser during continuous typing loses at most the last second", async ({ playwright, browserName, baseURL }) => {
+  test.skip(browserName === "webkit", "WebKit persistent profiles are not reliable on Linux");
+  const { mkdtempSync } = await import("node:fs"), { tmpdir } = await import("node:os"), { execSync } = await import("node:child_process");
+  const dir = mkdtempSync(tmpdir() + "/qa-kill-");
+  const launch = () => playwright[browserName].launchPersistentContext(dir, { baseURL, args: browserName === "chromium" ? ["--no-sandbox"] : [] });
+  let ctx = await launch(), page = ctx.pages()[0] || (await ctx.newPage());
+  await page.goto("/writer/");
   await act(page, "new");
   await page.locator(".tiptap").click();
-  await typeFast(page, "שורה ראשונה. ");
-  await expect(page.locator("#saved")).toContainText("נשמר");
-  // Type and crash well inside the 400 ms save debounce.
-  await typeFast(page, "מילים אחרונות לפני הקריסה");
-  const cdp = await context.newCDPSession(page);
-  await cdp.send("Page.crash").catch(() => {});
-  const next = await context.newPage();
-  await next.goto("/writer/");
-  await expect(next.locator(".tiptap")).toContainText("מילים אחרונות לפני הקריסה", { timeout: 15000 });
-  const { chapters } = await readBook(next);
-  expect(chapters[0].html).toContain("מילים אחרונות לפני הקריסה");
+  const early = "המשפט הזה נכתב ברצף ארוך בלי שום הפסקה";
+  for (const ch of early) { await page.keyboard.type(ch); await page.waitForTimeout(60); }
+  const t = Date.now();
+  while (Date.now() - t < 1200) { await page.keyboard.type("ק"); await page.waitForTimeout(60); }
+  for (const line of execSync("ps -eo pid=,args=", { encoding: "utf8" }).split("\n"))
+    if (line.includes(dir)) { try { process.kill(Number(line.trim().split(" ")[0]), "SIGKILL"); } catch {} }
+  await ctx.close().catch(() => {});
+  ctx = await launch(); page = ctx.pages()[0] || (await ctx.newPage());
+  await page.goto("/writer/");
+  await expect(page.locator(".tiptap, .bookcard").first()).toBeVisible({ timeout: 15000 });
+  const reopened = await page.locator(".tiptap").isVisible();
+  if (!reopened) await page.locator(".bookcard").first().click();
+  await expect(page.locator(".tiptap")).toBeVisible();
+  const text = await page.locator(".tiptap").textContent();
+  test.info().annotations.push({ type: "kill", description: `reopenedBook=${reopened} earlyKept=${text.includes(early)} trailing=${(text.match(/ק+$/) || [""])[0].length}` });
+  expect(text).toContain(early);
+  await ctx.close();
 });
 
 test("@safety closing the tab mid-typing keeps the last words", async ({ page, context }) => {
