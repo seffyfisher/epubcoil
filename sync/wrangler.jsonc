@@ -2,7 +2,7 @@
   "name": "epubcoil-sync",
   "main": "worker.js",
   "send_email": [{ "name": "EMAIL" }],
-  "vars": {"EMAIL_ENABLED":"0"},
+  "vars": {"EMAIL_ENABLED":"1"},
   "keep_vars": true,
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
