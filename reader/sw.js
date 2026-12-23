@@ -8,7 +8,7 @@
  */
 
 // Bump VERSION on every deploy that changes any shell file (triggers the update prompt).
-const VERSION = 'reader-v2-20261204-r12';
+const VERSION = 'reader-v2-20261224-r13';
 // Only ever delete this app's own caches: other apps on the origin (e.g. /writer/) keep theirs.
 const OWN_CACHE = key => key.startsWith('reader-') || key.startsWith('epubcoil-reader-');
 
@@ -21,6 +21,7 @@ const SHELL_ASSETS = [
   './storage.js',
   './js/app.js',
   './js/he.js',
+  './js/format-router.js',
   './js/errors.js',
   './js/storage.js',
   './js/settings.js',
@@ -115,6 +116,11 @@ self.addEventListener('fetch', event => {
   const scopeHref = self.registration.scope;
   const demoHref = new URL('../hebrew.epub', scopeHref).href;
 
+  const pdfScopeHref = new URL('./pdf/', scopeHref).href;
+  // Never intercept /reader/pdf/ — it has its own isolated Service Worker and caches.
+  if (requestUrl.href.startsWith(pdfScopeHref)) {
+    return;
+  }
   const isInScope = requestUrl.href.startsWith(scopeHref);
   const isDemoBook = requestUrl.href === demoHref;
 

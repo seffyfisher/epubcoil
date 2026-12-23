@@ -138,6 +138,7 @@ class App {
     this.bindInput();
     await this.loadLibrary();
     this.lighting.restore(); // the room light left on last time
+    await this.handleLaunchParams();
     this.ui.syncLight(this.lighting);
     store.persist();
     requestAnimationFrame((t) => this.frame(t));
@@ -237,6 +238,60 @@ class App {
 
   invalidate() {
     this.dirty = Math.max(this.dirty, 2);
+  }
+
+  async handleLaunchParams() {
+    const params = new URLSearchParams(location.search);
+    const openId = params.get('open');
+    const handoff = params.get('handoff');
+
+    if (handoff) {
+      try {
+        const staged = await new Promise((resolve) => {
+          const req = indexedDB.open('epubcoil.pdf.handoff', 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains('pending')) req.result.createObjectStore('pending');
+          };
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction(['pending'], 'readwrite');
+            const storeObj = tx.objectStore('pending');
+            const getReq = storeObj.get('latest');
+            getReq.onsuccess = () => {
+              const val = getReq.result;
+              storeObj.delete('latest');
+              resolve(val || null);
+            };
+            getReq.onerror = () => resolve(null);
+            tx.oncomplete = () => db.close();
+          };
+          req.onerror = () => resolve(null);
+        });
+        if (staged && staged.file) {
+          const file = staged.file instanceof File
+            ? staged.file
+            : new File([staged.file], staged.name || 'document.pdf', { type: 'application/pdf' });
+          history.replaceState(null, '', './');
+          const res = await importFiles([file], this.metas, (i, n, name) => this.ui.toast(name, 60000, (i + 0.5) / n));
+          this.metas = await store.listBooks();
+          const targetId = res.added[0]?.id || res.skipped[0]?.id || null;
+          if (targetId) {
+            await this.loadLibrary(targetId);
+            this.openBookById(targetId);
+          } else if (res.failed.length) {
+            this.ui.toast('לא ניתן לפתוח את קובץ ה־PDF', 4500);
+          }
+          return;
+        }
+      } catch (err) {
+        console.error('handoff failed', err);
+      }
+    }
+
+    if (openId) {
+      history.replaceState(null, '', './');
+      this.openBookById(openId);
+    }
   }
 
   // ================================================================= library

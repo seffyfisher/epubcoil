@@ -1351,3 +1351,80 @@ foliate-view {
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   Format Chooser (EPUB | PDF) & Saved PDFs Panel
+   ========================================================================== */
+
+.format-chooser {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  margin-block: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--ink) 4%, var(--paper));
+}
+
+.format-tab {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.format-tab:hover {
+  color: var(--ink);
+}
+
+.format-tab.is-active {
+  background-color: var(--control-bg);
+  color: var(--ink);
+  border-color: var(--line);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.format-tab-name {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.format-tab-sub {
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.pdf-shelf-card {
+  text-decoration: none;
+  color: inherit;
+}
+
+.pdf-mark {
+  font-size: 13px !important;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.pdf-dir-badge {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  vertical-align: middle;
+}

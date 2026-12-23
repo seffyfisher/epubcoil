@@ -1,4 +1,10 @@
-import { STRINGS } from './he.js';
+import { STRINGS, escapeHTML } from './he.js';
+import {
+  detectFileFormat,
+  stagePdfHandoff,
+  listSavedPdfBooks,
+  navigateToPdfReader,
+} from './format-router.js';
 import { ReaderError, getFriendlyErrorMessage } from './errors.js';
 import {
   migrate,
@@ -117,6 +123,179 @@ function showToast(message, actionLabel = null, onAction = null, duration = 4000
  * Display a persistent, actionable error banner with retry and back-to-library buttons,
  * plus a toast for screen readers and immediate visibility.
  */
+function showMismatchBanner(message, actionLabel, onAction) {
+  showToast(message);
+  const errorBanner = $('#error-banner');
+  const errorText = $('#error-text');
+  const retryBtn = $('#error-retry-btn');
+  const backBtn = $('#error-back-btn');
+  if (!errorBanner || !errorText) return;
+  errorText.textContent = message;
+  errorBanner.hidden = false;
+  if (retryBtn) {
+    retryBtn.hidden = typeof onAction !== 'function';
+    retryBtn.textContent = actionLabel || STRINGS.errorRetryBtn;
+    retryBtn.onclick = () => {
+      hideErrorState();
+      retryBtn.textContent = STRINGS.errorRetryBtn;
+      onAction?.();
+    };
+  }
+  if (backBtn) {
+    backBtn.onclick = () => {
+      hideErrorState();
+      if (retryBtn) retryBtn.textContent = STRINGS.errorRetryBtn;
+    };
+  }
+}
+
+const activePdfCoverUrls = new Set();
+let activeFormatTab = 'epub';
+
+async function renderSavedPdfList() {
+  const container = $('#pdf-book-list');
+  if (!container) return;
+  for (const url of activePdfCoverUrls) {
+    try { URL.revokeObjectURL(url); } catch {}
+  }
+  activePdfCoverUrls.clear();
+
+  const books = await listSavedPdfBooks();
+  if (!books.length) {
+    container.innerHTML = `<p class="empty-state">${escapeHTML(STRINGS.emptyPdfLibrary)}</p>`;
+    return;
+  }
+
+  container.innerHTML = '';
+  for (const b of books) {
+    const card = document.createElement('article');
+    card.className = 'book-card';
+
+    const link = document.createElement('a');
+    link.className = 'open-saved';
+    link.href = `./pdf/?open=${encodeURIComponent(b.id)}`;
+    link.setAttribute('aria-label', `${STRINGS.openBookAria}: ${b.title}`);
+
+    const coverEl = document.createElement('div');
+    coverEl.className = 'book-cover';
+    if (b.coverBlob) {
+      const url = URL.createObjectURL(b.coverBlob);
+      activePdfCoverUrls.add(url);
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = '';
+      img.loading = 'lazy';
+      coverEl.appendChild(img);
+    } else {
+      coverEl.classList.add('book-cover-fallback');
+      coverEl.textContent = 'PDF';
+    }
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'book-meta';
+    const titleEl = document.createElement('h3');
+    titleEl.className = 'book-title';
+    titleEl.setAttribute('dir', 'auto');
+    titleEl.textContent = b.title;
+
+    const subEl = document.createElement('p');
+    subEl.className = 'book-author';
+    const pagesText = b.pages ? STRINGS.pdfPagesCount(b.pages) : 'PDF';
+    subEl.textContent = b.author ? `${b.author} · ${pagesText}` : pagesText;
+    if (b.rtl !== null) {
+      const badge = document.createElement('span');
+      badge.className = 'pdf-dir-badge';
+      badge.textContent = b.rtl ? STRINGS.pdfDirRtl : STRINGS.pdfDirLtr;
+      subEl.appendChild(badge);
+    }
+
+    metaEl.appendChild(titleEl);
+    metaEl.appendChild(subEl);
+    link.appendChild(coverEl);
+    link.appendChild(metaEl);
+    card.appendChild(link);
+    container.appendChild(card);
+  }
+}
+
+function setFormatTab(tab) {
+  activeFormatTab = tab === 'pdf' ? 'pdf' : 'epub';
+  const epubTab = $('#format-tab-epub');
+  const pdfTab = $('#format-tab-pdf');
+  const epubPanel = $('#epub-panel');
+  const pdfPanel = $('#pdf-panel');
+  const isPdf = activeFormatTab === 'pdf';
+
+  epubTab?.classList.toggle('is-active', !isPdf);
+  epubTab?.setAttribute('aria-selected', String(!isPdf));
+  pdfTab?.classList.toggle('is-active', isPdf);
+  pdfTab?.setAttribute('aria-selected', String(isPdf));
+  if (epubPanel) epubPanel.hidden = isPdf;
+  if (pdfPanel) pdfPanel.hidden = !isPdf;
+
+  if (isPdf) {
+    renderSavedPdfList();
+  }
+}
+
+async function openPdfFile(file) {
+  await stagePdfHandoff(file);
+  navigateToPdfReader({ handoff: 1 });
+}
+
+async function routeIncomingFile(file, source = 'drop') {
+  if (!file) return;
+  const kind = await detectFileFormat(file);
+
+  if (source === 'pdf-picker') {
+    if (kind === 'pdf') {
+      await openPdfFile(file);
+      return;
+    }
+    if (kind === 'epub') {
+      showMismatchBanner(
+        STRINGS.errors['wrong-kind-epub'],
+        STRINGS.openInEpubReader,
+        () => {
+          setFormatTab('epub');
+          openBookFile(file, { persist: true });
+        },
+      );
+      return;
+    }
+    showMismatchBanner(STRINGS.errors['not-pdf'], null, null);
+    return;
+  }
+
+  if (source === 'epub-picker') {
+    if (kind === 'pdf') {
+      showMismatchBanner(
+        STRINGS.errors['wrong-kind-pdf'],
+        STRINGS.openInPdfReader,
+        () => openPdfFile(file),
+      );
+      return;
+    }
+    await openBookFile(file, { persist: true });
+    return;
+  }
+
+  if (kind === 'pdf') {
+    await openPdfFile(file);
+    return;
+  }
+  if (kind === 'epub') {
+    setFormatTab('epub');
+    await openBookFile(file, { persist: true });
+    return;
+  }
+  if (activeFormatTab === 'pdf') {
+    showMismatchBanner(STRINGS.errors['not-pdf'], null, null);
+    return;
+  }
+  await openBookFile(file, { persist: true });
+}
+
 function showErrorState(err, retryFn = null) {
   const friendlyMsg = getFriendlyErrorMessage(err);
   showToast(friendlyMsg);
@@ -1289,11 +1468,22 @@ export async function initApp() {
 
   await refreshLibrary();
 
+  // Format chooser (EPUB | PDF)
+  $('#format-tab-epub')?.addEventListener('click', () => setFormatTab('epub'));
+  $('#format-tab-pdf')?.addEventListener('click', () => setFormatTab('pdf'));
+  const initialFormat = new URLSearchParams(globalThis.location.search).get('format');
+  if (initialFormat === 'pdf') setFormatTab('pdf');
+
   // Library controls
   $('#open-demo')?.addEventListener('click', () => openDemoBook());
   $('#file-input')?.addEventListener('change', e => {
     const file = e.target.files?.[0];
-    if (file) openBookFile(file, { persist: true });
+    if (file) routeIncomingFile(file, 'epub-picker');
+  });
+  $('#pdf-file-input')?.addEventListener('change', e => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) routeIncomingFile(file, 'pdf-picker');
   });
 
   // Drag & Drop anywhere on the document
@@ -1311,7 +1501,7 @@ export async function initApp() {
     document.body.classList.remove('is-dragging');
     const file = e.dataTransfer?.files?.[0];
     if (file) {
-      openBookFile(file, { persist: true });
+      routeIncomingFile(file, 'drop');
     }
   });
 

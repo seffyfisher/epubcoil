@@ -52,6 +52,18 @@
 
       <div id="install-hint" class="install-hint" hidden></div>
 
+      <div class="format-chooser" role="tablist" aria-label="בחירת פורמט ספר">
+        <button type="button" role="tab" id="format-tab-epub" class="format-tab is-active" aria-selected="true" aria-controls="epub-panel">
+          <span class="format-tab-name" lang="en" dir="ltr">EPUB</span>
+          <span class="format-tab-sub">ספרים דיגיטליים</span>
+        </button>
+        <button type="button" role="tab" id="format-tab-pdf" class="format-tab" aria-selected="false" aria-controls="pdf-panel">
+          <span class="format-tab-name" lang="en" dir="ltr">PDF</span>
+          <span class="format-tab-sub">דפדוף עברי תלת־ממדי</span>
+        </button>
+      </div>
+
+      <div id="epub-panel" role="tabpanel" aria-labelledby="format-tab-epub">
       <div class="library-actions">
         <label class="open-file button primary" for="file-input">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -74,12 +86,44 @@
           </span>
         </button>
 
-        <p id="drop-note" class="drop-note">אפשר גם לגרור לכאן קובץ EPUB לקריאה מיידית · הקבצים נשמרים במכשיר בלבד</p>
+        <p id="drop-note" class="drop-note">אפשר גם לגרור לכאן קובץ EPUB או PDF — הקורא המתאים ייפתח אוטומטית · הקבצים נשמרים במכשיר בלבד</p>
       </div>
 
       <section class="saved-books-section" aria-label="ספרים שמורים במכשיר">
         <div id="book-list" class="book-list"></div>
       </section>
+      </div>
+
+      <div id="pdf-panel" class="pdf-panel" role="tabpanel" aria-labelledby="format-tab-pdf" hidden>
+        <div class="library-actions">
+          <label class="open-file button primary" for="pdf-file-input">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+            <span>פתיחת קובץ PDF</span>
+            <input id="pdf-file-input" type="file" accept=".pdf,application/pdf" hidden>
+          </label>
+
+          <a id="open-pdf-shelf" class="demo-card pdf-shelf-card" href="./pdf/">
+            <span class="demo-mark pdf-mark" aria-hidden="true" lang="en" dir="ltr">PDF</span>
+            <span class="demo-card-text">
+              <b>מדף ה־PDF התלת־ממדי</b>
+              <small>דפדוף מימין לשמאל, הדגשות, סימניות וחיפוש בעברית — ללא העלאה לשרת</small>
+            </span>
+            <span class="demo-arrow" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 12H5M12 19l-7-7 7-7"/>
+              </svg>
+            </span>
+          </a>
+
+          <p class="drop-note">אפשר גם לגרור לכאן קובץ PDF או EPUB · כל המסמכים נשארים על המכשיר שלך בלבד</p>
+        </div>
+
+        <section class="saved-books-section" aria-label="מסמכי PDF שמורים במכשיר">
+          <div id="pdf-book-list" class="book-list"></div>
+        </section>
+      </div>
     </section>
 
     <!-- Book Reader View -->
