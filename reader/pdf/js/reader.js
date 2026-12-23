@@ -197,7 +197,7 @@ export class Reader {
     app.shelf.openGapWidth = this.computeGapWidth();
 
     this.ink = new InkLayer(this.meta.id, d.Wp / d.Hp, (page) => this.onInkChanged(page), () => app.invalidate());
-    this.ink.onLost = () => app.ui.toast('No room left: your last marks could not be saved', 6000);
+    this.ink.onLost = () => app.ui.toast('אין מספיק מקום פנוי לשמירת ההערות האחרונות', 6000);
     this.ink.load().then(() => this.refreshAllLeafTextures());
     this.placeLightFrame();
     this.measureView();
@@ -212,7 +212,7 @@ export class Reader {
     });
     Promise.all([store.getFile(this.meta.id), known])
       .then(([blob]) => {
-        if (!blob) throw new Error('The PDF file for this book is missing.');
+        if (!blob) throw new Error('קובץ ה־PDF של ספר זה חסר.');
         return blob.arrayBuffer();
       })
       .then((buf) => openPdf(buf))
@@ -237,7 +237,7 @@ export class Reader {
       })
       .catch((err) => {
         console.error(err);
-        app.ui.toast(err.message || 'Could not open this PDF.');
+        app.ui.toast(err?.name === 'PasswordException' ? 'קובץ ה־PDF מוגן בסיסמה ולא ניתן לפתוח אותו כאן.' : err?.message || 'לא ניתן לפתוח את קובץ ה־PDF.');
       });
 
     this.meta.openedAt = Date.now();
@@ -857,7 +857,7 @@ export class Reader {
         this.finger = null;
         this.jumpLanded = null;
         this.syncFinger();
-        this.app.ui.toast('Reading on from here', 1800);
+        this.app.ui.toast('ממשיכים לקרוא מכאן', 1800);
       }
     }
     this.side = this.sideOf(this.s, this.side);

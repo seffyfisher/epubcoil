@@ -39,10 +39,10 @@ export class BookUI {
   async copy(text) {
     try {
       await navigator.clipboard.writeText(text);
-      this.toast('Copied', 1200);
+      this.toast('הטקסט הועתק', 1200);
       return true;
     } catch {
-      this.toast('Could not copy', 2400);
+      this.toast('לא ניתן להעתיק את הטקסט', 2400);
       return false;
     }
   }
@@ -82,12 +82,12 @@ export class BookUI {
       `<div class="meter" id="f-way" hidden><i></i></div>
        <div id="f-finds" hidden></div>
        <div id="f-rest">
-         <div class="seg" role="tablist">${outline.length ? t('contents', 'index', 'Contents') : ''}${t('pages', 'pages', 'Pages')}${t('notes', 'mark', 'Your notes')}<button type="button" data-act="all" aria-label="All books" title="All books">${ICON.shelf}</button></div>
+         <div class="seg" role="tablist">${outline.length ? t('contents', 'index', 'תוכן עניינים') : ''}${t('pages', 'pages', 'עמודים')}${t('notes', 'mark', 'הערות וסימניות')}<button type="button" data-act="all" aria-label="כל הספרים" title="כל הספרים">${ICON.shelf}</button></div>
          <div data-pane="contents"><ul class="rows">${outline.map((o, i) => `<li><button type="button" class="d${Math.min(3, o.depth)}${i === here ? ' here' : ''}" data-page="${o.page || ''}"><span>${esc(o.title)}</span><span class="n">${o.page ? r.pageName(o.page) : ''}</span></button></li>`).join('')}</ul></div>
          <div data-pane="pages"><div class="thumbs" style="--shape:${(r.d.Wp / r.d.Hp).toFixed(4)}"></div></div>
          <div data-pane="notes"></div>
        </div>`,
-      field('f-q', 'Search in this book', finding && r.search ? r.search.q : ''),
+      field('f-q', 'חיפוש בספר', finding && r.search ? r.search.q : ''),
     );
     this.panel.setAttribute('aria-label', meta.title);
     const f = $('f-q');
@@ -174,7 +174,7 @@ export class BookUI {
     let to = Math.min(s.hits.length, from + AT_ONCE);
     const rows = (a, b) => s.hits.slice(a, b).map((h, k) => row(h, a + k)).join('');
     const top = this.panelBody.scrollTop;
-    box.innerHTML = `${from ? `<button type="button" class="btn more" aria-label="The ones before">${ICON.up}</button>` : ''}<ul class="rows finds">${rows(from, to)}</ul><i class="end"></i>`;
+    box.innerHTML = `${from ? `<button type="button" class="btn more" aria-label="תוצאות קודמות">${ICON.up}</button>` : ''}<ul class="rows finds">${rows(from, to)}</ul><i class="end"></i>`;
     const list = box.querySelector('ul');
     const before = box.querySelector('.more');
     if (before)
@@ -230,7 +230,7 @@ export class BookUI {
     const now = new Set(r.solo ? [r.pageHere()] : Object.values(r.spreadPages()));
     const parts = [];
     const flags = new Set((r.meta.bookmarks || []).map((s) => pageOf(from, pages, s)));
-    for (let n = firstInside(from); n <= pages; n++) parts.push(`<button type="button" data-page="${n}"${now.has(n) ? ' class="here"' : ''} aria-label="Page ${esc(r.pageName(n))}"><i${flags.has(n) ? ' class="flagged"' : ''}></i>${esc(r.pageName(n))}</button>`);
+    for (let n = firstInside(from); n <= pages; n++) parts.push(`<button type="button" data-page="${n}"${now.has(n) ? ' class="here"' : ''} aria-label="עמוד ${esc(r.pageName(n))}"><i${flags.has(n) ? ' class="flagged"' : ''}></i>${esc(r.pageName(n))}</button>`);
     box.innerHTML = parts.join('');
     const seen = new Set();
     const eye = new IntersectionObserver(
@@ -275,14 +275,14 @@ export class BookUI {
     for (const page of ink.pagesWithMarks()) for (const g of notesOn(ink.marks.get(page), ink.aspect)) rows.push({ page, ...g });
     rows.sort((a, b) => a.page - b.page || (a.flag != null ? -1 : a.y ?? 0) - (b.flag != null ? -1 : b.y ?? 0));
     if (!rows.length) {
-      box.innerHTML = `<div class="none" role="img" aria-label="No bookmarks or marks yet">${ICON.flag}${ICON.mark}</div>`;
+      box.innerHTML = `<div class="none" role="img" aria-label="אין עדיין סימניות או הדגשות">${ICON.flag}${ICON.mark}</div>`;
       return;
     }
-    box.innerHTML = `<div class="line" style="justify-content:flex-end" hidden><button type="button" class="ib" data-act="copy-notes" aria-label="Copy the highlighted words" title="Copy the highlighted words">${ICON.copy}</button></div>
+    box.innerHTML = `<div class="line" style="justify-content:flex-end" hidden><button type="button" class="ib" data-act="copy-notes" aria-label="העתקת הטקסט המודגש" title="העתקת הטקסט המודגש">${ICON.copy}</button></div>
       <ul class="rows notes">${rows
         .map((x, i) =>
           x.flag != null
-            ? `<li class="flag"><i></i><input data-flag="${x.flag}" value="${esc((meta.flagNames || {})[x.flag] || '')}" placeholder="${esc(chapter(x.page) || 'Bookmark')}" aria-label="The bookmark's name" autocomplete="off" enterkeyhint="done"><button type="button" class="n" data-page="${x.page}" aria-label="Go to page ${esc(r.pageName(x.page))}">${esc(r.pageName(x.page))}</button></li>`
+            ? `<li class="flag"><i></i><input data-flag="${x.flag}" value="${esc((meta.flagNames || {})[x.flag] || '')}" dir="auto" placeholder="${esc(chapter(x.page) || 'שם לסימנייה')}" aria-label="שם הסימנייה" autocomplete="off" enterkeyhint="done"><button type="button" class="n" data-page="${x.page}" aria-label="מעבר לעמוד ${esc(r.pageName(x.page))}">${esc(r.pageName(x.page))}</button></li>`
             : `<li><button type="button" data-page="${x.page}" data-note="${i}"${x.color ? ` style="--c:rgb(${x.color.join(',')})"` : ''}>${x.color ? '<span class="w lit"></span>' : '<canvas></canvas>'}<span class="n">${esc(r.pageName(x.page))}</span></button></li>`,
         )
         .join('')}</ul>`;

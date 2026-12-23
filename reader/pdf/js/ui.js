@@ -174,8 +174,8 @@ export class UI {
     $('bar-name').textContent = name || '';
     $('bar-name').hidden = !name;
     this.syncFinder();
-    nameIt($('now-btn'), this.reading ? 'Contents and notes' : 'All books');
-    nameIt($('find-btn'), this.reading ? 'Search in this book' : 'Search your books');
+    nameIt($('now-btn'), this.reading ? 'תוכן עניינים והערות' : 'כל הספרים');
+    nameIt($('find-btn'), this.reading ? 'חיפוש בספר' : 'חיפוש בספרייה');
   }
 
   setCount(n) {
@@ -277,7 +277,7 @@ export class UI {
     b.hidden = page == null;
     if (page == null) return;
     b.innerHTML = `${ICON.open}<span>${page}</span>`;
-    nameIt(b, `Back to page ${page}, where you were reading`);
+    nameIt(b, `חזרה לעמוד ${page}, המקום שבו קראת`);
   }
 
   setMagnifier(on) {
@@ -313,7 +313,7 @@ export class UI {
   showFlagTip(flag, go) {
     const t = $('flag-tip');
     t.innerHTML = `${flag.name ? `${esc(flag.name)}<span class="n">${esc(flag.label)}</span>` : esc(flag.label)}${ICON.right}`;
-    nameIt(t, `Go to page ${flag.label}`);
+    nameIt(t, `מעבר לעמוד ${flag.label}`);
     this.flagTipGo = go;
     t.hidden = false;
     t.classList.remove('on');
@@ -375,7 +375,7 @@ export class UI {
   }
 
   nudge(which) {
-    this.toast(which === 'end' ? 'The end' : 'Front cover', 1400);
+    this.toast(which === 'end' ? 'סוף הספר' : 'תחילת הספר', 1400);
   }
 }
 

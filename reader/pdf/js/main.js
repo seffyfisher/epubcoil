@@ -119,6 +119,9 @@ class App {
       document.fonts.load('400 40px "Folio Caps"'),
       document.fonts.load('400 40px "Folio Display"'),
       document.fonts.load('italic 400 40px "Folio Display"'),
+      document.fonts.load('400 40px "Frank Ruhl Libre"'),
+      document.fonts.load('700 40px "Frank Ruhl Libre"'),
+      document.fonts.load('400 20px "Assistant"'),
     ]).catch(() => {});
     await retryFailedFonts();
 
@@ -940,12 +943,12 @@ class App {
 
   async exportBook(meta) {
     try {
-      this.ui.toast('Exporting…', 6000);
+      this.ui.toast('מייצא…', 6000);
       const { blob, name, count } = await exportAnnotated(meta);
       if (await this.giveFile(new File([blob], name, { type: 'application/pdf' }), meta.title)) this.ui.toast(count ? `Exported with ${count} mark${count === 1 ? '' : 's'}` : 'Exported');
     } catch (err) {
       console.error(err);
-      this.ui.toast('Export failed: ' + (err.message || err));
+      this.ui.toast('הייצוא נכשל: ' + (err.message || err));
     }
   }
 
@@ -1193,7 +1196,11 @@ class App {
       (i, n, name) => this.ui.toast(name, 60000, (i + 0.5) / n),
       { shelf: s ? s.id : null, shelfName: s ? s.name : null, order: this.sort === 'manual' ? Math.max(0, ...this.metas.map((m) => m.order || 0)) + 1024 : null },
     );
-    this.importDone({ added: res.added.length, skipped: res.skipped.length, failed: res.failed }, 2200);
+    if (res.failed.some((f) => String(f).endsWith('(EPUB)'))) {
+      this.ui.toast('הקובץ שבחרת הוא ספר EPUB ולא PDF — אפשר לפתוח אותו בעמוד הקורא הראשי', 5000);
+    } else {
+      this.importDone({ added: res.added.length, skipped: res.skipped.length, failed: res.failed }, 2200);
+    }
     if (res.added.length && !this.reader.isOpen) {
       this.metas = await store.listBooks();
       await this.loadLibrary(res.added[res.added.length - 1].id);

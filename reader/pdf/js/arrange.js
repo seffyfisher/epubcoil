@@ -17,22 +17,22 @@ import { readTo } from './leaves.js';
 import { hexToRgb } from './textures.js';
 
 export const GROUPS = [
-  { key: 'none', label: 'None', title: 'FULL LIBRARY' },
-  { key: 'author', label: 'Author', title: 'BY AUTHOR' },
-  { key: 'letter', label: 'Letter', title: 'A–Z' },
-  { key: 'status', label: 'Status', title: 'BY STATUS' },
-  { key: 'shelves', label: 'My shelves', title: 'MY SHELVES' },
+  { key: 'none', label: 'ללא', title: 'כל הספרייה' },
+  { key: 'author', label: 'לפי מחבר', title: 'לפי מחבר' },
+  { key: 'letter', label: 'לפי אות', title: 'א–ת' },
+  { key: 'status', label: 'מצב קריאה', title: 'מצב קריאה' },
+  { key: 'shelves', label: 'המדפים שלי', title: 'המדפים שלי' },
 ];
 export const ORDERS = [
-  { key: 'added', label: 'Added', short: 'ADDED' },
-  { key: 'recent', label: 'Recently read', short: 'RECENT' },
-  { key: 'title', label: 'Title', short: 'TITLE' },
-  { key: 'author', label: 'Author', short: 'AUTHOR' },
-  { key: 'colour', label: 'Colour', short: 'COLOUR' },
-  { key: 'size', label: 'Size', short: 'SIZE' },
-  { key: 'progress', label: 'Progress', short: 'PROGRESS' },
-  { key: 'marked', label: 'Most marked', short: 'MARKED' },
-  { key: 'manual', label: 'My order', short: 'MY ORDER' },
+  { key: 'added', label: 'תאריך הוספה', short: 'הוספה' },
+  { key: 'recent', label: 'נקראו לאחרונה', short: 'אחרונים' },
+  { key: 'title', label: 'כותרת', short: 'כותרת' },
+  { key: 'author', label: 'מחבר', short: 'מחבר' },
+  { key: 'colour', label: 'צבע', short: 'צבע' },
+  { key: 'size', label: 'גודל', short: 'גודל' },
+  { key: 'progress', label: 'התקדמות', short: 'התקדמות' },
+  { key: 'marked', label: 'הכי מסומנים', short: 'מסומנים' },
+  { key: 'manual', label: 'הסדר שלי', short: 'ידני' },
 ];
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
@@ -156,7 +156,7 @@ export function reconcileShelves(shelves, metas) {
   let changed = false;
   for (const m of metas)
     if (m.shelf && !known.has(m.shelf)) {
-      shelves.push({ id: m.shelf, name: m.shelfName || 'Shelf' });
+      shelves.push({ id: m.shelf, name: m.shelfName || 'מדף' });
       known.add(m.shelf);
       changed = true;
     }
@@ -176,7 +176,7 @@ export function layout(metas, { group = 'none', order = 'added', reverse = false
   if (group === 'shelves') {
     const rows = shelves.map((s) => shelfRow(s, metas.filter((m) => m.shelf === s.id), sort));
     const loose = metas.filter((m) => !m.shelf || !shelves.some((s) => s.id === m.shelf));
-    if (loose.length || !rows.length) rows.push({ key: 'shelf:none', shelfId: null, label: shelves.length ? 'Not on a shelf' : 'All books', metas: sort(loose) });
+    if (loose.length || !rows.length) rows.push({ key: 'shelf:none', shelfId: null, label: shelves.length ? 'ללא מדף' : 'כל הספרים', metas: sort(loose) });
     return { mode: 'case', rows };
   }
   if (group === 'none') return { mode: 'row', rows: [{ key: 'all', label: '', metas: sort(metas), sections: null }] };

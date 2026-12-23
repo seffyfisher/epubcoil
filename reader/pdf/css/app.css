@@ -1,3 +1,36 @@
+/* Self-hosted OFL Hebrew fonts reused from /reader/fonts/ (no external requests) */
+@font-face {
+  font-family: 'Frank Ruhl Libre';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../fonts/frank-ruhl-libre-hebrew-400-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: 'Frank Ruhl Libre';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../fonts/frank-ruhl-libre-hebrew-700-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: 'Assistant';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../../fonts/assistant-hebrew-400-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: 'Assistant';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../../fonts/assistant-hebrew-700-normal.woff2') format('woff2');
+  unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
 /* Folio's interface. The room is the page: a wall, a shelf, the book you are reading. Controls stand at its edges and step
    aside while you read. They are set in the system's own type; the serif is for the titles of books. Choices are shown
    as what they are (a lamp, a sheet of paper, a piece of cloth), so there is little to read. */
@@ -34,8 +67,8 @@
 :root {
   --bg: #e6e3db;
   --fg: #1a1917;
-  --ui: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
-  --serif: 'Folio Serif', 'Iowan Old Style', Georgia, serif;
+  --ui: 'Assistant', -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --serif: 'Folio Serif', 'Frank Ruhl Libre', 'Iowan Old Style', Georgia, serif;
   --flag: #d3252e;
   --t: env(safe-area-inset-top, 0px);
   --b: env(safe-area-inset-bottom, 0px);
@@ -1666,5 +1699,63 @@ body[data-mode='reading'] #empty {
   *::after {
     transition-duration: 0.01s !important;
     animation-duration: 0.01s !important;
+  }
+}
+
+/* ==========================================================================
+   Hebrew RTL UI, Directional Icon Mirroring, Bidi Isolation & Accessibility
+   ========================================================================== */
+html[dir='rtl'] body {
+  letter-spacing: normal;
+}
+
+/* Mirror only directional navigation arrows in RTL; leave loupe/close/plus/flag/settings unflipped */
+html[dir='rtl'] [data-i='left'] svg,
+html[dir='rtl'] [data-i='right'] svg,
+html[dir='rtl'] #back-to-reader svg {
+  transform: scaleX(-1);
+}
+
+#rb-dir {
+  width: auto;
+  min-width: 44px;
+  padding-inline: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#bar-name,
+#panel-name,
+.panel-body h3,
+.panel-body .title,
+.panel-body .author {
+  unicode-bidi: plaintext;
+}
+
+#back-to-reader {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Touch targets & mobile ergonomics */
+@media (max-width: 600px) {
+  #bar .ib,
+  #tray .ib {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  #tray {
+    max-width: calc(100vw - 12px);
+    overflow-x: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

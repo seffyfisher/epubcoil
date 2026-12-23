@@ -6,10 +6,11 @@
 
 import { Util } from '../vendor/pdfjs/pdf.min.mjs';
 import * as notes from './textstore.js';
+import { hebrewVisualQueryVariants, toLogicalHebrew } from './he-text.js';
 
 // ------------------------------------------------------------------ the way words are compared
 const LIKE = { ς: 'σ', v: 'u', j: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ı: 'i' };
-const GONE = /[\p{M}\p{Sk}\u00ad\u2010\u2011¬\-'’‘ʼʹ′`´"“”„«»]/u;
+const GONE = /[\p{M}\p{Sk}\u00ad\u2010\u2011\u05BE\u05F3\u05F4¬\-'’‘ʼʹ′`´"“”„«»]/u;
 const folded = new Map();
 /** One character as it is compared: '' for what doesn't count. */
 function foldChar(c) {
@@ -50,15 +51,22 @@ export function fold(s) {
       f += x;
       gap = false;
     }
-    broken = /[-\u2010\u2011¬\u00ad]/.test(c);
+    broken = /[-\u2010\u2011\u05BE¬\u00ad]/.test(c);
     i += c.length;
   }
   return { f, at };
 }
 export const foldQuery = (q) => fold(q).f.trimEnd();
 
-/** Text as it is copied: a word broken at a line's end whole again, the lines run on. */
-export const plain = (s) => s.replace(/(\p{L})[-\u2010\u00ad¬]\n(?=\p{Ll})/gu, '$1').replace(/\s*\n\s*/g, ' ').replace(/ {2,}/g, ' ').trim();
+/** Text as it is copied: a word broken at a line's end whole again, logical Hebrew order restored. */
+export const plain = (s) =>
+  toLogicalHebrew(
+    s
+      .replace(/(\p{L})[-\u2010\u00ad\u05BE¬]\n(?=\p{L})/gu, '$1')
+      .replace(/\s*\n\s*/g, ' ')
+      .replace(/ {2,}/g, ' ')
+      .trim(),
+  );
 
 // ------------------------------------------------------------------ a page's words
 let ruler = null;
@@ -197,9 +205,20 @@ export function letterAt(t, u, v, slack = Infinity, keep = null) {
     }
   }
   if (!best || far > slack) return null;
-  let i = best.a;
-  while (i < best.b - 1 && t.xe[i] < u) i++;
-  return { line: best, i };
+  // Works for LTR, RTL, and mixed bidi lines alike by picking the glyph whose horizontal span is closest to u
+  let bestI = best.a;
+  let bestDist = Infinity;
+  for (let k = best.a; k < best.b; k++) {
+    const lo = Math.min(t.xs[k], t.xe[k]);
+    const hi = Math.max(t.xs[k], t.xe[k]);
+    const dist = u < lo ? lo - u : u > hi ? u - hi : 0;
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestI = k;
+      if (dist === 0) break;
+    }
+  }
+  return { line: best, i: bestI };
 }
 
 /** The word around letter i: [from, to), or null between words. */
@@ -224,7 +243,19 @@ export function boxes(t, a, b) {
     while (i < j && /\s/.test(t.str[i])) i++;
     while (j > i && /\s/.test(t.str[j - 1])) j--;
     if (i >= j) continue;
-    out.push({ line, x0: t.xs[i], x1: t.xe[j - 1], y0: line.y0, y1: line.y1, a: i, b: j });
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    for (let k = i; k < j; k++) {
+      const lo = Math.min(t.xs[k], t.xe[k]);
+      const hi = Math.max(t.xs[k], t.xe[k]);
+      if (lo < x0) x0 = lo;
+      if (hi > x1) x1 = hi;
+    }
+    if (!Number.isFinite(x0)) {
+      x0 = Math.min(t.xs[i], t.xe[j - 1]);
+      x1 = Math.max(t.xs[i], t.xe[j - 1]);
+    }
+    out.push({ line, x0, x1, y0: line.y0, y1: line.y1, a: i, b: j });
   }
   return out;
 }
@@ -322,20 +353,28 @@ export class BookText {
     return (this.folds[n - 1] ||= fold(s));
   }
 
-  /** Every place a word (or several, one after another) stands, page by page: { n, a, b }. */
+  /** Every place a word (or several, one after another) stands, page by page: { n, a, b }. Includes Hebrew visual-order fallback. */
   find(q, most = 2000) {
     const f = foldQuery(q);
     const out = [];
     if (!f || !this.pages) return out;
+    const queries = [f, ...hebrewVisualQueryVariants(f)];
     for (let n = 1; n <= this.done && out.length < most; n++) {
       const p = this.folded(n);
       if (!p) continue;
-      for (let i = p.f.indexOf(f); i >= 0; i = p.f.indexOf(f, i + f.length)) {
-        const last = p.at[i + f.length - 1];
-        const s = this.pages[n - 1];
-        let b = last + String.fromCodePoint(s.codePointAt(last)).length;
-        while (b < s.length && /\p{M}/u.test(s[b])) b++; // (its accent, where that is a letter of its own)
-        out.push({ n, a: p.at[i], b });
+      const seen = new Set();
+      for (const fq of queries) {
+        for (let i = p.f.indexOf(fq); i >= 0 && out.length < most; i = p.f.indexOf(fq, i + fq.length)) {
+          const a = p.at[i];
+          const last = p.at[i + fq.length - 1];
+          const s = this.pages[n - 1];
+          let b = last + String.fromCodePoint(s.codePointAt(last)).length;
+          while (b < s.length && /\p{M}/u.test(s[b])) b++;
+          const key = a + ':' + b;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ n, a, b });
+        }
       }
     }
     return out;
