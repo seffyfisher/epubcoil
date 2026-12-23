@@ -283,7 +283,7 @@ export class Gestures {
       const dir = sx < 0 ? +1 : -1;
       if (Math.abs(sx) > Math.abs(sy) * 0.8 && dir === g.fl.dir && this.flightCompletes(g.fl)) {
         this.brakeAll(false);
-        g.mode = (dir > 0 ? this.next() : this.prev()) ? 'queued' : 'none';
+        g.mode = this.step(dir) ? 'queued' : 'none';
         this.app.invalidate();
         return;
       }
@@ -311,7 +311,7 @@ export class Gestures {
           g.mode = 'turn';
           this.updateDrag(e.clientX, e.clientY);
         } else if (this.flights.length) {
-          g.mode = (dir > 0 ? this.next() : this.prev()) ? 'queued' : 'none';
+          g.mode = this.step(dir) ? 'queued' : 'none';
         } else g.mode = 'none';
       } else g.mode = 'none';
     }
@@ -453,8 +453,7 @@ export class Gestures {
         this.lastTap.bars = true;
       }
     }
-    if (dir > 0) this.next();
-    else if (dir < 0) this.prev();
+    if (dir) this.step(dir);
     if (this.flights.length > n) this.lastTap.turned = this.flights[n];
   }
 

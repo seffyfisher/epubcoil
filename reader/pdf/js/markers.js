@@ -26,11 +26,13 @@ export function flagsOf(meta) {
   const out = [];
   const nums = new Numbers(meta);
   const names = meta.flagNames || {};
-  for (const s of meta.bookmarks || []) {
-    if (!(s >= 0 && s <= leaves)) continue;
-    const k = s < leaves ? s : leaves - 1;
-    const page = pageOf(from, pages, s);
-    out.push({ key: 'b' + s, kind: 'bookmark', k, page, label: nums.name(page), name: names[s] || '', spread: s, tone: TONES[0], front: s < leaves, u: slot(k, 0.5) });
+  const rtl = Boolean(meta.rtl);
+  for (const ls of meta.bookmarks || []) {
+    if (!(ls >= 0 && ls <= leaves)) continue;
+    const phys = rtl ? leaves - ls : ls;
+    const k = phys < leaves ? phys : leaves - 1;
+    const page = pageOf(from, pages, ls);
+    out.push({ key: 'b' + ls, kind: 'bookmark', k, page, label: nums.name(page), name: names[ls] || '', spread: phys, tone: TONES[0], front: phys < leaves, u: slot(k, 0.5) });
   }
   [...out].sort((a, b) => a.u - b.u).forEach((f, i) => (f.tone = TONES[i % TONES.length]));
   return out.sort((a, b) => a.k - b.k);

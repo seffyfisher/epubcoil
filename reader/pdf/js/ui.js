@@ -39,6 +39,12 @@ export class UI {
     on('rb-prev', () => r().prev());
     on('rb-next', () => r().next());
     on('rb-bookmark', () => r().toggleBookmark());
+    on('rb-dir', () => {
+      const rd = r();
+      if (!rd || !rd.active) return;
+      rd.setRtl(!rd.rtl);
+      this.toast(rd.rtl ? 'כיוון דפדוף: מימין לשמאל (עברית)' : 'כיוון דפדוף: משמאל לימין (LTR)', 2200);
+    });
     on('rb-back', () => r().returnToFinger());
     on('rb-undo', () => r().undo());
     on('rb-redo', () => r().undo(true));
@@ -243,10 +249,18 @@ export class UI {
     this.barState = s;
     const { left, right } = s;
     const name = (n) => (n ? this.app.reader.pageName(n) : '');
-    $('rb-left').textContent = name(left ?? right);
-    $('rb-right').textContent = left && right ? name(right) : '';
-    $('rb-pages').querySelector('i').hidden = !(left && right);
+    const firstP = s.rtl ? (right ?? left) : (left ?? right);
+    const secondP = s.rtl ? (right && left ? left : null) : (left && right ? right : null);
+    $('rb-left').textContent = name(firstP);
+    $('rb-right').textContent = secondP ? name(secondP) : '';
+    $('rb-pages').querySelector('i').hidden = !(firstP && secondP);
     $('rb-bookmark').setAttribute('aria-pressed', String(s.bookmarked));
+    const dirBtn = $('rb-dir');
+    if (dirBtn) {
+      dirBtn.textContent = s.rtl ? 'י←ש' : 'ש→י';
+      dirBtn.setAttribute('aria-pressed', String(Boolean(s.rtl)));
+      dirBtn.setAttribute('aria-label', s.rtl ? 'כיוון דפדוף: מימין לשמאל (לחיצה להחלפה לשמאל לימין)' : 'כיוון דפדוף: משמאל לימין (לחיצה להחלפה לימין לשמאל)');
+    }
     $('rb-prev').disabled = !s.canPrev;
     $('rb-next').disabled = !s.canNext;
     $('rb-undo').disabled = !s.undo;
@@ -279,7 +293,7 @@ export class UI {
   syncGoto() {
     const s = this.barState;
     if (!s) return;
-    const at = s.right || s.left || 1;
+    const at = s.rtl ? (s.right || s.left || 1) : (s.left || s.right || 1);
     const num = $('goto-num');
     const name = (n) => this.app.reader.pageName(n);
     $('goto-range').min = s.first;
@@ -292,7 +306,7 @@ export class UI {
     if (document.activeElement !== $('goto-own')) $('goto-own').value = /^\(/.test(name(at)) ? '' : name(at);
     const flags = (this.app.reader.meta && this.app.reader.meta.bookmarks) || [];
     const { from } = this.app.reader.d;
-    $('goto-flags').innerHTML = flags.map((k) => `<i style="left:${((100 * (pageOf(from, s.pages, k) - s.first)) / Math.max(1, s.pages - s.first)).toFixed(2)}%"></i>`).join('');
+    $('goto-flags').innerHTML = flags.map((k) => `<i style="inset-inline-start:${((100 * (pageOf(from, s.pages, k) - s.first)) / Math.max(1, s.pages - s.first)).toFixed(2)}%"></i>`).join('');
   }
 
   // ------------------------------------------------------------------ a raised flag's label

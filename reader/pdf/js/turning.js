@@ -220,12 +220,12 @@ export class Turning {
     return f.mode === 'auto' || f.mode === 'fan' || (f.mode === 'settle' && f.goal === (f.dir > 0 ? 1 : 0));
   }
 
-  /** On by a page (reader-view.js: with one page in view, that may be the other of the two). */
+  /** Logical next/previous page (turns left->right in RTL, right->left in LTR). */
   next() {
-    return this.step(+1);
+    return this.step(this.rtl ? -1 : +1);
   }
   prev() {
-    return this.step(-1);
+    return this.step(this.rtl ? +1 : -1);
   }
 
   turnOne(dir) {
@@ -235,7 +235,7 @@ export class Turning {
     const k = dir > 0 ? this.s + n : this.s - 1 - n;
     const end = k < 0 || k >= this.d.leaves;
     if (end || n >= MOST) {
-      if (end) this.app.ui.nudge(dir > 0 ? 'end' : 'start');
+      if (end) this.app.ui.nudge((this.rtl ? dir < 0 : dir > 0) ? 'end' : 'start');
       return false;
     }
     this.dropPicked();

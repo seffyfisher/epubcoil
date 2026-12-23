@@ -7,6 +7,7 @@ import { strokePolygons, strokeLook } from './ink.js';
 import { fromFor } from './leaves.js';
 import * as store from './store.js';
 import { COVER_V, coverCut, judgeCover } from './cover.js';
+import { detectPdfDirection, sniffPdfOrEpub } from './he-rtl.js';
 
 function newId() {
   return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -30,7 +31,12 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
   const list = [...files];
   for (let i = 0; i < list.length; i++) {
     const file = list[i];
-    if (!/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name)) {
+    const kind = await sniffPdfOrEpub(file);
+    if (kind === 'epub') {
+      failed.push(file.name + ' (EPUB)');
+      continue;
+    }
+    if (kind !== 'pdf' && !/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name)) {
       skipped.push(file.name);
       continue;
     }
@@ -46,6 +52,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         continue;
       }
       const m = await readMeta(doc, file.name);
+      const dirInfo = await detectPdfDirection(doc, { ...m, fileName: file.name });
       const outline = await readOutline(doc);
       const coverW = 1024;
       const cover = await renderPageToCanvas(doc, 1, coverW, Math.round(coverW / m.coverAspect));
@@ -59,6 +66,8 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         title: m.title,
         author: m.author,
         pages: m.pages,
+        rtl: dirInfo.rtl,
+        rtlSource: dirInfo.source,
         aspect: m.aspect,
         pageW: m.pageW,
         pageH: m.pageH,

@@ -27,7 +27,7 @@ export class Pages {
     this.sampleScanTone(canvas, n);
     if (this.meta.inner != null || !this.innerSamples || n < Math.min(9, this.d.pages / 8) || this.innerSamples.some(([p]) => p === n)) return;
     try {
-      this.innerSamples.push([n, innerMargin(canvas, onRight(this.d.from, n))]);
+      this.innerSamples.push([n, innerMargin(canvas, onRight(this.d.from, n, this.rtl))]);
     } catch {
       return;
     }

@@ -19,14 +19,23 @@ export const firstInside = (from) => (from > 1 ? 2 : 1);
 
 export const leavesOf = (pages, from = 1) => Math.max(1, Math.ceil((pages - from + 1) / 2));
 
-/** Does page n lie on the right-hand side? */
-export const onRight = (from, n) => (n - from) % 2 === 0;
+/** Does page n lie on the right-hand side? (In RTL, page 1 lies on the left, page 2 on the right.) */
+export const onRight = (from, n, rtl = false) => (rtl ? (n - from) % 2 !== 0 : (n - from) % 2 === 0);
 
 /** How many leaves lie on the left where page n is open. */
 export const spreadOf = (from, n) => Math.max(0, Math.floor((n - from + 1) / 2));
 
-/** The pages open there: { left, right }, null where there is none. */
-export function pagesAt(from, pages, s) {
+/** The pages open at physical spread s (leaves on left stack): { left, right }, null where there is none. */
+export function pagesAt(from, pages, s, rtl = false) {
+  if (rtl) {
+    const ls = leavesOf(pages, from) - s;
+    const r = 2 * ls + from - 1;
+    const lo = firstInside(from);
+    return {
+      right: r >= lo && r <= pages ? r : null,
+      left: r + 1 >= lo && r + 1 <= pages ? r + 1 : null,
+    };
+  }
   const l = 2 * s + from - 1;
   return { left: l >= firstInside(from) && l <= pages ? l : null, right: l + 1 <= pages ? l + 1 : null };
 }

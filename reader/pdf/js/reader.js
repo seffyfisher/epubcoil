@@ -10,6 +10,7 @@ import { seedOf } from './years.js';
 import { END_TINT, dressOpenBook, lightUniforms, openBookMaterials } from './bookmats.js';
 import { bindingKind, bindingMaps } from './binding.js';
 import { firstInside, leavesOf, moved, onRight, pageOf, pagesAt, spreadOf } from './leaves.js';
+import { isBookRtl, physSpread, logSpread } from './he-rtl.js';
 import { FLAG, flagsOf, makeFlagMesh, flagMatrix, flagScreenBox, pickBox } from './markers.js';
 import { applyPaper } from './paper.js';
 import { InkLayer } from './ink.js';
@@ -133,18 +134,20 @@ export class Reader {
     this.active = true;
     this.phase = 'opening';
     this.tl = 0;
-    const saved = clamp(this.meta.spread || 0, 0, d.leaves);
+    this.rtl = isBookRtl(this.meta);
+    const savedLog = clamp(this.meta.spread || 0, 0, d.leaves);
+    const saved = this.physS(savedLog);
     this.sTarget = at != null ? clamp(this.spreadWith(at), 0, d.leaves) : saved;
     const { near } = this.meta; // (closed while close to a page: the spot of it)
     this.nearSpot = near && this.spreadWith(near.page) === saved ? { ...near, s: saved, side: this.sideWith(near.page) } : null;
-    this.finger = at != null && saved > 0 && saved !== this.sTarget ? { s: saved, side: this.meta.side ?? (this.nearSpot ? this.nearSpot.side : 0), spot: this.nearSpot } : null;
+    this.finger = at != null && savedLog > 0 && saved !== this.sTarget ? { s: saved, side: this.meta.side ?? (this.nearSpot ? this.nearSpot.side : this.rtl ? 1 : 0), spot: this.nearSpot } : null;
     this.jumpLanded = at != null ? this.sTarget : null;
-    this.s = Math.max(0, this.sTarget - OPEN.short);
+    this.s = this.rtl ? Math.min(d.leaves, this.sTarget + OPEN.short) : Math.max(0, this.sTarget - OPEN.short);
     this.flights.length = 0;
     this.lifted = this.fan = null;
     this.hover.target = this.hover.amount = 0;
     this.startView();
-    this.side = at != null ? this.sideWith(at) : this.meta.side ?? (saved ? 0 : 1); // (a new book: its first leaf)
+    this.side = at != null ? this.sideWith(at) : this.meta.side ?? (savedLog ? (this.rtl ? 1 : 0) : this.rtl ? 0 : 1);
     this.zoom = this.zoomTarget = 1;
     this.pan.set(0, 0);
     this.panTarget.set(0, 0);
@@ -881,7 +884,7 @@ export class Reader {
     if (!this.meta || !this.active) return;
     // your place is where you were reading: a look elsewhere doesn't move it
     const at = this.finger || this;
-    this.meta.spread = at.s;
+    this.meta.spread = this.logS(at.s);
     if (this.solo) this.meta.side = at.side;
     else delete this.meta.side;
     // zoomed in, also the spot of the page
@@ -919,26 +922,74 @@ export class Reader {
 
 
   // =============================================================== which page lies where (leaves.js)
-  spreadPages(s = this.s) {
-    return pagesAt(this.d.from, this.d.pages, s);
+  physS(ls) {
+    return physSpread(ls, this.d.leaves, this.rtl);
+  }
+  logS(s = this.s) {
+    return logSpread(s, this.d.leaves, this.rtl);
   }
 
-  /** The spread page n is on, and the side it has there (1: the right). */
+  spreadPages(s = this.s) {
+    return pagesAt(this.d.from, this.d.pages, s, this.rtl);
+  }
+
+  /** The physical spread page n is on, and the side it has there (1: the right). */
   spreadWith(n) {
-    return spreadOf(this.d.from, n);
+    return this.physS(spreadOf(this.d.from, n));
   }
   sideWith(n) {
-    return onRight(this.d.from, n) ? 1 : 0;
+    return onRight(this.d.from, n, this.rtl) ? 1 : 0;
   }
 
-  /** The two sides of leaf k: page numbers, null for a side with nothing on it. */
+  /** The two sides [front (right-stack face), back (left-stack face)] of physical leaf k. */
   sidesOf(k) {
-    const { from, pages } = this.d;
+    const { from, pages, leaves } = this.d;
     const on = (n) => (n >= firstInside(from) && n <= pages ? n : null);
+    if (this.rtl) {
+      const j = leaves - 1 - k;
+      return [on(2 * j + from + 1), on(2 * j + from)];
+    }
     return [on(2 * k + from), on(2 * k + from + 1)];
   }
   leafWith(n) {
-    return Math.floor((n - this.d.from) / 2);
+    const j = Math.floor((n - this.d.from) / 2);
+    return this.rtl ? this.d.leaves - 1 - j : j;
+  }
+
+  /** Live toggle between RTL (Hebrew) and LTR reading direction, staying on the same page. */
+  setRtl(nextRtl) {
+    const rtl = Boolean(nextRtl);
+    if (!this.active || !this.meta || this.rtl === rtl) return;
+    const curPage = this.pageHere();
+    this.finishFlights(true);
+    if (this.fan) {
+      this.fan.jump.stop();
+      this.s = this.fan.s1;
+      this.fan = null;
+    }
+    this.lifted = null;
+    this.dropPicked();
+    this.rtl = rtl;
+    this.meta.rtl = rtl;
+    this.meta.rtlSource = 'manual';
+    this.s = this.sTarget = this.spreadWith(curPage);
+    this.side = this.sideOf(this.s, this.sideWith(curPage));
+    if (this.finger) {
+      this.finger = { ...this.finger, s: this.d.leaves - this.finger.s, side: 1 - this.finger.side };
+    }
+    for (const leaf of this.leafOf.values()) this.releaseLeaf(leaf);
+    this.leafOf.clear();
+    this.innerSamples = [];
+    this.layStacks();
+    this.applyPaper();
+    this.syncFinger();
+    this.syncFlags();
+    this.home();
+    this.lightStale = true;
+    this.prefetchSpread(this.s, 0);
+    this.updateBar();
+    store.putBook(this.meta).catch(() => {});
+    this.app.invalidate();
   }
 
   /** The cover has gone outside, or come back in: the pages lie on other leaves now, begun with page `to`. */
@@ -954,9 +1005,12 @@ export class Reader {
     this.lifted = null;
     this.dropPicked();
     const go = (s, side) => {
-      if (!this.solo) return { s: clamp(moved(s, from, to), 0, leavesOf(pages, to)), side };
-      const n = clamp(2 * s + from - 1 + side, firstInside(to), pages);
-      return { s: spreadOf(to, n), side: onRight(to, n) ? 1 : 0 };
+      const toLeaves = leavesOf(pages, to);
+      const ls = this.logS(s);
+      if (!this.solo) return { s: physSpread(clamp(moved(ls, from, to), 0, toLeaves), toLeaves, this.rtl), side };
+      const sp = this.spreadPages(s);
+      const n = clamp((side ? sp.right || sp.left : sp.left || sp.right) || firstInside(to), firstInside(to), pages);
+      return { s: physSpread(spreadOf(to, n), toLeaves, this.rtl), side: onRight(to, n, this.rtl) ? 1 : 0 };
     };
     const at = go(this.s, this.side);
     if (this.finger) this.finger = go(this.finger.s, this.finger.side);
@@ -981,11 +1035,12 @@ export class Reader {
 
 
   toggleBookmark() {
+    const ls = this.logS(this.s);
     const b = new Set(this.meta.bookmarks || []);
-    if (b.has(this.s)) {
-      b.delete(this.s);
-      if (this.meta.flagNames) delete this.meta.flagNames[this.s];
-    } else b.add(this.s);
+    if (b.has(ls)) {
+      b.delete(ls);
+      if (this.meta.flagNames) delete this.meta.flagNames[ls];
+    } else b.add(ls);
     this.meta.bookmarks = [...b].sort((a, c) => a - c);
     store.putBook(this.meta).catch(() => {});
     this.syncFlags();
@@ -1004,9 +1059,10 @@ export class Reader {
       first: firstInside(this.d.from),
       pages: this.d.pages,
       tool: this.tool,
-      bookmarked: (this.meta.bookmarks || []).includes(this.s),
-      canPrev: this.s > 0 || this.across(-1),
-      canNext: this.s < this.d.leaves || this.across(1),
+      bookmarked: (this.meta.bookmarks || []).includes(this.logS(this.s)),
+      rtl: this.rtl,
+      canPrev: this.rtl ? this.s < this.d.leaves || this.across(1) : this.s > 0 || this.across(-1),
+      canNext: this.rtl ? this.s > 0 || this.across(-1) : this.s < this.d.leaves || this.across(1),
       undo: this.ink ? this.ink.undoStack.length > 0 : false,
       redo: this.ink ? this.ink.redoStack.length > 0 : false,
     });
@@ -1041,19 +1097,23 @@ export class Reader {
     }
     switch (k) {
       case 'ArrowRight':
+        this.step(+1);
+        return true;
+      case 'ArrowLeft':
+        this.step(-1);
+        return true;
       case 'PageDown':
       case ' ':
         this.next();
         return true;
-      case 'ArrowLeft':
       case 'PageUp':
         this.prev();
         return true;
       case 'Home':
-        this.jumpTo(0);
+        this.jumpTo(this.physS(0), this.rtl ? 0 : 1);
         return true;
       case 'End':
-        this.jumpTo(this.d.leaves);
+        this.jumpTo(this.physS(this.d.leaves), this.rtl ? 1 : 0);
         return true;
       case 'Enter':
       case 'F3':

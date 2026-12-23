@@ -100,7 +100,8 @@ export class View {
   /** The page you are at. */
   pageHere(s = this.s, side = this.side) {
     const { left, right } = this.spreadPages(s);
-    return (this.solo && side ? right || left : left || right) || this.d.pages;
+    if (this.solo) return (side ? right || left : left || right) || this.d.pages;
+    return (this.rtl ? right || left : left || right) || this.d.pages;
   }
 
   /** The spread you'll be at when all that is in the air has come down. */
