@@ -36,7 +36,7 @@ export class Fallback2DReader {
 
     root.innerHTML = `
       <header style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #d8d2c7;background:#fffdf8;flex-wrap:wrap;">
-        <a href="../" style="padding:8px 12px;border:1px solid #d8d2c7;border-radius:4px;text-decoration:none;color:inherit;font-weight:600;min-height:40px;display:inline-flex;align-items:center;">חזרה ל־/reader</a>
+        <a href="../" style="padding:8px 12px;border:1px solid #d8d2c7;border-radius:4px;text-decoration:none;color:inherit;font-weight:600;min-height:40px;display:inline-flex;align-items:center;">חזרה לבחירת פורמט</a>
         <label style="padding:8px 12px;border:1px solid #1e1b18;border-radius:4px;background:#1e1b18;color:#faf8f2;cursor:pointer;font-weight:600;min-height:40px;display:inline-flex;align-items:center;">
           פתיחת PDF
           <input type="file" id="fb-file" accept=".pdf,application/pdf" hidden>
