@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>קורא PDF — epub.co.il</title>
+<meta name="description" content="A personal PDF library: a 3D bookshelf and reader with highlighter, pen and pencil, fully offline.">
+<meta name="theme-color" content="#e6e3db">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="קורא PDF">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/folio-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+</head>
+<!-- .s: only on the shelf; .r: only while a book is open. Icons and names: ui.js -->
+<body data-theme="light" data-mode="shelf">
+<canvas id="stage" aria-label="מדף ספרים"></canvas>
+
+<header id="bar">
+  <div class="cap">
+    <a class="ib s" id="back-to-reader" href="../" aria-label="חזרה לבחירת פורמט (EPUB / PDF)" title="חזרה לספרייה הראשית">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M9 14l-5-5 5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>
+    </a>
+    <button type="button" class="ib r" id="rb-close" data-i="left" data-n="חזרה למדף"></button>
+    <button type="button" class="ib" id="now-btn" data-i="index" data-n="כל הספרים"></button>
+    <button type="button" class="ib" id="find-btn" data-i="loupe" data-n="חיפוש"></button>
+    <button type="button" class="ib s" id="sort-btn" data-i="arrange" data-n="סידור המדף" aria-haspopup="true" aria-expanded="false"></button>
+  </div>
+  <button type="button" id="bar-name" dir="auto" hidden></button>
+  <div class="cap">
+    <button type="button" class="ib r" id="rb-dir" data-n="כיוון קריאה" aria-pressed="false" title="החלפת כיוון דפדוף (ימין לשמאל / שמאל לימין)"></button>
+    <button type="button" class="ib r" id="rb-bookmark" data-i="flag" data-n="סימנייה" aria-pressed="false"></button>
+    <button type="button" class="ib" id="details-btn" data-i="info" data-n="פרטי הספר"></button>
+    <button type="button" class="ib" id="light-btn" data-n="תאורה וחדר" aria-haspopup="true" aria-expanded="false"><span data-i="lamp"></span><span id="light-time"></span></button>
+    <button type="button" class="ib s" id="add-btn" data-i="plus" data-n="הוספת קובצי PDF" aria-haspopup="true" aria-expanded="false"></button>
+    <button type="button" class="ib" id="settings-btn" data-i="settings" data-n="הגדרות"></button>
+  </div>
+</header>
+
+<div id="finder" role="group" aria-label="תוצאות חיפוש" hidden>
+  <button type="button" class="ib" id="find-prev" data-i="left" data-n="התוצאה הקודמת"></button>
+  <button type="button" id="find-what"></button>
+  <button type="button" class="ib" id="find-next" data-i="right" data-n="התוצאה הבאה"></button>
+  <button type="button" class="ib" id="find-end" data-i="close" data-n="סיום חיפוש"></button>
+</div>
+
+<section id="empty" hidden>
+  <button type="button" id="empty-add" data-i="plus" data-n="הוספת קובצי PDF"></button>
+  <button type="button" class="btn" id="empty-folder">הוספת תיקייה</button>
+</section>
+
+<nav id="tray" aria-label="עמודים וכלים" hidden>
+  <div class="tray-pages">
+    <button type="button" class="ib" id="rb-back" hidden></button>
+    <button type="button" class="ib" id="rb-prev" data-i="left" data-n="עמוד קודם"></button>
+    <button type="button" id="rb-pages" aria-label="מעבר לעמוד"><span id="rb-left">1</span><i aria-hidden="true">–</i><span id="rb-right">2</span></button>
+    <button type="button" class="ib" id="rb-next" data-i="right" data-n="עמוד הבא"></button>
+  </div>
+  <div class="tray-tools" role="group" aria-label="כלים">
+    <button type="button" id="rb-pen" data-tool="pen" aria-pressed="false"></button>
+    <button type="button" id="rb-pencil" data-tool="pencil" aria-pressed="false"></button>
+    <button type="button" id="rb-yellow" data-tool="yellow" aria-pressed="false"></button>
+    <button type="button" id="rb-pink" data-tool="pink" aria-pressed="false"></button>
+    <button type="button" id="rb-eraser" data-tool="eraser" aria-pressed="false"></button>
+  </div>
+  <div class="tray-more">
+    <button type="button" class="ib" id="rb-undo" data-i="undo" data-n="ביטול" disabled></button>
+    <button type="button" class="ib" id="rb-redo" data-i="redo" data-n="ביצוע מחדש" hidden></button>
+    <button type="button" class="ib" id="rb-mag" data-i="glass" data-n="זכוכית מגדלת" aria-pressed="false"></button>
+  </div>
+</nav>
+<button type="button" id="tray-mini" aria-label="כלים"></button>
+
+<div class="pop menu" id="add-menu" role="menu" hidden>
+  <button type="button" role="menuitem" id="add-files"><span data-i="file"></span>קובצי PDF</button>
+  <button type="button" role="menuitem" id="add-folder-btn"><span data-i="folder"></span>תיקייה כמדף</button>
+</div>
+
+<div class="pop" id="arrange-pop" aria-label="סידור המדף" hidden>
+  <div class="cols">
+    <div class="menu" id="ap-group" role="radiogroup" aria-label="קיבוץ"><h3>קיבוץ</h3></div>
+    <div class="menu" id="ap-order" role="radiogroup" aria-label="מיון"><h3>מיון</h3></div>
+  </div>
+  <div id="ap-shelves" hidden></div>
+</div>
+
+<div class="pop" id="light-pop" aria-label="תאורה וחדר" hidden>
+  <div class="lights" id="lp-lights" role="group" aria-label="תאורה"></div>
+  <div id="lp-more"></div>
+  <div class="line" id="lp-page"><div id="lp-day"></div><button type="button" class="ib toggle" id="lp-dark" data-i="moon" data-n="עמודים כהים" aria-pressed="false"></button></div>
+  <div class="room">
+    <div class="swatches" id="lp-wall" role="radiogroup" aria-label="קיר"></div>
+    <div class="swatches s" id="lp-board" role="radiogroup" aria-label="מדף"></div>
+  </div>
+</div>
+
+<div class="pop" id="goto" aria-label="מעבר לעמוד" hidden>
+  <div class="goto-track"><input type="range" id="goto-range" min="1" max="2" value="1" aria-label="עמוד"><div id="goto-flags" aria-hidden="true"></div></div>
+  <div class="goto-num"><input type="text" id="goto-num" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="עמוד"><span id="goto-of"></span></div>
+  <label class="goto-own"><span>מספר מודפס בעמוד</span><input type="text" id="goto-own" inputmode="numeric" enterkeyhint="done" autocomplete="off"></label>
+</div>
+
+<div class="pop" id="picked" role="group" aria-label="טקסט מסומן" hidden>
+  <button type="button" class="ib" data-act="copy" data-i="copy" data-n="העתקה"></button>
+  <button type="button" class="ib" data-mark="yellow"><i class="dot"></i></button>
+  <button type="button" class="ib" data-mark="pink"><i class="dot"></i></button>
+  <button type="button" class="ib" data-act="find" data-i="loupe" data-n="חיפוש בספר"></button>
+</div>
+
+<div class="pop" id="ink-pop" aria-label="כלי" hidden></div>
+
+<aside id="panel" hidden>
+  <div class="panel-head"><h2 id="panel-name"></h2><div id="panel-tools"></div><button type="button" class="ib" id="panel-close" data-i="close" data-n="סגירה"></button></div>
+  <div class="panel-body" id="panel-body"></div>
+</aside>
+
+<button type="button" id="flag-tip" hidden></button>
+<!-- Credit: shown on the shelf (before a book is opened) and in Settings > Help -->
+<p id="folio-credit" class="folio-credit" dir="ltr" lang="en">Based on <a href="https://github.com/proclus381/folio" target="_blank" rel="noopener noreferrer">Folio by proclus381</a>. For testing only, for Hebrew.</p>
+
+<div id="toast" role="status" aria-live="polite"><span></span><i></i></div>
+<div id="drop" hidden><span data-i="plus"></span></div>
+<input type="file" id="file-input" accept="application/pdf,.pdf" multiple hidden>
+<input type="file" id="folder-input" webkitdirectory multiple hidden>
+<input type="file" id="backup-input" accept=".zip,application/zip" hidden>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
