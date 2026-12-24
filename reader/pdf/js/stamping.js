@@ -453,6 +453,7 @@ const dieOf = (look) => DIES[look.motif] || DIES.rings;
 
 // ------------------------------------------------------------------ lettering
 const GREEK = /[\u0370-\u03ff\u1f00-\u1fff]/;
+const RTL_SCRIPT = /[\u0590-\u05ff\u0600-\u06ff\ufb1d-\ufdff]/;
 /** In capitals (Greek without its breathings and accents, as capitals are set). */
 export function capitals(text) {
   return Array.from(String(text))
@@ -505,7 +506,15 @@ function write(x, text, face, size, px, py, align = 0) {
   // letter by letter where it is spaced (with the kerning of each pair)
   let at = 0;
   const cs = Array.from(text);
-  if (F.track < 0.03) x.fillText(text, 0, 0);
+  // Hebrew (and Arabic) is drawn as one string, right to left, so letters, niqqud and mixed digits/Latin keep their order
+  const rtl = RTL_SCRIPT.test(text);
+  x.direction = rtl ? 'rtl' : 'ltr';
+  if (rtl && F.track >= 0.03 && 'letterSpacing' in x) {
+    // letterSpacing also adds a space after the last letter, which in rtl falls on the left: take it off
+    x.letterSpacing = `${F.track * BIG}px`;
+    x.fillText(text, -F.track * BIG, 0);
+    x.letterSpacing = '0px';
+  } else if (rtl || F.track < 0.03) x.fillText(text, 0, 0);
   else
     cs.forEach((c, i) => {
       x.fillText(c, at, 0);
