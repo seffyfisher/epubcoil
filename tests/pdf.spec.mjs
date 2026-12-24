@@ -853,7 +853,9 @@ test.describe('PDF Reader: copied text in reading order', () => {
           const T = await import('/reader/pdf/js/text.js');
           const t = r.text.words(pn) || (await T.readPage(r.doc, pn, 1));
           r.pick(pn, t, from, to);
-          const text = r.pickedText();
+          // what the copy button and the c key put on the clipboard: they wait for the page's lines in reading order
+          // (pickedText() alone answers at once, in the stored order while those lines are still being read)
+          const text = await r.pickedTextReady();
           r.dropPicked();
           return text;
         },
