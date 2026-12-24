@@ -36,7 +36,15 @@ log "build writer"
 # core flows, scale budgets, data safety, axe; then DAISY Ace). SKIP_QA=1 to bypass.
 if [ "${SKIP_QA:-0}" != 1 ]; then
   log "reader tests"
-  (cd "$WORK/reader" && npm ci --no-audit --no-fund --loglevel=error && npx playwright test)
+  # READER_TESTED_SHA: full SHA of a reader commit whose full suite already passed in an earlier run.
+  # Only when it equals the reader being built, the reader suite is not repeated; any other value runs it.
+  READER_FULL_SHA=$(git -C "$WORK/reader" rev-parse HEAD)
+  if [ -n "${READER_TESTED_SHA:-}" ] && [ "$READER_TESTED_SHA" = "$READER_FULL_SHA" ]; then
+    echo "reader tests: already passed on $READER_FULL_SHA (see ${READER_TESTED_LOG:-/workspace/epubcoil-pdf-notes/deploy/deploy-main-1.log})"
+    (cd "$WORK/reader" && npm ci --no-audit --no-fund --loglevel=error)
+  else
+    (cd "$WORK/reader" && npm ci --no-audit --no-fund --loglevel=error && npx playwright test)
+  fi
   log "writer QA gate"
   # The writer's preview tests embed the reader that is about to ship, not the live one.
   export QA_READER_DIR="$WORK/reader/reader"
