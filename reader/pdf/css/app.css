@@ -1768,3 +1768,34 @@ html[dir='rtl'] input[type='range'] {
 html[dir='rtl'] .tk.wedge::before {
   clip-path: polygon(100% 42%, 0 0, 0 100%, 100% 58%);
 }
+
+/* Credit line on the shelf screen, and the same line in Settings > Help */
+#folio-credit {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  margin: 0;
+  padding: 0 16px;
+  text-align: center;
+  font: 500 13px/1.4 Assistant, system-ui, sans-serif;
+  color: color-mix(in srgb, var(--fg, #1e1b18) 78%, transparent);
+  z-index: 4;
+  pointer-events: none;
+}
+#folio-credit a,
+.folio-credit-help a {
+  pointer-events: auto;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+body:not([data-mode='shelf']) #folio-credit {
+  display: none;
+}
+.folio-credit-help {
+  margin: 14px 0 4px;
+  text-align: center;
+  font-size: 13px;
+  opacity: 0.85;
+}

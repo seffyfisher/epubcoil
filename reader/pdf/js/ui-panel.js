@@ -248,7 +248,7 @@ export class PanelUI {
          <section><h3>כריכת ספרים חדשים</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="כריכה לספרים חדשים">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
          <section><div class="line"><span>אחסון במכשיר</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>גיבוי</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="שמירת גיבוי בקובץ אחד" title="שמירת גיבוי בקובץ אחד"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="שחזור מגיבוי" title="שחזור מגיבוי">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>הוסיפו את האתר למסך הבית כדי לשמור על הספרים במכשיר.</p></section>
        </div>
-       <div data-pane="help">${HOW}</div>`,
+       <div data-pane="help">${HOW}${CREDIT}</div>`,
     );
     this.tabs(body, tab);
     this.mountPaperEditor(body.querySelector('#pe-lib'), app.libraryPaper, (st, final) => app.setLibraryPaper(st, { final }));
@@ -591,3 +591,4 @@ const HOW = `<section><div class="how">
 ]
   .map(([k, w]) => `<kbd>${k}</kbd><span>${w}</span>`)
   .join('')}</section>`;
+const CREDIT = `<p class="folio-credit-help" dir="ltr" lang="en">Based on <a href="https://github.com/proclus381/folio" target="_blank" rel="noopener noreferrer">Folio by proclus381</a>. For testing only, for Hebrew.</p>`;
