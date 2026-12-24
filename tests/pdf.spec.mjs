@@ -428,6 +428,10 @@ test.describe('PDF Reader: a tap that reveals the hidden bars only reveals them'
         const after1 = await state();
         expect(after1.chrome, `${btn.id}: the first tap reveals the bars`).toBe('shown');
         expect(sig(after1), `${btn.id}: the first tap only reveals (${JSON.stringify(before)} -> ${JSON.stringify(after1)})`).toBe(sig(before));
+        // The bars hide again by themselves 3.2 s after they come back. On a slow run that can happen
+        // before the second tap, which then only brings the bars back (as a first tap should). Keep them
+        // up here so the second tap is checked as a tap on visible bars; both checks above and below stay.
+        await page.evaluate(() => window.__folioApp.ui.pokeChrome(60000));
         // second, separate tap: activates the button
         await page.touchscreen.tap(btn.x, btn.y);
         await expect

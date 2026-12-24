@@ -263,6 +263,11 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
     await waitForReaderReady(page);
+    // Headless Chrome turns a horizontal touch swipe into a history Back. A fresh test tab's
+    // previous entry is about:blank, so that Back unloaded the reader and the checks below could
+    // not read the position. A same-document entry means Back stays on the reader; what the
+    // swipes do to the book is still checked exactly as before.
+    await page.evaluate(() => history.pushState({ swipeGuard: 1 }, ''));
 
     // Advance one page so neither direction is clamped
     await page.evaluate(() => window.__reader.next());
@@ -409,6 +414,10 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
     await waitForReaderReady(page);
+
+    // Same history-Back race as in c) and i): keep a same-document entry so a swipe that
+    // Chrome turns into Back does not unload the reader. The end-of-book checks are unchanged.
+    await page.evaluate(() => history.pushState({ swipeGuard: 1 }, ''));
 
     const cdp = await page.context().newCDPSession(page);
     const vp = page.viewportSize();
@@ -681,6 +690,11 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
     await waitForReaderReady(page);
+    // Headless Chrome turns a horizontal touch swipe into a history Back. A fresh test tab's
+    // previous entry is about:blank, so that Back unloaded the reader and the checks below could
+    // not read the position. A same-document entry means Back stays on the reader; what the
+    // swipes do to the book is still checked exactly as before.
+    await page.evaluate(() => history.pushState({ swipeGuard: 1 }, ''));
 
     // Advance one page so neither direction is at start
     await page.evaluate(() => window.__reader.next());

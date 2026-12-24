@@ -2,9 +2,11 @@
 
 ## Upstream source & license status
 - Upstream repository: https://github.com/proclus381/folio
-- Upstream commit: `0225c88` (cloned locally at `/workspace/folio-pdf/upstream`, kept pristine)
+- Upstream commit: `0225c88`
 - License status as of 2026-12-24: **NO LICENSE FILE** in upstream repository (GitHub issue #5 "License" unanswered).
-- **IMPORTANT**: Do NOT push to GitHub, deploy to production, or expose behind a public URL until the upstream author grants an explicit license/permission. All work is local-only on branch `feature/pdf-reader`.
+- **Published for testing**: the upstream project has no licence as of 2026-12-24 and has given no permission to reuse it. On 2026-12-24 the site owner chose to publish this reader on epub.co.il for testing only, for Hebrew.
+- Credit: Based on [Folio by proclus381](https://github.com/proclus381/folio). For testing only, for Hebrew. The same line is shown on the PDF shelf and in Settings > Help.
+- Removal: if the upstream author asks, the PDF reader can be taken down quickly by rebuilding and redeploying the site with the reader from the last version before it (`feature/reader-v2` at `b737b64`), or by a normal revert commit on `main` that restores the previous deployed site (`a78f521`). Either way `/reader/` goes back to the EPUB reader alone.
 - Vendored libraries (`vendor/three`, `vendor/pdfjs`, `vendor/pdf-lib`) and fonts keep their own upstream licenses (see their respective `LICENSE*` files). Hebrew UI and 3D spine/cover fonts are reused from `../fonts/` (OFL-licensed Frank Ruhl Libre & Assistant).
 
 ## Our independent files (reusable even if folio is replaced)
