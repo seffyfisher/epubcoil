@@ -177,7 +177,8 @@ async function renderSavedPdfList() {
     link.setAttribute('aria-label', `${STRINGS.openBookAria}: ${b.title}`);
 
     const coverEl = document.createElement('div');
-    coverEl.className = 'book-cover';
+    // same classes as the EPUB cards, so the cover keeps the 2:3 frame instead of its natural pixel size
+    coverEl.className = 'book-cover-wrap';
     if (b.coverBlob) {
       const url = URL.createObjectURL(b.coverBlob);
       activePdfCoverUrls.add(url);
@@ -185,9 +186,13 @@ async function renderSavedPdfList() {
       img.src = url;
       img.alt = '';
       img.loading = 'lazy';
-      coverEl.appendChild(img);
+      img.className = 'cover-img';
+      const frame = document.createElement('div');
+      frame.className = 'cover';
+      frame.appendChild(img);
+      coverEl.appendChild(frame);
     } else {
-      coverEl.classList.add('book-cover-fallback');
+      coverEl.classList.add('cover', 'book-cover-fallback');
       coverEl.textContent = 'PDF';
     }
 

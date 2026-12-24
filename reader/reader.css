@@ -1428,3 +1428,20 @@ foliate-view {
   color: var(--muted);
   vertical-align: middle;
 }
+
+/* PDF cards in the chooser: the cover link fills the 2:3 frame */
+#pdf-book-list a.open-saved {
+  color: inherit;
+  text-decoration: none;
+}
+#pdf-book-list .book-cover-wrap > a.open-saved {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+#pdf-book-list .book-cover-fallback {
+  display: grid;
+  place-items: center;
+}
