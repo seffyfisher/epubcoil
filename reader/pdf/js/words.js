@@ -363,7 +363,9 @@ export class Words {
     const P = this.picked;
     if (!P) return;
     const copied = (a, b) => this.text.copied(P.page, P.t.str, a, b);
-    this.ink.addStrokes(P.page, boxes(P.t, P.a, P.b).map((b) => alongLine(P.t, b, tool, copied)));
+    const strokes = boxes(P.t, P.a, P.b).map((b) => alongLine(P.t, b, tool, copied));
+    this.ink.addStrokes(P.page, strokes);
+    this.retextLater(P.page, strokes);
     this.dropPicked();
     this.updateBar();
   }
@@ -416,6 +418,38 @@ export class Words {
     const F = this.follow;
     this.follow = null;
     this.ink.setOver(null);
-    if (F && keep) this.ink.addStrokes(F.page, F.strokes);
+    if (F && keep) {
+      this.ink.addStrokes(F.page, F.strokes);
+      this.retextLater(F.page, F.strokes);
+    }
+  }
+
+  /**
+   * A highlight made before its page's lines in reading order were read keeps the stored order of the text in s.t.
+   * Once the lines are read, the text of those strokes is read again from where they lie, and saved. The strokes
+   * themselves are drawn at once, as before; nothing is added to the undo history.
+   */
+  retextLater(page, strokes) {
+    if (!this.meta.rtl || !this.text || !strokes || !strokes.length) return;
+    if (this.text.snippetLines(page)) return; // (read already: the text was in reading order)
+    const ink = this.ink;
+    const text = this.text;
+    const { visit } = this;
+    text.linesReady(page).then((lines) => {
+      if (!lines || !this.active || this.visit !== visit || this.ink !== ink) return; // (the book was closed meanwhile)
+      const here = ink.marks.get(page) || [];
+      const t = text.words(page);
+      if (!t) return;
+      let changed = false;
+      for (const s of strokes) {
+        if (!here.includes(s)) continue; // (undone or erased meanwhile)
+        const again = wordsUnder(t, s, (a, b) => text.copied(page, t.str, a, b));
+        if (again && again !== s.t) {
+          s.t = again;
+          changed = true;
+        }
+      }
+      if (changed) ink.save(page);
+    });
   }
 }

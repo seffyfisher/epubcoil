@@ -1056,3 +1056,116 @@ test.describe('PDF Reader: a scan whose pages were kept', () => {
     expect(st.renders, 'pages rendered from the file on the second opening').toBeLessThan(first);
   });
 });
+
+test.describe('PDF Reader: highlights made before the lines in reading order are read', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('keep their text in reading order once the lines are read, and copy-notes copies it so', async ({ page, context, browserName }) => {
+    test.setTimeout(300000);
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await context.addInitScript(() => {
+      window.__clip = [];
+      const cb = navigator.clipboard;
+      if (!cb) return;
+      const wt = cb.writeText && cb.writeText.bind(cb);
+      const wr = cb.write && cb.write.bind(cb);
+      if (wt) cb.writeText = (t) => {
+        window.__clip.push(Promise.resolve(t));
+        return wt(t).catch(() => {});
+      };
+      if (wr)
+        cb.write = (items) => {
+          for (const it of items) window.__clip.push(it.getType('text/plain').then((bl) => bl.text()));
+          return wr(items).catch(() => {});
+        };
+    });
+    await page.goto('/reader/pdf/?dev');
+    await waitForFolioReady(page);
+    await page.locator('#file-input').setInputFiles('/workspace/epubcoil-pdf-qa/books/sipur-pashut.pdf');
+    await page.waitForFunction(() => window.__folioApp.metas.some((m) => m.fileName.includes('sipur-pashut')), { timeout: 120000 });
+    const openIt = async () => {
+      if (!(await page.evaluate(() => window.__folioApp.reader.active)))
+        await page.evaluate(() => window.__folioApp.openBookById(window.__folioApp.metas.find((m) => m.fileName.includes('sipur-pashut')).id));
+      await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading', null, { timeout: 300000 });
+      await page.waitForTimeout(2500);
+    };
+    await openIt();
+    const made = await page.evaluate(async () => {
+      const r = window.__folioApp.reader;
+      // the words of both pages, read before the lines in reading order are held back
+      r.text.words(4, () => {});
+      r.text.words(1, () => {});
+      const dl = Date.now() + 60000;
+      while (!(r.text.words(4) && r.text.words(1)) && Date.now() < dl) await new Promise((res) => setTimeout(res, 100));
+      const doc = r.doc;
+      const gp = doc.getPage.bind(doc);
+      doc.__gp = gp;
+      doc.getPage = async (n) => {
+        await new Promise((res) => setTimeout(res, 2500));
+        return gp(n);
+      };
+      // the picked-text bar, page 4 heading
+      const t = r.text.words(4);
+      r.text.snippets.delete(4);
+      const l = t.lines[1];
+      r.pick(4, t, l.a, l.b);
+      const barBefore = !r.text.snippets.has(4);
+      r.markPicked('yellow');
+      // the highlighter along page 1's vocalised line
+      const t1 = r.text.words(1);
+      r.text.snippets.delete(1);
+      const l1 = t1.lines[2];
+      const v = (l1.y0 + l1.y1) / 2;
+      r.tool = 'yellow';
+      r.followFrom({ page: 1, u: l1.x1 - 0.005, v });
+      r.followTo(l1.x0 + 0.005, v);
+      r.followEnd(true);
+      r.tool = null;
+      const stored = () => [...r.ink.marks.entries()].sort((a, b) => a[0] - b[0]).map(([pg, list]) => [pg, list.map((s) => s.t)]);
+      return { barBefore, undo: r.ink.undoStack.length, rightAfter: stored() };
+    });
+    const stored = () =>
+      page.evaluate(() => [...window.__folioApp.reader.ink.marks.entries()].sort((a, b) => a[0] - b[0]).map(([pg, list]) => [pg, list.map((s) => s.t)]));
+    await page.waitForTimeout(7000);
+    const later = await stored();
+    const undoLater = await page.evaluate(() => window.__folioApp.reader.ink.undoStack.length);
+    await page.evaluate(() => {
+      const doc = window.__folioApp.reader.doc;
+      if (doc.__gp) delete doc.getPage;
+    });
+    // the notes list and copy-notes
+    await page.locator('#now-btn').click({ force: true });
+    await page.waitForTimeout(500);
+    await page.locator('[data-tab="notes"]').click({ force: true });
+    await page.waitForTimeout(3000);
+    const list = await page.evaluate(() => [...document.querySelectorAll('[data-pane="notes"] mark')].map((m) => m.textContent));
+    await page.evaluate(() => {
+      window.__clip = [];
+    });
+    await page.locator('[data-act="copy-notes"]').click({ force: true });
+    await page.waitForTimeout(2000);
+    const copied = await page.evaluate(async () => Promise.all(window.__clip));
+    // reopened: what was saved
+    await page.evaluate(() => window.__folioApp.reader.close());
+    await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 120000 });
+    await page.waitForTimeout(800);
+    await openIt();
+    const reopened = await stored();
+    const nfc = (x) => JSON.stringify(x).normalize('NFC');
+    console.log(JSON.stringify({ made, later, undoLater, list, copied, reopened }));
+    const heading = 'פֶּרֶק רְבִיעִי — הַדְגָּשָׁה'.normalize('NFC');
+    const line1 = 'שָׁלוֹם עוֹלָם! זהו עמוד ראשון בספר בדיקה בעברית עם ניקוד'.normalize('NFC');
+    expect(made.barBefore, 'the lines of page 4 were not read when it was highlighted').toBe(true);
+    expect(later.map(([pg, ts]) => [pg, ts.map((s) => (s || '').normalize('NFC'))]), 'stored text of the highlights once the lines are read').toEqual([
+      [1, [line1]],
+      [4, [heading]],
+    ]);
+    expect(undoLater, 'no extra undo step').toBe(made.undo);
+    expect(list.map((s) => s.normalize('NFC')), 'the notes list').toEqual([line1, heading]);
+    expect(copied.length, 'copy-notes wrote to the clipboard').toBeGreaterThan(0);
+    expect(nfc(copied[0]), 'copy-notes').toBe(nfc(`ש"י עגנון, סיפור פשוט\n\n${line1} (1)\n\n${heading} (4)`));
+    expect(reopened.map(([pg, ts]) => [pg, ts.map((s) => (s || '').normalize('NFC'))]), 'stored text after reopening the book').toEqual([
+      [1, [line1]],
+      [4, [heading]],
+    ]);
+  });
+});

@@ -326,8 +326,30 @@ export class BookUI {
       }
     }
     tools.firstElementChild.addEventListener('click', () => {
-      const lines = rows.filter((x) => x.text).map((x) => `${x.text} (${r.pageName(x.page)})`);
-      this.copy(`${[meta.author, meta.title].filter(Boolean).join(', ')}\n\n${lines.join('\n\n')}`);
+      // in a right-to-left book the text of each highlight is read again once its page's lines in reading order are
+      // read, so a highlight made before that, or saved earlier with the stored order, is copied in reading order.
+      // The clipboard is asked for now, in the click, and given the text when it is ready (as for copied text).
+      const textOf = (x) => {
+        if (!r.meta.rtl || !r.text) return x.text;
+        const t = r.text.words(x.page);
+        if (!t || !r.text.snippetLines(x.page)) return x.text;
+        const again = (a, b) => r.text.copied(x.page, t.str, a, b);
+        return x.strokes.map((s) => wordsUnder(t, s, again)).filter(Boolean).join(' ').replace(/(\p{L})[-\u00ad\u00ac] (?=\p{Ll})/gu, '$1') || x.text;
+      };
+      const build = () => {
+        const lines = rows.filter((x) => x.text).map((x) => `${textOf(x)} (${r.pageName(x.page)})`);
+        return `${[meta.author, meta.title].filter(Boolean).join(', ')}\n\n${lines.join('\n\n')}`;
+      };
+      if (!r.meta.rtl || !r.text) return this.copy(build());
+      const pages = [...new Set(rows.filter((x) => x.text && x.strokes).map((x) => x.page))];
+      this.copy(
+        Promise.all(
+          pages.map((n) => {
+            r.text.words(n);
+            return r.text.linesReady(n);
+          }),
+        ).then(build, build),
+      );
     });
     for (const f of box.querySelectorAll('[data-flag]')) {
       typing(f);
