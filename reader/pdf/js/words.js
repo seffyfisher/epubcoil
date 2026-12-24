@@ -230,8 +230,11 @@ export class Words {
     const f = this.search;
     if (f) {
       const s = this.fan ? this.fan.s1 : this.s;
-      const lo = 2 * s + this.d.from - 4;
-      const hi = lo + 7;
+      // the pages about the open spread (a right-to-left book counts its spreads from the other end, so ask the spread)
+      const sp = this.spreadPages(s);
+      const shown = [sp.left, sp.right].filter((n) => n != null);
+      const lo = (shown.length ? Math.min(...shown) : 2 * s + this.d.from - 1) - 3;
+      const hi = (shown.length ? Math.max(...shown) : 2 * s + this.d.from) + 3;
       f.hits.forEach((h, i) => {
         if (h.n < lo || h.n > hi) return;
         const t = this.text.words(h.n, () => this.markFinds());

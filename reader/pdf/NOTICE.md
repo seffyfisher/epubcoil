@@ -20,18 +20,19 @@
 3. `reader/pdf/sw.js` — scoped to `/reader/pdf/`, cache prefix `folio-pdf-`, never deletes `reader-*` caches, avoids 308 `index.html`, lazy-caches heavy textures
 4. `reader/pdf/js/leaves.js` — optional `rtl` parameter in `onRight()` and `pagesAt()`
 5. `reader/pdf/js/library.js` — calls `detectPdfDirection()` on import, stores `meta.rtl` and `meta.rtlSource`, catches EPUB files renamed to `.pdf` via magic bytes
-6. `reader/pdf/js/reader.js` — physical/logical spread duality (`physS`/`logS`), RTL `sidesOf`/`leafWith`/`spreadPages`/`open`/`saveSpread`/`toggleBookmark`/`updateBar`/`key`, live `setRtl()` toggle, Hebrew toasts
+6. `reader/pdf/js/reader.js` — physical/logical spread duality (`physS`/`logS`), RTL `sidesOf`/`leafWith`/`spreadPages`/`open`/`saveSpread`/`toggleBookmark`/`updateBar`/`key`, live `setRtl()` toggle, Hebrew toasts; the shut right-to-left book in the reader's hands is placed through `this.model.group` (not the shelf `book`), and `setRtl()` also moves the hinge (`d.hingeRight`) so the spine follows a direction change while reading
 7. `reader/pdf/js/turning.js` — `next()`/`prev()` respect `this.rtl`, boundary nudge respects `this.rtl`
 8. `reader/pdf/js/gestures.js` — physical taps and swipes call `this.step(dir)` directly
 9. `reader/pdf/js/reader-view.js` — `pageHere()` respects `this.rtl`
 10. `reader/pdf/js/pages.js` — passes `this.rtl` to `onRight()` for inner-margin sampling
 11. `reader/pdf/js/markers.js` — places 3D bookmark flags at physical leaf position for RTL books
-12. `reader/pdf/js/text.js` — strips Hebrew geresh/gershayim/maqaf, visual-order Hebrew search fallback, logical-order copy in `plain()`, RTL-safe `letterAt()` and `boxes()`
+12. `reader/pdf/js/text.js` — strips Hebrew geresh/gershayim/maqaf, visual-order Hebrew search fallback, logical-order copy in `plain()`, RTL-safe `letterAt()` and `boxes()`; `fold()` drops stray spaces that PDF extraction puts beside nikud/cantillation marks, marks a space between a mark and the next Hebrew letter as optional, and reads a hyphen/en dash between two Hebrew letters on one line as a space (like a maqaf); `findFolded()` matches with those optional spaces, used by `find()`
 13. `reader/pdf/js/stamping.js` — adds `Frank Ruhl Libre` fallback for Hebrew 3D spine/cover stamping
 14. `reader/pdf/js/titles.js` — adds `Frank Ruhl Libre` fallback for Hebrew shelf backdrop titles
 15. `reader/pdf/js/arrange.js` — Hebrew shelf grouping & sorting labels
 16. `reader/pdf/js/ui.js` — direction toggle button `#rb-dir`, RTL spread page order, logical `inset-inline-start` on `#goto-flags`, Hebrew labels/toasts
 17. `reader/pdf/js/ui-book.js` — Hebrew tabs, search, bookmarks, notes labels & `dir="auto"` inputs
-18. `reader/pdf/js/ui-panel.js` — Hebrew library list, settings, book details, Reading Direction toggle (`#d-rtl-toggle`), bidi `<bdi>` & `dir="auto"`
+18. `reader/pdf/js/ui-panel.js` — Hebrew library list, settings, book details, Reading Direction toggle (`#d-rtl-toggle`), bidi `<bdi>` & `dir="auto"`; changing the direction from the details panel on the shelf calls `shelf.syncPaper()` so the spine moves to the other side of the cover there too
 19. `reader/pdf/js/ui-common.js` — `dir="auto"` & placeholder on search inputs
 20. `reader/pdf/js/main.js` — preloads Hebrew OFL fonts, handles `?handoff=1` & `?open=<id>`, `prefers-reduced-motion`, WebGL-unavailable `Fallback2DReader`, Hebrew error toasts
+21. `reader/pdf/js/words.js` — search-hit highlights are placed on the pages around the open spread as `spreadPages()` reports it, so a right-to-left book (whose spreads count from the other end) gets its highlights on the pages actually shown

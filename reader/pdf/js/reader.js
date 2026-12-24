@@ -422,7 +422,7 @@ export class Reader {
     this.openness = open;
     // right-to-left book: shut, it lies to the left of its spine (the mirror of the LTR place), so its model is moved the
     // other way to sit centred where the shelf book is; open, the spread is the same as an LTR one and sits as it does.
-    book.group.position.x = d.hingeRight ? d.center.x * (1 - 2 * open) : -d.center.x;
+    this.model.group.position.x = d.hingeRight ? d.center.x * (1 - 2 * open) : -d.center.x;
     if (this.updateHover(dt)) busy = true;
     if (this.updateFlights(dt)) busy = true;
     if (this.easeFold(dt)) busy = true;
@@ -976,6 +976,7 @@ export class Reader {
     this.rtl = rtl;
     this.meta.rtl = rtl;
     this.meta.rtlSource = 'manual';
+    this.d.hingeRight = rtl; // the spine moves to the other side of the cover with the direction
     this.s = this.sTarget = this.spreadWith(curPage);
     this.side = this.sideOf(this.s, this.sideWith(curPage));
     if (this.finger) {

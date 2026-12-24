@@ -231,6 +231,108 @@ test.describe('PDF Reader & Format Chooser', () => {
     expect(searchRes.logicalRestored).toBe('שלום עולם');
   });
 
+  test('4b) חיפוש עברי: ניקוד, רווחים תועים, רווח עמום, מקף, גרש וגרשיים', async ({ page }) => {
+    await page.goto('/reader/pdf/');
+    await waitForFolioReady(page);
+    const res = await page.evaluate(async () => {
+      const T = await import('/reader/pdf/js/text.js');
+      const H = await import('/reader/pdf/js/he-text.js');
+      // how many times q is found in a page text, the way BookText.find does it
+      const count = (text, q) => {
+        const p = T.fold(text);
+        const qf = T.fold(q);
+        const f = qf.f.trimEnd();
+        const hits = new Set();
+        for (const fq of [f, ...H.hebrewVisualQueryVariants(f)]) for (const [a] of T.findFolded(p, fq, qf.opt)) hits.add(a);
+        return hits.size;
+      };
+      return {
+        // a space the PDF left right before a vowel point is no space
+        strayInside: count('ב\u05BC\u05B0 רֵאשִׁית', 'בראשית'),
+        // a vocalised word ending in a mark, then a real space, then a word starting with a vocalised letter: ambiguous,
+        // so both the spaced query and the glued one find it
+        ambigSpaced: count('לְךָ הַטּוֹב', 'לך הטוב'),
+        ambigGlued: count('לְךָ הַטּוֹב', 'לךהטוב'), ambigGluedRegularKaf: count('לְךָ הַטּוֹב', 'לכהטוב'),
+        ambigSpaced2: count('אֱלֹהֶיךָ הָעֶלְיוֹן', 'אלהיך העליון'),
+        ambigSpaced3: count('אַתָּה בְּנִי', 'אתה בני'),
+        // two plain words are not glued
+        plainNotGlued: count('דָּבָר טוֹב', 'דברטוב'),
+        plainSpaced: count('דָּבָר טוֹב', 'דבר טוב'),
+        // maqaf is punctuation, the same as a space or a hyphen
+        maqafPage: count('מילת מפתח: תל־אביב.', 'תל אביב'),
+        maqafQuery: count('מילת מפתח: תל אביב.', 'תל־אביב'),
+        hyphenQuery: count('מילת מפתח: תל־אביב.', 'תל-אביב'),
+        enDashQuery: count('מילת מפתח: תל־אביב.', 'תל\u2013אביב'),
+        hyphenPage: count('מילת מפתח: תל-אביב.', 'תל־אביב'),
+        hebrewLineBreak: T.fold('מילה-\nאחרת').f,
+        englishHyphen: [T.fold('well-known').f, T.fold('state-\nof').f],
+        // geresh and gershayim equal ' and "
+        geresh: count('ג׳אז וד״ר כהן', "ג'אז"),
+        gershayim: count('ג׳אז וד״ר כהן', 'ד"ר'),
+        // folded punctuation of the Hebrew block is not dropped as a mark
+        paseq: T.fold('א ׀ ב').f,
+        // English unchanged
+        english: [T.fold('Keyword for search').f, count('Keyword for search verification', 'keyword'), count('Keyword for search', 'key word')],
+        // real books
+      };
+    });
+    expect(res.strayInside).toBe(1);
+    expect(res.ambigSpaced).toBe(1);
+    expect(res.ambigGlued).toBe(1);
+    expect(res.ambigSpaced2).toBe(1);
+    expect(res.ambigSpaced3).toBe(1);
+    expect(res.plainNotGlued).toBe(0);
+    expect(res.plainSpaced).toBe(1);
+    expect(res.maqafPage).toBe(1);
+    expect(res.maqafQuery).toBe(1);
+    expect(res.hyphenQuery).toBe(1);
+    expect(res.enDashQuery).toBe(1);
+    expect(res.hyphenPage).toBe(1);
+    expect(res.hebrewLineBreak).toBe('מילהאחרת');
+    expect(res.englishHyphen).toEqual(['wellknown', 'stateof']);
+    expect(res.geresh).toBe(1);
+    expect(res.gershayim).toBe(1);
+    expect(res.paseq).toBe('א ׀ ב');
+    expect(res.english).toEqual(['keyword for search', 1, 0]);
+
+    // the fixture book through the reader's own search: the vocalised title on page 1 and page 6, and maqaf both ways
+    await page.locator('#file-input').setInputFiles(path.join(pdfDir, 'hebrew-rtl.pdf'));
+    await page.waitForFunction(() => window.__folioApp.metas.length >= 1, { timeout: 60000 });
+    const id = await page.evaluate(() => window.__folioApp.metas.find((m) => m.fileName.includes('hebrew-rtl')).id);
+    await page.evaluate((bid) => window.__folioApp.openBookById(bid), id);
+    await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading', null, { timeout: 240000 });
+    const book = await page.evaluate(async () => {
+      const r = window.__folioApp.reader;
+      r.text.hurry();
+      const deadline = Date.now() + 60000;
+      while (!r.text.ready && Date.now() < deadline) await new Promise((res) => setTimeout(res, 100));
+      const pages = (q) => r.text.find(q).map((h) => h.n);
+      return { ivri: pages('העברי'), maqafSpace: pages('תל אביב'), maqaf: pages('תל־אביב'), hyphen: pages('תל-אביב'), geresh: pages("ג'אז"), english: pages('epub') };
+    });
+    expect(book.ivri).toEqual([1, 6]);
+    expect(book.maqafSpace).toContain(3);
+    expect(book.maqaf).toContain(3);
+    expect(book.hyphen).toContain(3);
+    expect(book.geresh.length).toBeGreaterThanOrEqual(1);
+
+    // a real vocalised book: "העברי" is on page 1 with nikud and on page 6 without
+    await page.evaluate(() => window.__folioApp.reader.close());
+    await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 240000 });
+    await page.locator('#file-input').setInputFiles('/workspace/epubcoil-pdf-qa/books/sipur-pashut.pdf');
+    await page.waitForFunction(() => window.__folioApp.metas.some((m) => m.fileName.includes('sipur-pashut')), { timeout: 120000 });
+    const sid = await page.evaluate(() => window.__folioApp.metas.find((m) => m.fileName.includes('sipur-pashut')).id);
+    await page.evaluate((bid) => window.__folioApp.openBookById(bid), sid);
+    await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading', null, { timeout: 240000 });
+    const sipur = await page.evaluate(async () => {
+      const r = window.__folioApp.reader;
+      r.text.hurry();
+      const deadline = Date.now() + 120000;
+      while (!r.text.ready && Date.now() < deadline) await new Promise((res) => setTimeout(res, 200));
+      return r.text.find('העברי').map((h) => h.n);
+    });
+    expect(sipur).toEqual([1, 6]);
+  });
+
   test('5) חלופת 2D כאשר WebGL אינו זמין (ללא מסך ריק)', async ({ page }) => {
     await page.addInitScript(() => {
       window.__FORCE_NO_WEBGL = true;
@@ -254,7 +356,7 @@ test.describe('PDF Reader: a tap that reveals the hidden bars only reveals them'
     { width: 360, height: 740 },
   ]) {
     test(`ghost tap on every top-bar and tray button, ${vp.width}x${vp.height}`, async ({ page, browserName }, testInfo) => {
-      test.skip(!testInfo.project.name.includes('mobile'), 'touch behaviour: mobile projects only');
+      test.skip(!/mobile|iPhone|Pixel/.test(testInfo.project.name), 'touch behaviour: phone projects only');
       test.setTimeout(600000);
       await page.setViewportSize(vp);
       await page.goto('/reader/pdf/');
@@ -433,4 +535,59 @@ test.describe('Format chooser: no horizontal overflow', () => {
       expect(m.bw, 'PDF tab body').toBeLessThanOrEqual(m.cw);
     });
   }
+});
+
+// Right-to-left books are bound on the right: on the shelf the shut book is mirrored (scale.x = -1) so its spine is on the
+// right of the front cover, and in the reader's hands the block hinges on the right. The direction toggle moves the spine too.
+test.describe('PDF Reader: spine side follows the reading direction', () => {
+  const shelfState = (page, file) =>
+    page.evaluate((file) => {
+      const e = window.__folioApp.shelf.entries.find((x) => x.meta.fileName && x.meta.fileName.includes(file));
+      return e && e.model ? { rtl: Boolean(e.meta.rtl), sx: e.model.group.scale.x, spineFlip: Boolean(e.model.spine.heFlip) } : null;
+    }, file);
+  const selectBook = async (page, file) => {
+    const i = await page.evaluate((file) => window.__folioApp.shelf.entries.findIndex((x) => x.meta.fileName && x.meta.fileName.includes(file)), file);
+    await page.evaluate((i) => window.__folioApp.shelf.select(i), i);
+  };
+
+  test('Hebrew spine on the right, English on the left, toggle moves it and survives reload', async ({ page }) => {
+    test.setTimeout(600000);
+    await page.goto('/reader/pdf/');
+    await page.waitForFunction(() => Boolean(window.__folioApp && window.__folioApp.metas), null, { timeout: 90000 });
+    await page.locator('#file-input').setInputFiles([path.join(pdfDir, 'hebrew-rtl.pdf'), path.join(pdfDir, 'english-ltr.pdf')]);
+    await page.waitForFunction(() => window.__folioApp.metas.length >= 2, null, { timeout: 120000 });
+    await expect.poll(() => shelfState(page, 'hebrew-rtl'), { timeout: 180000 }).toEqual({ rtl: true, sx: -1, spineFlip: true });
+    await expect.poll(() => shelfState(page, 'english-ltr'), { timeout: 180000 }).toEqual({ rtl: false, sx: 1, spineFlip: false });
+
+    // open the Hebrew book: the block hinges on the right, page 1 on the left, the open spread centred
+    await page.evaluate(() => window.__folioApp.openBookById(window.__folioApp.metas.find((m) => m.fileName.includes('hebrew-rtl')).id));
+    await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading', null, { timeout: 240000 });
+    const opened = await page.evaluate(() => {
+      const r = window.__folioApp.reader;
+      return { hinge: r.d.hingeRight, left: r.spreadPages().left };
+    });
+    expect(opened).toEqual({ hinge: true, left: 1 });
+
+    // the reading-direction toggle switches the hinge while reading
+    await page.evaluate(() => window.__folioApp.reader.setRtl(false));
+    expect(await page.evaluate(() => window.__folioApp.reader.d.hingeRight)).toBe(false);
+    await page.evaluate(() => window.__folioApp.reader.close());
+    await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 240000 });
+    await expect.poll(() => shelfState(page, 'hebrew-rtl'), { timeout: 180000 }).toEqual({ rtl: false, sx: 1, spineFlip: false });
+
+    // the details panel toggle on the shelf moves the English book's spine to the right
+    await selectBook(page, 'english-ltr');
+    await expect
+      .poll(() => page.evaluate(() => (window.__folioApp.currentMeta() || {}).fileName || ''), { timeout: 60000 })
+      .toContain('english-ltr');
+    await page.locator('#details-btn').click();
+    await page.locator('#d-rtl-toggle').evaluate((b) => b.click());
+    await expect.poll(() => shelfState(page, 'english-ltr'), { timeout: 180000 }).toEqual({ rtl: true, sx: -1, spineFlip: true });
+
+    // both choices survive a reload
+    await page.reload();
+    await page.waitForFunction(() => Boolean(window.__folioApp && window.__folioApp.metas.length >= 2), null, { timeout: 120000 });
+    await expect.poll(() => shelfState(page, 'hebrew-rtl'), { timeout: 180000 }).toEqual({ rtl: false, sx: 1, spineFlip: false });
+    await expect.poll(() => shelfState(page, 'english-ltr'), { timeout: 180000 }).toEqual({ rtl: true, sx: -1, spineFlip: true });
+  });
 });

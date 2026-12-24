@@ -430,6 +430,8 @@ export class PanelUI {
           app.reader.setRtl(nextRtl);
         } else {
           store.putBook(meta).catch(() => {});
+          const e = app.shelf.entries.find((x) => x.meta && x.meta.id === meta.id);
+          if (e) app.shelf.syncPaper(e); // the spine moves to the other side of the cover on the shelf too
         }
         this.toast(nextRtl ? 'כיוון דפדוף: מימין לשמאל (עברית)' : 'כיוון דפדוף: משמאל לימין (LTR)', 2000);
       });

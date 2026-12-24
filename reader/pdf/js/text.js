@@ -27,10 +27,42 @@ function foldChar(c) {
   return f;
 }
 
+// Nikud and cantillation (U+0591-U+05C7), without the punctuation in that block: maqaf U+05BE, paseq U+05C0,
+// sof pasuq U+05C3, nun hafukha U+05C6.
+const HEB_MARK = /[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/;
+const HEB_LETTER = /[\u05D0-\u05EA]/;
+/**
+ * A space beside a nikud or cantillation mark, as PDF text extraction leaves them inside vocalised words.
+ * 'stray': the space stands right before a mark, which never starts a word, so it is no space.
+ * 'maybe': a mark, the space, then a Hebrew letter. That is either a stray space inside a word or the space between two
+ * words (a vocalised word ending in a mark, the next starting with a vocalised letter), so a search may read it either way.
+ */
+function markSpace(s, i, len) {
+  let j = i + len;
+  while (j < s.length && HEB_MARK.test(s[j])) j++;
+  if (j > i + len) return 'stray';
+  let k = i - 1;
+  while (k >= 0 && HEB_MARK.test(s[k])) k--;
+  if (k === i - 1 || j >= s.length) return '';
+  return HEB_LETTER.test(s[j]) ? 'maybe' : '';
+}
+
+const HYPHEN_DASH = /^[-‐‑–]$/;
+/** A hyphen or dash at i (len units) with a Hebrew letter before it and one after it, with no line break between. */
+function hebrewHyphen(s, i, len) {
+  let k = i - 1;
+  while (k >= 0 && HEB_MARK.test(s[k])) k--;
+  if (k < 0 || !HEB_LETTER.test(s[k])) return false;
+  let j = i + len;
+  while (j < s.length && HEB_MARK.test(s[j])) j++;
+  return j < s.length && HEB_LETTER.test(s[j]);
+}
+
 /** A text as it is compared, and for each of its characters where it came from: { f, at }. */
 export function fold(s) {
   let f = '';
   const at = [];
+  const opt = []; // indexes in f of spaces that may or may not be there (markSpace 'maybe')
   let gap = true; // (no space at the start)
   let broken = false; // the last thing was a hyphen
   for (let i = 0; i < s.length; ) {
@@ -39,9 +71,20 @@ export function fold(s) {
       i += 1; // a word broken at the line's end goes on
       continue;
     }
-    const x = foldChar(c);
+    let x = foldChar(c);
+    // a hyphen (-, U+2010, U+2011) or en dash between two Hebrew letters on one line joins two words, like a maqaf, so it
+    // is read as a space, the same as the maqaf. At a line's end it stays the line-break hyphen it was, and between
+    // other characters it is dropped as before.
+    if (HYPHEN_DASH.test(c) && hebrewHyphen(s, i, c.length)) x = ' ';
+    const kind = x === ' ' ? markSpace(s, i, c.length) : '';
+    if (kind === 'stray') {
+      // a space the PDF put beside a vowel point or cantillation mark, inside a vocalised word: not a space
+      i += c.length;
+      continue;
+    }
     if (x === ' ') {
       if (!gap) {
+        if (kind === 'maybe') opt.push(f.length);
         f += ' ';
         at.push(i);
       }
@@ -54,9 +97,39 @@ export function fold(s) {
     broken = /[-\u2010\u2011\u05BE¬\u00ad]/.test(c);
     i += c.length;
   }
-  return { f, at };
+  return { f, at, opt };
 }
 export const foldQuery = (q) => fold(q).f.trimEnd();
+
+/**
+ * Where `fq` stands in a folded page `p` ({ f, opt }): every start index, like indexOf, except that a space of the page
+ * marked optional (`opt`) may be missing from the query, and a space of the query marked optional (`qopt`) may be missing
+ * from the page. → [[start, end], …] (end exclusive, in p.f).
+ */
+export function findFolded(p, fq, qopt = [], most = 2000) {
+  const out = [];
+  const f = p.f;
+  const opt = new Set(p.opt || []);
+  const qo = new Set(qopt);
+  const isOpt = (i) => f[i] === ' ' && opt.has(i);
+  const walk = (i, j) => {
+    while (j < fq.length) {
+      if (i < f.length && f[i] === fq[j]) {
+        i++;
+        j++;
+      } else if (fq[j] === ' ' && qo.has(j)) j++;
+      else if (i < f.length && isOpt(i)) i++;
+      else return -1;
+    }
+    return i;
+  };
+  for (let s = 0; s < f.length && out.length < most; s++) {
+    if (isOpt(s) || f[s] !== fq[0]) continue;
+    const e = walk(s, 0);
+    if (e > s) out.push([s, e]);
+  }
+  return out;
+}
 
 /** Text as it is copied: a word broken at a line's end whole again, logical Hebrew order restored. */
 export const plain = (s) =>
@@ -355,7 +428,8 @@ export class BookText {
 
   /** Every place a word (or several, one after another) stands, page by page: { n, a, b }. Includes Hebrew visual-order fallback. */
   find(q, most = 2000) {
-    const f = foldQuery(q);
+    const qf = fold(q);
+    const f = qf.f.trimEnd();
     const out = [];
     if (!f || !this.pages) return out;
     const queries = [f, ...hebrewVisualQueryVariants(f)];
@@ -364,9 +438,10 @@ export class BookText {
       if (!p) continue;
       const seen = new Set();
       for (const fq of queries) {
-        for (let i = p.f.indexOf(fq); i >= 0 && out.length < most; i = p.f.indexOf(fq, i + fq.length)) {
+        for (const [i, end] of findFolded(p, fq, qf.opt, most)) {
+          if (out.length >= most) break;
           const a = p.at[i];
-          const last = p.at[i + fq.length - 1];
+          const last = p.at[end - 1];
           const s = this.pages[n - 1];
           let b = last + String.fromCodePoint(s.codePointAt(last)).length;
           while (b < s.length && /\p{M}/u.test(s[b])) b++;
