@@ -243,3 +243,190 @@ test.describe('PDF Reader & Format Chooser', () => {
     await expect(page.locator('#fb-counter')).toContainText('עמוד 2 מתוך 6');
   });
 });
+
+test.describe('PDF Reader: a tap that reveals the hidden bars only reveals them', () => {
+  for (const vp of [
+    { width: 390, height: 844 },
+    { width: 360, height: 740 },
+  ]) {
+    test(`ghost tap on every top-bar and tray button, ${vp.width}x${vp.height}`, async ({ page, browserName }, testInfo) => {
+      test.skip(!testInfo.project.name.includes('mobile'), 'touch behaviour: mobile projects only');
+      test.setTimeout(600000);
+      await page.setViewportSize(vp);
+      await page.goto('/reader/pdf/');
+      await page.waitForFunction(() => Boolean(window.__folioApp && window.__folioApp.reader), null, { timeout: 60000 });
+      await page.locator('#file-input').setInputFiles(path.join(pdfDir, 'hebrew-rtl.pdf'));
+      await page.waitForFunction(() => window.__folioApp.metas.length >= 1, null, { timeout: 60000 });
+      const openBook = async () => {
+        await page.waitForFunction(() => !window.__folioApp.reader.active || window.__folioApp.reader.phase === 'reading', null, { timeout: 180000 });
+        if (await page.evaluate(() => window.__folioApp.reader.phase === 'reading' && window.__folioApp.reader.isOpen)) return;
+        await page.evaluate(() => window.__folioApp.openBookById(window.__folioApp.metas[0].id));
+        await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading', null, { timeout: 180000 });
+      };
+      await openBook();
+      const state = () =>
+        page.evaluate(() => {
+          const a = window.__folioApp;
+          const r = a.reader;
+          const ui = a.ui;
+          return {
+            mode: document.body.dataset.mode,
+            chrome: document.body.dataset.chrome || 'shown',
+            rtl: r.rtl,
+            panel: ui.panelMode || null,
+            tool: r.tool || null,
+            pop: ui.popped ? ui.popped.id : null,
+            page: r.isOpen ? r.pageHere() : null,
+            s: r.s,
+            marked: document.getElementById('rb-bookmark').getAttribute('aria-pressed'),
+          };
+        });
+      const sig = (s) => JSON.stringify([s.mode, s.rtl, s.panel, s.tool, s.pop, s.page, s.s, s.marked]);
+      const reset = async () => {
+        await openBook();
+        await page.evaluate(() => {
+          const a = window.__folioApp;
+          const ui = a.ui;
+          if (ui.panelMode) ui.closePanel();
+          if (ui.closePopovers) ui.closePopovers();
+          if (a.reader.tool && a.reader.setTool) a.reader.setTool(null);
+          if (!a.reader.rtl) a.reader.setRtl(true);
+          if ((a.reader.meta.bookmarks || []).length) a.reader.toggleBookmark();
+        });
+        await page.waitForFunction(() => !window.__folioApp.ui.panelMode, null, { timeout: 20000 }).catch(() => {});
+      };
+      await page.evaluate(() => window.__folioApp.ui.pokeChrome(60000));
+      await page.waitForTimeout(500);
+      const buttons = await page.evaluate(() =>
+        [...document.querySelectorAll('#bar button, #bar a, #tray button')]
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && !e.disabled;
+          })
+          .map((e) => {
+            const r = e.getBoundingClientRect();
+            return { id: e.id || e.dataset.tool, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+          }),
+      );
+      expect(buttons.length).toBeGreaterThanOrEqual(12);
+      for (const btn of buttons) {
+        await reset();
+        await page.evaluate(() => window.__folioApp.ui.setChrome(false));
+        await page.waitForFunction(() => document.body.dataset.chrome === 'hidden', null, { timeout: 20000 });
+        const before = await state();
+        await page.touchscreen.tap(btn.x, btn.y);
+        await page
+          .waitForFunction(() => document.body.dataset.chrome !== 'hidden', null, { timeout: 5000 })
+          .catch(() => {});
+        await page.waitForTimeout(500);
+        const after1 = await state();
+        expect(after1.chrome, `${btn.id}: the first tap reveals the bars`).toBe('shown');
+        expect(sig(after1), `${btn.id}: the first tap only reveals (${JSON.stringify(before)} -> ${JSON.stringify(after1)})`).toBe(sig(before));
+        // second, separate tap: activates the button
+        await page.touchscreen.tap(btn.x, btn.y);
+        await expect
+          .poll(async () => sig(await state()), { timeout: 8000, message: `${btn.id}: the second tap activates the button` })
+          .not.toBe(sig(after1));
+      }
+    });
+  }
+});
+
+// Hebrew stamped on the 3D cover and spine must keep its letter order (it used to be drawn letter by letter, left to right).
+test.describe('PDF Reader: Hebrew letter order on the cover and spine', () => {
+  test('cover and spine art read right to left, also with digits and Latin', async ({ page }, testInfo) => {
+    test.setTimeout(180000);
+    const { execFileSync } = await import('node:child_process');
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    await page.goto('/reader/pdf/');
+    await page.waitForFunction(() => Boolean(window.__folioApp), null, { timeout: 90000 });
+    const arts = await page.evaluate(async () => {
+      const S = await import('/reader/pdf/js/stamping.js');
+      const T = await import('/reader/pdf/js/textures.js');
+      const dump = (t) => {
+        const w = t.image.width, h = t.image.height;
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d');
+        const id = g.createImageData(w, h);
+        id.data.set(t.image.data);
+        g.putImageData(id, 0, 0);
+        return c.toDataURL();
+      };
+      const books = [
+        { title: 'מסע אל תום האלף', author: 'א. ב. יהושע' },
+        { title: 'סיפור פשוט (1945) ABC', author: 'ש"י עגנון' },
+      ];
+      return books.map((b) => {
+        const look = T.chooseLook('t-' + b.title, b.title, {});
+        return { cover: dump(S.coverArt(b, look, 15.5, 22, 1, 60)), spine: dump(S.spineArt(b, look, 3.2, 22, 2.6, 1, 60)) };
+      });
+    });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'folio-art-'));
+    const save = (url, name) => {
+      const f = path.join(dir, name);
+      fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'base64'));
+      return f;
+    };
+    // the texture is stored bottom-up; spines are drawn turned, so turn them back
+    const prep = (file, spine, crop) => {
+      const out = file.replace(/\.png$/, '-ocr.png');
+      execFileSync('python3', ['-c', `
+from PIL import Image, ImageOps
+import sys
+im = ImageOps.flip(Image.open(sys.argv[1]).convert('RGB'))
+im = ImageOps.autocontrast(ImageOps.grayscale(im))
+if sys.argv[3] == '1': im = im.rotate(90, expand=True)
+if sys.argv[4] == '1':
+    w, h = im.size
+    im = im.crop((int(w*0.12), int(h*0.08), int(w*0.88), int(h*0.32)))
+im.resize((im.width*2, im.height*2)).save(sys.argv[2])
+`, file, out, spine ? '1' : '0', crop ? '1' : '0']);
+      return out;
+    };
+    const ocr = (file, psm) => execFileSync('tesseract', [file, '-', '-l', 'heb+eng', '--psm', psm], { encoding: 'utf8' }).replace(/\s+/g, ' ');
+    const plain = arts[0], mixed = arts[1];
+    const spineText = ocr(prep(save(plain.spine, 'spine.png'), true, false), '7');
+    expect(spineText, 'spine letters in reading order').toContain('מסע אל תום האלף');
+    // (tesseract reads the small spine author as Latin sometimes, so only the reversed form is ruled out)
+    expect(spineText, 'spine author not reversed').not.toContain('עשוהי');
+    expect(spineText).not.toMatch(/ףלאה|עסמ/);
+    const coverText = ocr(prep(save(plain.cover, 'cover.png'), false, true), '6');
+    expect(coverText, 'cover title in reading order').toMatch(/מסע אל/);
+    expect(coverText, 'cover title end in reading order').toMatch(/האלף/);
+    expect(coverText).not.toMatch(/ףלאה|מות|עסמ/);
+    const mixedSpine = ocr(prep(save(mixed.spine, 'mspine.png'), true, false), '7');
+    expect(mixedSpine, 'mixed spine keeps Hebrew order').toContain('סיפור פשוט');
+    // (tesseract often misreads the small Latin and digits on the narrow spine; the mixed cover check covers them)
+    const mixedCover = ocr(prep(save(mixed.cover, 'mcover.png'), false, true), '6');
+    expect(mixedCover, 'mixed cover keeps Hebrew order').toMatch(/פשוט/);
+    expect(mixedCover, 'mixed cover not reversed').not.toMatch(/רופיס|טושפ/);
+    expect(mixedCover).toMatch(/1945/);
+    fs.rmSync(dir, { recursive: true, force: true });
+    testInfo.annotations.push({ type: 'ocr', description: [spineText, coverText, mixedSpine, mixedCover].join(' || ') });
+  });
+});
+
+test.describe('Format chooser: no horizontal overflow', () => {
+  for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+    test(`chooser fits ${vp.width}x${vp.height} with saved PDF books`, async ({ page }) => {
+      test.setTimeout(240000);
+      await page.setViewportSize(vp);
+      await page.goto('/reader/pdf/');
+      await page.waitForFunction(() => Boolean(window.__folioApp && window.__folioApp.metas), null, { timeout: 90000 });
+      await page.locator('#file-input').setInputFiles(['hebrew-rtl.pdf', 'english-ltr.pdf', 'long-320.pdf'].map((f) => path.join(pdfDir, f)));
+      await page.waitForFunction(() => window.__folioApp.metas.length >= 3, null, { timeout: 120000 });
+      await page.goto('/reader/');
+      const fits = () => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bw: document.body.scrollWidth }));
+      let m = await fits();
+      expect(m.sw, 'EPUB tab').toBeLessThanOrEqual(m.cw);
+      await page.locator('#format-tab-pdf').click();
+      await expect(page.locator('#pdf-book-list').locator('a, li, article').first()).toBeVisible({ timeout: 30000 });
+      await page.waitForTimeout(1500);
+      m = await fits();
+      expect(m.sw, 'PDF tab with saved books').toBeLessThanOrEqual(m.cw);
+      expect(m.bw, 'PDF tab body').toBeLessThanOrEqual(m.cw);
+    });
+  }
+});
