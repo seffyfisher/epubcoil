@@ -334,6 +334,218 @@ export function boxes(t, a, b) {
 }
 
 // ------------------------------------------------------------------ the whole book
+// ------------------------------------------------------------------ search snippets in logical order
+// pdf.js hands the items of a line over in the order they stand on the page, from the left. In a right-to-left line that
+// is the reverse of reading order, and Chrome's PDFs also give the nikud of a letter as its own item, often before the
+// letter. The stored page text keeps that order (the highlights on the page use its offsets), so a snippet cut from it
+// reads backwards. Here the line is put back together from its items in reading order, and every stored character
+// remembers where it went, so the matched word can be marked in the right place.
+
+const SN_MARK = /[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/;
+const SN_HEB = /[\u05D0-\u05EA\uFB1D-\uFB4F]/;
+const SN_LATIN = /[A-Za-z\u00C0-\u024F]/;
+const SN_DIGIT = /[0-9\u0660-\u0669]/;
+const SN_CUR = /\p{Sc}/u;
+const SN_MIRROR = { '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<' };
+const snMirror = (units) => units.map((u) => ({ ...u, c: SN_MIRROR[u.c] || u.c }));
+
+/** A right-to-left item whose nikud came before its letter: the marks go after the letter, as they are read. */
+function snFixRtl(units) {
+  const out = [];
+  let i = 0;
+  while (i < units.length) {
+    if (SN_MARK.test(units[i].c)) {
+      let j = i;
+      while (j < units.length && SN_MARK.test(units[j].c)) j++;
+      if (j < units.length && SN_HEB.test(units[j].c)) {
+        out.push(units[j], ...units.slice(i, j));
+        i = j + 1;
+        continue;
+      }
+      out.push(...units.slice(i, j));
+      i = j;
+      continue;
+    }
+    out.push(units[i]);
+    i++;
+  }
+  return out;
+}
+
+const snText = (units) => units.map((u) => u.c).join('');
+const snIsSpace = (it) => it.units.length > 0 && !snText(it.units).trim() && !SN_MARK.test(snText(it.units));
+
+/** 'T' tiny spacing item, 'S' space, 'R' Hebrew, 'L' Latin, 'N' number, 'C' currency, 'P' punctuation. */
+function snClass(it) {
+  const s = snText(it.units);
+  if (snIsSpace(it)) return it.w < 1 ? 'T' : 'S';
+  if (it.dir === 'rtl' || [...s].some((c) => SN_HEB.test(c) || SN_MARK.test(c))) return 'R';
+  if ([...s].some((c) => SN_LATIN.test(c))) return 'L';
+  if ([...s].some((c) => SN_DIGIT.test(c))) return 'N';
+  if ([...s].some((c) => SN_CUR.test(c))) return 'C';
+  return 'P';
+}
+
+const SN_LEAD = /^([^\p{L}\p{N}\p{M}\p{Sc}]+)([\s\S]*)$/u;
+/** Punctuation at the left end of a left-to-right piece of a right-to-left line belongs after it in reading order. */
+function snTrailingPunct(units) {
+  const m = snText(units).match(SN_LEAD);
+  if (!m || !m[2]) return units;
+  let k = 0;
+  let len = 0;
+  while (len < m[1].length) len += units[k++].c.length;
+  const rest = units.slice(k);
+  let end = rest.length;
+  while (end > 0 && !rest[end - 1].c.trim()) end--;
+  return [...rest.slice(0, end), ...snMirror(units.slice(0, k)), ...rest.slice(end)];
+}
+
+/**
+ * One line's items, as pdf.js gives them (left to right): { units: [{ c, src }], dir, w }.
+ * → the line in reading order, as units that remember their stored index.
+ */
+function snLogicalLine(items, rtlBook) {
+  const its = items.filter((it) => it.units.length);
+  const hasHeb = its.some((it) => [...snText(it.units)].some((c) => SN_HEB.test(c)));
+  if (!hasHeb && !rtlBook) return its.flatMap((it) => it.units);
+  if (!hasHeb) return snTrailingPunct(its.flatMap((it) => it.units));
+  const cls = its.map(snClass);
+  const toks = [];
+  for (let i = 0; i < its.length; i++) {
+    if (cls[i] === 'T') continue;
+    if (cls[i] === 'S') {
+      toks.push({ c: 'S', idx: [i] });
+      continue;
+    }
+    const prev = toks[toks.length - 1];
+    if (prev && prev.c !== 'S') prev.idx.push(i);
+    else toks.push({ c: 'W', idx: [i] });
+  }
+  for (const t of toks) {
+    if (t.c !== 'W') continue;
+    const cs = new Set(t.idx.map((i) => cls[i]));
+    t.c = cs.has('R') ? 'R' : cs.has('L') ? 'L' : cs.has('N') || cs.has('C') ? 'N' : 'P';
+  }
+  const side = (k, dir) => {
+    for (let j = k + dir; j >= 0 && j < toks.length; j += dir) if (toks[j].c !== 'S' && toks[j].c !== 'P') return toks[j].c;
+    return 'R';
+  };
+  for (let k = 0; k < toks.length; k++) if (toks[k].c === 'N') toks[k].c = side(k, -1) === 'L' || side(k, 1) === 'L' ? 'L' : 'R';
+  for (let k = 0; k < toks.length; k++) {
+    const t = toks[k];
+    if (t.c === 'S') t.c = side(k, -1) === 'L' && side(k, 1) === 'L' ? 'L' : 'R';
+    else if (t.c === 'P') {
+      const pd = side(k, -1);
+      const qd = side(k, 1);
+      t.c = pd === qd ? pd : 'R';
+    }
+  }
+  const runs = [];
+  for (const t of toks) {
+    const prev = runs[runs.length - 1];
+    if (prev && prev.c === t.c) prev.ts.push(t);
+    else runs.push({ c: t.c, ts: [t] });
+  }
+  runs.reverse();
+  const tokenUnits = (t) => {
+    if (t.idx.some((i) => cls[i] === 'R'))
+      return [...t.idx].reverse().flatMap((i) => (its[i].dir === 'rtl' ? snFixRtl(its[i].units) : snMirror(its[i].units)));
+    let u = t.idx.flatMap((i) => its[i].units);
+    if (/^[^\p{L}\p{M}]*\p{N}/u.test(snText(u))) u = snTrailingPunct(u);
+    return u;
+  };
+  const out = [];
+  for (const r of runs) {
+    const ts = r.c === 'L' ? r.ts : [...r.ts].reverse();
+    let u = ts.flatMap((t) => (t.c === 'S' ? [{ c: ' ', src: -1 }] : tokenUnits(t)));
+    if (r.c === 'L') u = snTrailingPunct(u);
+    out.push(...u);
+  }
+  return out;
+}
+
+/**
+ * A page's lines, each with its stored range [a, b) and its text in reading order: { a, b, units }.
+ * The lines are found exactly as readPage() finds them, so the ranges match the stored page text.
+ */
+export async function readSnippetLines(doc, n, rtlBook) {
+  const page = await doc.getPage(n);
+  const { items } = await page.getTextContent();
+  const vp = page.getViewport({ scale: 1 });
+  let str = '';
+  let src = []; // stored index of each unit of str
+  const lines = [];
+  let L = null;
+  let cur = []; // items of the line being read
+  const add = (s, item) => {
+    // (stored indexes count UTF-16 units, as the search hits do)
+    for (let j = 0; j < s.length; j++) src.push(item);
+    str += s;
+  };
+  const close = () => {
+    if (!L) return;
+    L.b = str.length;
+    if (str.slice(L.a).trim()) lines.push({ a: L.a, b: L.b, items: cur });
+    str += '\n';
+    src.push(-1);
+    L = null;
+    cur = [];
+  };
+  items.forEach((it, k) => {
+    if (!it.str) {
+      if (it.hasEOL) close();
+      return;
+    }
+    const m = Util.transform(vp.transform, it.transform);
+    const h = Math.hypot(m[2], m[3]) || 1;
+    const turned = Math.abs(m[1]) > 0.2 * Math.abs(m[0]);
+    const x0 = m[4];
+    const x1 = turned ? x0 + h : x0 + it.width;
+    const base = m[5];
+    if (L) {
+      const same = Math.abs(base - L.by) < 0.5 * Math.max(h, L.hy) && x0 > L.px - 0.6 * L.hy && x0 < L.px + 2.6 * Math.max(h, L.hy) && !turned && !L.turned;
+      if (!same) close();
+      else if (x0 - L.px > 0.16 * Math.min(h, L.hy) && !/\s$/.test(str) && !/^\s/.test(it.str)) add(' ', -1);
+    }
+    const units = [...it.str].map((c) => ({ c, k }));
+    if (!it.str.trim()) {
+      if (L) {
+        add(it.str, k);
+        cur.push({ units, dir: it.dir, w: it.width });
+      }
+      if (it.hasEOL) close();
+      return;
+    }
+    if (!L) L = { a: str.length, b: 0, by: base, hy: h, px: x1, turned };
+    if (h > L.hy) {
+      L.by = base;
+      L.hy = h;
+    }
+    L.px = Math.max(L.px, x1);
+    add(it.str, k);
+    cur.push({ units, dir: it.dir, w: it.width });
+    if (it.hasEOL) close();
+  });
+  close();
+  page.cleanup();
+  // where each item's characters stand in the stored text
+  const at = new Map();
+  for (let i = 0; i < src.length; i++) {
+    if (src[i] < 0) continue;
+    if (!at.has(src[i])) at.set(src[i], []);
+    at.get(src[i]).push(i);
+  }
+  for (const line of lines) {
+    for (const it of line.items) {
+      const pos = at.get(it.units[0].k) || [];
+      it.units = it.units.map((u, j) => ({ c: u.c, src: pos[j] ?? -1 }));
+    }
+    line.units = snLogicalLine(line.items, rtlBook);
+    delete line.items;
+  }
+  return { str, lines };
+}
+
 export class BookText {
   constructor(meta, place) {
     this.meta = meta;
@@ -342,6 +554,8 @@ export class BookText {
     this.folds = [];
     this.near = new Map(); // page → its words with their places
     this.asked = new Map();
+    this.snippets = new Map(); // page → its lines in reading order, for the search results (null: could not be read)
+    this.snippetsAsked = new Map();
     this.doc = null;
     this.done = 0; // how many pages have been read
     this.fast = false;
@@ -455,14 +669,75 @@ export class BookText {
     return out;
   }
 
-  /** The words round a find: [before, itself, after]. */
+  /** The lines of a page in reading order, if they are at hand; else they are read, and `then` called. */
+  snippetLines(n, then = null) {
+    if (this.snippets.has(n)) return this.snippets.get(n);
+    if (!this.doc || n < 1 || n > this.meta.pages) return null;
+    if (!this.snippetsAsked.has(n)) {
+      this.snippetsAsked.set(
+        n,
+        readSnippetLines(this.doc, n, Boolean(this.meta.rtl))
+          .then((p) => {
+            // the stored text may have been read another way: then the offsets would not agree, and the plain snippet stays
+            const ok = this.pages && p.str === this.pages[n - 1];
+            this.snippets.set(n, ok ? p.lines : null);
+            if (this.snippets.size > 64) this.snippets.delete(this.snippets.keys().next().value);
+            return ok ? p.lines : null;
+          })
+          .catch(() => {
+            this.snippets.set(n, null);
+            return null;
+          })
+          .finally(() => this.snippetsAsked.delete(n)),
+      );
+    }
+    if (then) this.snippetsAsked.get(n).then((p) => p && !this.over && then(p));
+    return null;
+  }
+
+  /** The words round a find: [before, itself, after], in reading order. */
   around(hit, room = 46) {
     const s = this.pages[hit.n - 1];
+    const lines = this.snippetLines(hit.n, () => this.tell());
+    if (lines) {
+      // the page in reading order, line after line
+      const units = [];
+      for (const l of lines) {
+        if (units.length) units.push({ c: ' ', src: -1 });
+        units.push(...l.units);
+      }
+      const isHit = (u) => u.src >= hit.a && u.src < hit.b;
+      const firstHit = units.findIndex(isHit);
+      if (firstHit >= 0) {
+        let lastHit = units.length - 1;
+        while (!isHit(units[lastHit])) lastHit--;
+        const space = (u) => /\s/.test(u.c);
+        // about room characters around the find, cut at spaces
+        let a = Math.max(0, firstHit - Math.round(room * 0.6));
+        let b = Math.min(units.length, lastHit + 1 + room);
+        if (a > 0) while (a < firstHit && !space(units[a - 1])) a++;
+        if (b < units.length) while (b > lastHit + 1 && !space(units[b])) b--;
+        const out = [];
+        for (const u of units.slice(a, b)) {
+          const c = space(u) ? ' ' : u.c;
+          if (c === ' ' && (!out.length || out[out.length - 1].c === ' ')) continue;
+          out.push({ c, src: u.src });
+        }
+        while (out.length && out[out.length - 1].c === ' ') out.pop();
+        const f = out.findIndex(isHit);
+        let e = out.length - 1;
+        while (e >= 0 && !isHit(out[e])) e--;
+        if (f >= 0) {
+          const text = (list) => list.map((u) => u.c).join('');
+          return [text(out.slice(0, f)).trimStart(), text(out.slice(f, e + 1)), text(out.slice(e + 1)).trimEnd()];
+        }
+      }
+    }
     let a = Math.max(0, hit.a - Math.round(room * 0.6));
     let b = Math.min(s.length, hit.b + room);
     if (a > 0) while (a < hit.a && !/\s/.test(s[a - 1])) a++;
     if (b < s.length) while (b > hit.b && !/\s/.test(s[b])) b--;
-    const run = (x, y) => s.slice(x, y).replace(/[-\u00ad¬]\n(?=\p{Ll})/gu, '').replace(/\s+/g, ' ');
+    const run = (x, y) => s.slice(x, y).replace(/[-\u00ad\u00ac]\n(?=\p{Ll})/gu, '').replace(/\s+/g, ' ');
     return [run(a, hit.a).trimStart(), run(hit.a, hit.b), run(hit.b, b).trimEnd()];
   }
 

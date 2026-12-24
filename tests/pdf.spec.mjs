@@ -591,3 +591,104 @@ test.describe('PDF Reader: spine side follows the reading direction', () => {
     await expect.poll(() => shelfState(page, 'english-ltr'), { timeout: 180000 }).toEqual({ rtl: true, sx: -1, spineFlip: true });
   });
 });
+
+test.describe('PDF Reader: search results in reading order', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('result snippets read in logical order, with and without nikud, English, numbers, ₪ and a URL', async ({ page }) => {
+    test.setTimeout(900000);
+    await page.goto('/reader/pdf/');
+    await waitForFolioReady(page);
+    const openBook = async (file, key) => {
+      const before = await page.evaluate(() => window.__folioApp.metas.length);
+      await page.locator('#file-input').setInputFiles(file);
+      await page.waitForFunction((n) => window.__folioApp.metas.length > n, before, { timeout: 120000 });
+      if (await page.evaluate(() => window.__folioApp.reader.active)) {
+        await page.evaluate(() => window.__folioApp.reader.close());
+        await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 240000 });
+      }
+      await page.evaluate((k) => window.__folioApp.openBookById(window.__folioApp.metas.find((m) => m.fileName.includes(k)).id), key);
+      await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading', null, { timeout: 300000 });
+      await page.evaluate(async () => {
+        const r = window.__folioApp.reader;
+        r.text.hurry();
+        const deadline = Date.now() + 120000;
+        while (!r.text.ready && Date.now() < deadline) await new Promise((res) => setTimeout(res, 200));
+      });
+    };
+    // the rows of the results list as the panel shows them: [before, marked, after, page]
+    const rowsFor = async (q) => {
+      await page.evaluate(() => window.__folioApp.ui.openSearch());
+      await page.locator('#f-q').fill(q);
+      await expect
+        .poll(
+          () =>
+            page.evaluate((query) => {
+              const s = window.__folioApp.reader.search;
+              return s && s.q === query ? document.querySelectorAll('#f-finds li button').length : -1;
+            }, q),
+          { timeout: 60000 },
+        )
+        .toBeGreaterThan(0);
+      // the lines in reading order arrive a moment after the finds; the list is drawn again then
+      await page.waitForTimeout(2500);
+      return page.evaluate(() =>
+        [...document.querySelectorAll('#f-finds li button')].map((b) => {
+          const w = b.querySelector('.w');
+          const before = w.childNodes[0]?.nodeName === 'B' ? '' : w.childNodes[0]?.textContent || '';
+          const marked = w.querySelector('b')?.textContent || '';
+          const after = [...w.childNodes].slice([...w.childNodes].findIndex((n) => n.nodeName === 'B') + 1).map((n) => n.textContent).join('');
+          return [before.replace(/^… /, ''), marked, after, b.querySelector('.n').textContent || ''];
+        }),
+      );
+    };
+    const books = '/workspace/epubcoil-pdf-qa/books/';
+    // hatzlacha, masa and shir carry the same text as sipur-pashut
+    for (const name of ['sipur-pashut', 'hatzlacha', 'masa', 'shir']) {
+      await openBook(books + name + '.pdf', name);
+      const cases = [
+        // query, before, marked, after (the start of it)
+        ['הדגשה', 'עמוד 4 פֶּרֶק רְבִיעִי — ', 'הַדְגָּשָׁה', ' עמוד 4 מציג פסקה נוספת לבדיקת מרקר והעתקת'],
+        ['רביעי', 'עמוד 4 פֶּרֶק ', 'רְבִיעִי', ' — הַדְגָּשָׁה עמוד 4 מציג פסקה נוספת לבדיקת'],
+        ['דפדוף', 'עמוד 2 פֶּרֶק שֵׁנִי — ', 'דִּפְדּוּף', ' בעמוד 2 רואים את'],
+        ['1,234', 'טקסט בסדר לוגי. המחיר הוא ₪', '1,234', ' והאתר הוא https://epub.co.il/reader.'],
+        ['https', 'המחיר הוא ₪1,234 והאתר הוא ', 'https', '://epub.co.il/reader. בדיקת כיווניות: שלום'],
+        ['ISBN', 'הַשָּׁמַיִם וְאֵת הָאָרֶץ. ', 'ISBN', ' 978-965-000. בדיקת כיווניות: שלום epub.co.il'],
+        ['2026', 'כמו epub.co.il ומספרים ', '2026', '. קראו מימין לשמאל: ג׳אז, ד״ר כהן, תנ״ך'],
+        ['epub', 'מלא, מילים באנגלית כמו ', 'epub', '.co.il ומספרים 2026. קראו מימין לשמאל: ג׳אז,'],
+        ['ג׳אז', '2026. קראו מימין לשמאל: ', 'ג׳אז', ', ד״ר כהן, תנ״ך ובית־ספר. בדיקת כיווניות: שלום'],
+        ['תל-אביב', 'וגם בגב העמוד. מילת מפתח: ', 'תל־אביב', '. בדיקת כיווניות: שלום epub.co.il 2026 · ד״ר'],
+        ['בראשית', 'הראשונה בספר עברי. המילה ', 'בראשית', ' מופיעה כאן לחיפוש: בְּרֵאשִׁית בָּרָא'],
+      ];
+      for (const [q, before, marked, after] of cases) {
+        const rows = await rowsFor(q);
+        const row = rows.find((r) => r[1].normalize('NFC') === marked.normalize('NFC')) || rows[0];
+        expect(row[1].normalize('NFC'), `${name}: ${q}: marked word`).toBe(marked.normalize('NFC'));
+        expect(row[0].normalize('NFC'), `${name}: ${q}: text before the match`).toBe(before.normalize('NFC'));
+        expect(row[2].normalize('NFC').startsWith(after.normalize('NFC')), `${name}: ${q}: text after the match: ${JSON.stringify(row[2])}`).toBe(true);
+      }
+      // copying a line still gives what it gave before: the copied text of each line, as pickedText() makes it
+      const copied = await page.evaluate(async () => {
+        const r = window.__folioApp.reader;
+        const T = await import('/reader/pdf/js/text.js');
+        const out = [];
+        for (let n = 1; n <= r.meta.pages; n++) {
+          const t = await T.readPage(r.doc, n, 1);
+          for (const l of t.lines) out.push(T.plain(t.str.slice(l.a, l.b)));
+        }
+        return out;
+      });
+      expect(copied[19], `${name}: copy of the page 4 heading line`).toBe('הָׁשָּג ְדַה — י ִעיִב ְר ק ֶרֶּפ');
+      expect(copied[0], `${name}: copy of the page 1 header`).toBe('1 עמוד');
+    }
+
+    await openBook(path.join(pdfDir, 'english-ltr.pdf'), 'english-ltr');
+    const rows = await rowsFor('Keyword');
+    expect(rows[0][1]).toBe('Keyword');
+    expect(rows[0][0]).toBe('on the left when closed. ');
+    expect(rows[0][2].startsWith(' for search verification: folio-ltr-page-1.')).toBe(true);
+    const rows2 = await rowsFor('Chapter');
+    expect(rows2[0][1]).toBe('Chapter');
+    expect(rows2[0][0]).toBe('Page 1 of 6 ');
+    expect(rows2[0][2].startsWith(' 1: Left-to-Right Reading This is page 1 of')).toBe(true);
+  });
+});
