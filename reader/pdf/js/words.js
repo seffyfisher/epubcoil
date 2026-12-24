@@ -7,7 +7,7 @@ import { clamp } from './anim.js';
 import { NARC, STATIONS } from './block.js';
 import { TOOL_KIND, inkSettings, makeStroke } from './ink.js';
 import { firstInside } from './leaves.js';
-import { pdfNames, plain, printedNumbers, BookText, Numbers, boxes, letterAt, wordAt } from './text.js';
+import { pdfNames, plain, printedNumbers, BookText, Numbers, boxes, letterAt, wordAt, hitBoxes } from './text.js';
 import * as store from './store.js';
 
 const HOLD = 420; // ms: held this long on a word, a finger picks it up
@@ -20,7 +20,7 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 
 /** A highlighter's stroke along part of a line, drawn as a careful hand draws it: nearly straight, not quite. */
-export function alongLine(t, box, tool) {
+export function alongLine(t, box, tool, copied = null) {
   const s = makeStroke(tool);
   const { line } = box;
   const size = clamp(inkSettings.get(tool).size, 0.4, 1.25);
@@ -35,13 +35,13 @@ export function alongLine(t, box, tool) {
     s.pts.push(+(box.x0 + (box.x1 - box.x0) * k).toFixed(4), +(mid + line.h * (lean * (k - 0.5) + 0.022 * Math.sin(seed + i * 1.9))).toFixed(5));
     s.wf.push(+(1 + 0.02 * Math.sin(seed * 1.3 + i * 2.6)).toFixed(3));
   }
-  s.t = plain(t.str.slice(box.a, box.b));
+  s.t = copied ? copied(box.a, box.b) : plain(t.str.slice(box.a, box.b));
   return s;
 }
 
 /** The words a highlighter's stroke lies on (one drawn free, or before strokes kept their words). */
-export function wordsUnder(t, s) {
-  if (s.t) return s.t;
+export function wordsUnder(t, s, copied = null) {
+  if (s.t && !copied) return s.t;
   let x0 = 1;
   let x1 = 0;
   let y0 = 1;
@@ -64,8 +64,9 @@ export function wordsUnder(t, s) {
       if (a < 0) a = i;
       b = i + 1;
     }
-    if (a >= 0) out.push(t.str.slice(a, b));
+    if (a >= 0) out.push(copied ? copied(a, b) : t.str.slice(a, b));
   }
+  if (copied) return out.join(' ').replace(/\s+/g, ' ').trim();
   return plain(out.join('\n'));
 }
 
@@ -209,7 +210,7 @@ export class Words {
     const hit = f && f.hits[f.at];
     if (!hit) return;
     const see = (t) => {
-      const box = boxes(t, hit.a, hit.b)[0];
+      const box = hitBoxes(t, hit)[0];
       if (box && this.search === f && f.hits[f.at] === hit) this.lookAt(hit.n, (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2);
     };
     const t = this.text.words(hit.n, see);
@@ -218,7 +219,13 @@ export class Words {
 
   /** A highlighter in hand follows the lines: the words of the open pages are got ready. */
   readyWords() {
-    if (!this.text || (!this.search && !this.zoomed && TOOL_KIND[this.tool] !== 'marker')) return;
+    if (!this.text) return;
+    // a right-to-left book: the lines of the pages about, in reading order, ready before anything is copied from them
+    if (this.meta.rtl) {
+      const m = 2 * this.s + this.d.from - 1;
+      for (let n = m - 1; n <= m + 2; n++) if (n >= 1 && n <= this.meta.pages) this.text.snippetLines(n);
+    }
+    if (!this.search && !this.zoomed && TOOL_KIND[this.tool] !== 'marker') return;
     const l = 2 * this.s + this.d.from - 1;
     for (let n = l - 1; n <= l + 2; n++) this.text.words(n);
   }
@@ -240,7 +247,7 @@ export class Words {
         const t = this.text.words(h.n, () => this.markFinds());
         if (!t) return;
         if (!out.has(h.n)) out.set(h.n, []);
-        for (const b of boxes(t, h.a, h.b)) out.get(h.n).push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, on: i === f.at });
+        for (const b of hitBoxes(t, h)) out.get(h.n).push({ x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, on: i === f.at });
       });
     }
     this.ink.setFinds(out);
@@ -342,14 +349,21 @@ export class Words {
 
   pickedText() {
     const P = this.picked;
-    return P ? plain(P.t.str.slice(P.a, P.b)) : '';
+    return P ? this.text.copied(P.page, P.t.str, P.a, P.b) : '';
+  }
+
+  /** The same, once the page's lines in reading order are read: never the stored order of a right-to-left page. */
+  pickedTextReady() {
+    const P = this.picked;
+    return P ? this.text.copiedReady(P.page, P.t.str, P.a, P.b) : Promise.resolve('');
   }
 
   /** Highlight what is picked up. */
   markPicked(tool) {
     const P = this.picked;
     if (!P) return;
-    this.ink.addStrokes(P.page, boxes(P.t, P.a, P.b).map((b) => alongLine(P.t, b, tool)));
+    const copied = (a, b) => this.text.copied(P.page, P.t.str, a, b);
+    this.ink.addStrokes(P.page, boxes(P.t, P.a, P.b).map((b) => alongLine(P.t, b, tool, copied)));
     this.dropPicked();
     this.updateBar();
   }
@@ -391,7 +405,8 @@ export class Words {
       const part = Math.abs(u - F.x) * F.t.place > 0.5 * F.line.h && to - from >= 2 && (to - from) / (b - a) < 0.6;
       if (part) [a, b] = [from, to];
     }
-    F.strokes = boxes(F.t, a, b).map((x) => alongLine(F.t, x, this.tool));
+    const copied = (a2, b2) => this.text.copied(F.page, F.t.str, a2, b2);
+    F.strokes = boxes(F.t, a, b).map((x) => alongLine(F.t, x, this.tool, copied));
     this.ink.setOver({ page: F.page, strokes: F.strokes });
     this.app.invalidate();
   }

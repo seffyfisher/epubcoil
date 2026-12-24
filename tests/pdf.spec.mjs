@@ -666,19 +666,27 @@ test.describe('PDF Reader: search results in reading order', () => {
         expect(row[0].normalize('NFC'), `${name}: ${q}: text before the match`).toBe(before.normalize('NFC'));
         expect(row[2].normalize('NFC').startsWith(after.normalize('NFC')), `${name}: ${q}: text after the match: ${JSON.stringify(row[2])}`).toBe(true);
       }
-      // copying a line still gives what it gave before: the copied text of each line, as pickedText() makes it
+      // copying a line gives it in reading order, as pickedText() makes it
       const copied = await page.evaluate(async () => {
         const r = window.__folioApp.reader;
         const T = await import('/reader/pdf/js/text.js');
         const out = [];
         for (let n = 1; n <= r.meta.pages; n++) {
           const t = await T.readPage(r.doc, n, 1);
-          for (const l of t.lines) out.push(T.plain(t.str.slice(l.a, l.b)));
+          r.text.words(n);
+          const deadline = Date.now() + 10000;
+          while (!r.text.snippetLines(n) && Date.now() < deadline) await new Promise((res) => setTimeout(res, 100));
+          for (const l of t.lines) {
+            r.pick(n, t, l.a, l.b);
+            out.push(r.pickedText());
+            r.dropPicked();
+          }
         }
         return out;
       });
-      expect(copied[19], `${name}: copy of the page 4 heading line`).toBe('הָׁשָּג ְדַה — י ִעיִב ְר ק ֶרֶּפ');
-      expect(copied[0], `${name}: copy of the page 1 header`).toBe('1 עמוד');
+      // (these two expectations used to pin the reversed text, which was the bug)
+      expect(copied[19].normalize('NFC'), `${name}: copy of the page 4 heading line`).toBe('פֶּרֶק רְבִיעִי — הַדְגָּשָׁה'.normalize('NFC'));
+      expect(copied[0], `${name}: copy of the page 1 header`).toBe('עמוד 1');
     }
 
     await openBook(path.join(pdfDir, 'english-ltr.pdf'), 'english-ltr');
@@ -690,5 +698,251 @@ test.describe('PDF Reader: search results in reading order', () => {
     expect(rows2[0][1]).toBe('Chapter');
     expect(rows2[0][0]).toBe('Page 1 of 6 ');
     expect(rows2[0][2].startsWith(' 1: Left-to-Right Reading This is page 1 of')).toBe(true);
+  });
+});
+test.describe('PDF Reader: search in vocalised text finds the word, and marks just that word', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('עולם and the vocalised שלום are found once, marked and highlighted on the word alone', async ({ page }) => {
+    test.setTimeout(600000);
+    await page.goto('/reader/pdf/');
+    await waitForFolioReady(page);
+    const openBook = async (file, key) => {
+      const before = await page.evaluate(() => window.__folioApp.metas.length);
+      await page.locator('#file-input').setInputFiles(file);
+      await page.waitForFunction((n) => window.__folioApp.metas.length > n, before, { timeout: 120000 });
+      if (await page.evaluate(() => window.__folioApp.reader.active)) {
+        await page.evaluate(() => window.__folioApp.reader.close());
+        await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 240000 });
+      }
+      await page.evaluate((k) => window.__folioApp.openBookById(window.__folioApp.metas.find((m) => m.fileName.includes(k)).id), key);
+      await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading', null, { timeout: 300000 });
+      await page.evaluate(async () => {
+        const r = window.__folioApp.reader;
+        r.text.hurry();
+        const deadline = Date.now() + 120000;
+        while (!r.text.ready && Date.now() < deadline) await new Promise((res) => setTimeout(res, 200));
+      });
+    };
+    // every find of q, as the reader shows it: page, the marked words of its snippet, and the highlight boxes on its page
+    const findsOf = async (q) => {
+      await page.evaluate((query) => {
+        const r = window.__folioApp.reader;
+        r.lookFor(query);
+      }, q);
+      await page.waitForTimeout(3000);
+      const count = await page.evaluate(() => window.__folioApp.reader.search.hits.length);
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        await page.evaluate((k) => window.__folioApp.reader.goToFind(k), i);
+        await page.waitForTimeout(1500);
+        out.push(
+          await page.evaluate((k) => {
+            const r = window.__folioApp.reader;
+            const h = r.search.hits[k];
+            const [before, marked, after] = r.text.around(h);
+            const boxes = ((r.ink && r.ink.finds.get(h.n)) || []).filter((b) => b.on).map((b) => [b.x0, b.x1, b.y0, b.y1]);
+            return { n: h.n, a: h.a, b: h.b, marked, snippet: before + '[' + marked + ']' + after, boxes };
+          }, i),
+        );
+      }
+      return out;
+    };
+    // where the letters of page 1 stand, read from the PDF's own items (pdf units from the left edge)
+    const lettersOf = (n) =>
+      page.evaluate(async (pn) => {
+        const r = window.__folioApp.reader;
+        const pg = await r.doc.getPage(pn);
+        const { items } = await pg.getTextContent();
+        return items.filter((it) => it.str !== undefined).map((it) => ({ s: it.str, x: it.transform[4], w: it.width, y: it.transform[5] }));
+      }, n);
+
+    await openBook('/workspace/epubcoil-pdf-qa/books/sipur-pashut.pdf', 'sipur-pashut');
+    const L = await lettersOf(1);
+    const line = L.filter((it) => Math.abs(it.y - 418.17) < 1);
+    const cross = line.find((it) => it.s === 'ם ע');
+    const shin = line.find((it) => it.s === 'ׁש');
+    const memEnd = line.find((it) => it.s === 'ם');
+    expect(cross && shin && memEnd, 'page 1 items of the vocalised line').toBeTruthy();
+    const mid = cross.x + cross.w / 2; // "ם ע": ע on its left, ם on its right
+    const olam = [memEnd.x, mid]; // עוֹלָם: from the left mem to the middle of "ם ע"
+    const shalom = [mid, shin.x + shin.w]; // שָׁלוֹם: from the middle of "ם ע" to the right edge of ש
+    const W = 420;
+    const near = (v, e, tol) => Math.abs(v - e) <= tol;
+
+    // עולם: the vocalised עוֹלָם on page 1, once
+    const olamFinds = await findsOf('עולם');
+    expect(olamFinds.map((f) => f.n), 'עולם: pages').toEqual([1]);
+    expect(olamFinds[0].marked.normalize('NFC'), 'עולם: marked in the snippet: ' + olamFinds[0].snippet).toBe('עוֹלָם'.normalize('NFC'));
+    expect(olamFinds[0].boxes.length, 'עולם: highlight boxes on page 1').toBeGreaterThan(0);
+    {
+      const x0 = Math.min(...olamFinds[0].boxes.map((b) => b[0])) * W;
+      const x1 = Math.max(...olamFinds[0].boxes.map((b) => b[1])) * W;
+      expect(near(x0, olam[0], 3) && near(x1, olam[1], 3), 'עולם: highlight covers the word only: ' + JSON.stringify([x0, x1]) + ' expected ' + JSON.stringify(olam)).toBe(true);
+    }
+
+    // שלום: the vocalised שָׁלוֹם on page 1, and the plain שלום in the footer of every page
+    const shalomFinds = await findsOf('שלום');
+    expect(shalomFinds.map((f) => f.n).sort(), 'שלום: pages').toEqual([1, 1, 2, 3, 4, 5, 6]);
+    const voc = shalomFinds.filter((f) => f.n === 1 && f.marked.normalize('NFC') !== 'שלום');
+    expect(voc.length, 'שלום: the vocalised occurrence on page 1: ' + JSON.stringify(shalomFinds.map((f) => f.n + ' ' + f.snippet))).toBe(1);
+    expect(voc[0].marked.normalize('NFC'), 'שלום: marked in the snippet: ' + voc[0].snippet).toBe('שָׁלוֹם'.normalize('NFC'));
+    {
+      const x0 = Math.min(...voc[0].boxes.map((b) => b[0])) * W;
+      const x1 = Math.max(...voc[0].boxes.map((b) => b[1])) * W;
+      expect(near(x0, shalom[0], 3) && near(x1, shalom[1], 3), 'שלום: highlight covers the word only: ' + JSON.stringify([x0, x1]) + ' expected ' + JSON.stringify(shalom)).toBe(true);
+    }
+    for (const f of shalomFinds.filter((f) => f.marked.normalize('NFC') === 'שלום')) expect(f.marked, 'שלום: plain footer marked').toBe('שלום');
+
+    // existing finds keep their marks
+    for (const [q, marked, n] of [
+      ['הדגשה', 'הַדְגָּשָׁה', 4],
+      ['רביעי', 'רְבִיעִי', 4],
+      ['ניקוד', 'ניקוד', 1],
+      ['דפדוף', 'דִּפְדּוּף', 2],
+      ['1,234', '1,234', 4],
+      ['ISBN', 'ISBN', 2],
+    ]) {
+      const fs = await findsOf(q);
+      const f = fs.find((x) => x.n === n);
+      expect(f && f.marked.normalize('NFC'), q + ': marked').toBe(marked.normalize('NFC'));
+      expect(f.boxes.length, q + ': highlighted').toBeGreaterThan(0);
+    }
+    const dup = (fs) => new Set(fs.map((f) => f.n + ':' + f.a + ':' + f.b)).size === fs.length;
+    expect(dup(await findsOf('הדגשה')), 'הדגשה: no duplicate finds').toBe(true);
+    expect((await findsOf('הדגשה')).length).toBe(1);
+    expect((await findsOf('פרק')).length).toBe(4);
+    expect((await findsOf('epub')).length).toBe(8);
+
+    await openBook(path.join(pdfDir, 'english-ltr.pdf'), 'english-ltr');
+    const kw = await findsOf('Keyword');
+    expect(kw.length).toBe(6);
+    expect(kw[0].marked).toBe('Keyword');
+  });
+});
+test.describe('PDF Reader: copied text in reading order', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('a picked line, part of a line, and several lines are copied in logical order', async ({ page }) => {
+    test.setTimeout(600000);
+    await page.goto('/reader/pdf/');
+    await waitForFolioReady(page);
+    const openBook = async (file, key) => {
+      const before = await page.evaluate(() => window.__folioApp.metas.length);
+      await page.locator('#file-input').setInputFiles(file);
+      await page.waitForFunction((n) => window.__folioApp.metas.length > n, before, { timeout: 120000 });
+      if (await page.evaluate(() => window.__folioApp.reader.active)) {
+        await page.evaluate(() => window.__folioApp.reader.close());
+        await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 240000 });
+      }
+      await page.evaluate((k) => window.__folioApp.openBookById(window.__folioApp.metas.find((m) => m.fileName.includes(k)).id), key);
+      await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading', null, { timeout: 300000 });
+    };
+    // the lines of a page as the reader keeps them, and what copying a stored range [a, b) gives, the way pickedText() does
+    const linesOf = (n) =>
+      page.evaluate(async (pn) => {
+        const r = window.__folioApp.reader;
+        const T = await import('/reader/pdf/js/text.js');
+        const t = await T.readPage(r.doc, pn, 1);
+        r.text.words(pn);
+        await new Promise((res) => setTimeout(res, 1500));
+        return t.lines.map((l) => ({ a: l.a, b: l.b, s: t.str.slice(l.a, l.b) }));
+      }, n);
+    const copy = (n, a, b) =>
+      page.evaluate(
+        async ([pn, from, to]) => {
+          const r = window.__folioApp.reader;
+          const T = await import('/reader/pdf/js/text.js');
+          const t = r.text.words(pn) || (await T.readPage(r.doc, pn, 1));
+          r.pick(pn, t, from, to);
+          const text = r.pickedText();
+          r.dropPicked();
+          return text;
+        },
+        [n, a, b],
+      );
+    const nfc = (s) => s.normalize('NFC');
+
+    await openBook('/workspace/epubcoil-pdf-qa/books/sipur-pashut.pdf', 'sipur-pashut');
+    const p1 = await linesOf(1);
+    const p4 = await linesOf(4);
+    // whole lines
+    expect(nfc(await copy(1, p1[1].a, p1[1].b)), 'page 1 title').toBe(nfc('הַסֵּפֶר הָעִבְרִי'));
+    expect(nfc(await copy(1, p1[2].a, p1[2].b)), 'page 1 vocalised line').toBe(nfc('שָׁלוֹם עוֹלָם! זהו עמוד ראשון בספר בדיקה בעברית עם ניקוד'));
+    expect(nfc(await copy(4, p4[1].a, p4[1].b)), 'page 4 heading').toBe(nfc('פֶּרֶק רְבִיעִי — הַדְגָּשָׁה'));
+    expect(nfc(await copy(4, p4[3].a, p4[3].b)), 'page 4 line with ₪ and a number').toBe(nfc('בסדר לוגי. המחיר הוא ₪1,234 והאתר הוא'));
+    expect(nfc(await copy(4, p4[4].a, p4[4].b)), 'page 4 URL line').toBe(nfc('https://epub.co.il/reader.'));
+    expect(nfc(await copy(1, p1[5].a, p1[5].b)), 'page 1 footer').toBe(nfc('בדיקת כיווניות: שלום epub.co.il 2026 · ד״ר ג׳ונס · עמוד 1 מתוך 6'));
+    expect(await copy(1, p1[0].a, p1[0].b), 'page 1 header').toBe('עמוד 1');
+    // part of a line: the stored range of the vocalised הדגשה (stored "הָׁשָּג ְדַה")
+    const s4 = p4[1].s;
+    const at = s4.indexOf('הָׁשָּג');
+    expect(at, 'stored הדגשה').toBeGreaterThanOrEqual(0);
+    expect(nfc(await copy(4, p4[1].a + at, p4[1].a + at + 'הָׁשָּג ְדַה'.length)), 'part of the page 4 heading').toBe(nfc('הַדְגָּשָׁה'));
+    // part of a plain line: "ניקוד" at the left end of the stored page 1 line is the end of the line in reading order
+    const s1 = p1[2].s;
+    expect(s1.startsWith('זהו'), 'stored page 1 line starts at its left').toBe(true);
+    const k = s1.indexOf('ניקוד');
+    expect(nfc(await copy(1, p1[2].a + k, p1[2].a + k + 'ניקוד'.length)), 'part of the page 1 line').toBe('ניקוד');
+    // several lines, in line order
+    expect(nfc(await copy(4, p4[1].a, p4[2].b)), 'page 4 heading and the line under it').toBe(nfc('פֶּרֶק רְבִיעִי — הַדְגָּשָׁה עמוד 4 מציג פסקה נוספת לבדיקת מרקר והעתקת טקסט'));
+    expect(nfc(await copy(1, p1[2].a, p1[4].b)), 'three lines of page 1').toBe(
+      nfc('שָׁלוֹם עוֹלָם! זהו עמוד ראשון בספר בדיקה בעברית עם ניקוד מלא, מילים באנגלית כמו epub.co.il ומספרים 2026. קראו מימין לשמאל: ג׳אז, ד״ר כהן, תנ״ך ובית־ספר.'),
+    );
+
+    // a Hebrew PDF stored in visual order, with brackets round a Latin word
+    await openBook(path.join(pdfDir, 'landscape.pdf'), 'landscape');
+    const l1 = await linesOf(1);
+    expect(await copy(1, l1[0].a, l1[0].b), 'landscape title').toBe('מצגת רחבה בעברית — שקף 1');
+    expect(await copy(1, l1[1].a, l1[1].b), 'landscape line with brackets').toBe('עמוד לרוחב (Landscape) לבדיקת תצוגה ודפדוף מימין לשמאל.');
+
+    // an English PDF stays as it is
+    await openBook(path.join(pdfDir, 'english-ltr.pdf'), 'english-ltr');
+    const e1 = await linesOf(1);
+    expect(await copy(1, e1[1].a, e1[1].b), 'english chapter').toBe('Chapter 1: Left-to-Right Reading');
+    expect(await copy(1, e1[2].a, e1[3].b), 'two english lines').toBe('This is page 1 of the English LTR test book. Pages turn from right to left, with page 1 on the right side and the');
+  });
+});
+test.describe('PDF Reader: copying before the lines in reading order are read', () => {
+  test.use({ reducedMotion: 'reduce' });
+  test('a quick copy right after opening, with the lines not read yet, still gives logical order', async ({ page, context, browserName }) => {
+    test.setTimeout(300000);
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/reader/pdf/');
+    await waitForFolioReady(page);
+    await page.locator('#file-input').setInputFiles('/workspace/epubcoil-pdf-qa/books/sipur-pashut.pdf');
+    await page.waitForFunction(() => window.__folioApp.metas.some((m) => m.fileName.includes('sipur-pashut')), { timeout: 120000 });
+    await page.evaluate(() => window.__folioApp.openBookById(window.__folioApp.metas.find((m) => m.fileName.includes('sipur-pashut')).id));
+    await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading', null, { timeout: 300000 });
+    // the lines in reading order of the page are thrown away and kept from being read ahead, as right after opening
+    const picked = await page.evaluate(async () => {
+      const r = window.__folioApp.reader;
+      const T = await import('/reader/pdf/js/text.js');
+      const t = await T.readPage(r.doc, 1, 1);
+      r.text.snippets.clear();
+      // the lines in reading order take a while to be read, longer than the click
+      const doc = r.doc;
+      const getPage = doc.getPage.bind(doc);
+      doc.getPage = async (n) => {
+        await new Promise((res) => setTimeout(res, 1500));
+        return getPage(n);
+      };
+      r.text.restoreGetPage = () => delete doc.getPage;
+      const l = t.lines[1];
+      r.pick(1, t, l.a, l.b);
+      r.app.ui.showPicked();
+      return { sync: r.pickedText(), button: !document.querySelector('#picked').hidden };
+    });
+    await page.locator('#picked [data-act="copy"]').click();
+    await page.waitForTimeout(3000);
+    const clip = browserName === 'chromium' ? await page.evaluate(() => navigator.clipboard.readText()) : null;
+    const ready = await page.evaluate(async () => {
+      const r = window.__folioApp.reader;
+      r.text.restoreGetPage();
+      const T = await import('/reader/pdf/js/text.js');
+      const t = await T.readPage(r.doc, 1, 1);
+      const l = t.lines[1];
+      return r.text.copiedReady(1, t.str, l.a, l.b);
+    });
+    expect(ready.normalize('NFC'), 'copiedReady gives the logical line').toBe('הַסֵּפֶר הָעִבְרִי'.normalize('NFC'));
+    if (clip != null) expect(clip.normalize('NFC'), 'clipboard after the copy button (pickedText meanwhile: ' + picked.sync + ')').toBe('הַסֵּפֶר הָעִבְרִי'.normalize('NFC'));
   });
 });

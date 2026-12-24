@@ -22,10 +22,11 @@ export class BookUI {
       const r = this.app.reader;
       if (!b || !r.picked) return;
       if (b.dataset.mark) return r.markPicked(b.dataset.mark);
-      const text = r.pickedText();
       if (b.dataset.act === 'find') {
-        r.dropPicked();
-        return this.openSearch(text);
+        return r.pickedTextReady().then((text) => {
+          r.dropPicked();
+          this.openSearch(text);
+        });
       }
       this.copyPicked();
     });
@@ -33,12 +34,21 @@ export class BookUI {
 
   copyPicked() {
     const r = this.app.reader;
-    this.copy(r.pickedText()).then((ok) => ok && r.dropPicked());
+    // the text is read in reading order, which may take a moment: the clipboard is asked for now, in the click, and
+    // given the text when it is ready (Safari allows a clipboard write only from the click itself)
+    this.copy(r.pickedTextReady()).then((ok) => ok && r.dropPicked());
   }
 
   async copy(text) {
     try {
-      await navigator.clipboard.writeText(text);
+      if (typeof text !== 'string' && typeof ClipboardItem === 'function' && navigator.clipboard && navigator.clipboard.write) {
+        const blob = Promise.resolve(text).then((t) => new Blob([t], { type: 'text/plain' }));
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+        } catch {
+          await navigator.clipboard.writeText(await text);
+        }
+      } else await navigator.clipboard.writeText(await text);
       this.toast('הטקסט הועתק', 1200);
       return true;
     } catch {
@@ -295,7 +305,9 @@ export class BookUI {
         continue;
       }
       const say = (t) => {
-        x.text = x.strokes.map((s) => (s.t != null || !t ? s.t : wordsUnder(t, s))).filter(Boolean).join(' ').replace(/(\p{L})[-\u00ad¬] (?=\p{Ll})/gu, '$1');
+        if (t && r.meta.rtl && !r.text.snippetLines(x.page)) r.text.snippetLines(x.page, () => el.isConnected && say(t));
+        const again = t && r.text.snippetLines(x.page) ? (a, b) => r.text.copied(x.page, t.str, a, b) : null;
+        x.text = x.strokes.map((s) => (again && t ? wordsUnder(t, s, again) : s.t != null || !t ? s.t : wordsUnder(t, s))).filter(Boolean).join(' ').replace(/(\p{L})[-\u00ad¬] (?=\p{Ll})/gu, '$1');
         if (x.text) {
           el.innerHTML = `<mark>${esc(x.text)}</mark>`;
           tools.hidden = false;
@@ -306,7 +318,7 @@ export class BookUI {
         el.replaceWith(c);
         scrap(c, x, ink.aspect);
       };
-      if (x.strokes.every((s) => s.t != null)) say(null);
+      if (x.strokes.every((s) => s.t != null) && !r.meta.rtl) say(null);
       else {
         const t = r.text.words(x.page, say);
         if (t) say(t);

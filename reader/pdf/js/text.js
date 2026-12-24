@@ -333,6 +333,73 @@ export function boxes(t, a, b) {
   return out;
 }
 
+/**
+ * Where a find stands on its page: its own places, if it was found in the lines in reading order (PDF units, put into the
+ * page box as readPage() does); else the boxes of its stored range.
+ */
+export function hitBoxes(t, h) {
+  if (!h.geo || !h.geo.length || !h.vw || !h.vh) return boxes(t, h.a, h.b);
+  let sx = 1 / h.vw;
+  let sy = 1 / h.vh;
+  let ox = 0;
+  let oy = 0;
+  if (t.place) {
+    const own = h.vw / h.vh;
+    if (own > t.place) {
+      sy *= t.place / own;
+      oy = (1 - t.place / own) / 2;
+    } else {
+      sx *= own / t.place;
+      ox = (1 - own / t.place) / 2;
+    }
+  }
+  return h.geo.map((g) => {
+    let line = null;
+    let far = Infinity;
+    for (const l of t.lines) {
+      const d = Math.abs(l.base - (oy + g.base * sy));
+      if (d < far) {
+        far = d;
+        line = l;
+      }
+    }
+    const up = 0.8;
+    const down = 0.2;
+    return {
+      x0: ox + Math.min(g.x0, g.x1) * sx,
+      x1: ox + Math.max(g.x0, g.x1) * sx,
+      y0: line ? line.y0 : oy + (g.base - up * g.h) * sy,
+      y1: line ? line.y1 : oy + (g.base + down * g.h) * sy,
+      line,
+    };
+  });
+}
+
+/**
+ * The text of stored range [a, b) of a page, in reading order: the characters of that range, taken from the page's lines
+ * in reading order, line by line. Lines are joined as plain() joins them.
+ */
+export function logicalSlice(lines, s, a, b) {
+  const parts = [];
+  for (const line of lines) {
+    if (line.b <= a || line.a >= b) continue;
+    const us = line.units;
+    const picked = us.map((u) => u.src >= a && u.src < b);
+    let text = '';
+    for (let i = 0; i < us.length; i++) {
+      if (picked[i]) text += us[i].c;
+      else if (us[i].src < 0 && /\s/.test(us[i].c)) {
+        // a space the lines put in: kept if the selection goes on past it on both sides
+        const before = picked.slice(0, i).some(Boolean);
+        const after = picked.slice(i + 1).some(Boolean);
+        if (before && after) text += ' ';
+      }
+    }
+    if (text.trim()) parts.push(text);
+  }
+  return parts.join('\n');
+}
+
 // ------------------------------------------------------------------ the whole book
 // ------------------------------------------------------------------ search snippets in logical order
 // pdf.js hands the items of a line over in the order they stand on the page, from the left. In a right-to-left line that
@@ -391,6 +458,8 @@ const SN_LEAD = /^([^\p{L}\p{N}\p{M}\p{Sc}]+)([\s\S]*)$/u;
 function snTrailingPunct(units) {
   const m = snText(units).match(SN_LEAD);
   if (!m || !m[2]) return units;
+  // an opening bracket before a left-to-right word opens it in reading order too: "(Landscape)"
+  if (/^[(\[{<]/.test(m[1])) return units;
   let k = 0;
   let len = 0;
   while (len < m[1].length) len += units[k++].c.length;
@@ -464,13 +533,92 @@ function snLogicalLine(items, rtlBook) {
   return out;
 }
 
+
+/**
+ * Where each character of an item stands, as [x0, x1] in PDF units. Marks have no width and share their letter's place.
+ * A right-to-left item keeps its characters in reading order, so its first letter stands at the right; a character that
+ * is not right-to-left inside such an item (a space, a digit) keeps its place among the others as stored.
+ */
+function snCharBoxes(str, dir, x0, w, family) {
+  const cs = [...str];
+  const r = reach(str, family);
+  const boxes = cs.map((c, i) => [x0 + r[i] * w, x0 + r[i + 1] * w]);
+  if (dir === 'rtl') {
+    // letters and their marks, in stored order; runs of other characters stay together
+    const groups = [];
+    cs.forEach((c, i) => {
+      const mark = SN_MARK.test(c);
+      const rtl = mark || SN_HEB.test(c);
+      const prev = groups[groups.length - 1];
+      if (mark && prev && prev.rtl) prev.idx.push(i);
+      else if (prev && !prev.rtl && !rtl) prev.idx.push(i);
+      else groups.push({ rtl, idx: [i] });
+    });
+    // a mark stored before its letter belongs to that letter
+    for (let g = 0; g < groups.length - 1; g++) {
+      if (groups[g].rtl && groups[g].idx.every((i) => SN_MARK.test(cs[i])) && SN_HEB.test(cs[groups[g + 1].idx[0]])) {
+        groups[g + 1].idx.unshift(...groups[g].idx);
+        groups[g].idx = [];
+      }
+    }
+    const live = groups.filter((g) => g.idx.length);
+    const out = new Array(cs.length);
+    let right = x0 + w;
+    for (const g of live) {
+      const width = g.idx.reduce((sum, i) => sum + (boxes[i][1] - boxes[i][0]), 0);
+      let left = right - width;
+      const order = g.rtl ? [...g.idx].sort((i, j) => (SN_MARK.test(cs[i]) && !SN_MARK.test(cs[j]) ? 1 : 0) - (SN_MARK.test(cs[j]) && !SN_MARK.test(cs[i]) ? 1 : 0) || i - j) : g.idx;
+      // letters of a right-to-left group from the right; marks take their letter's place
+      let at = right;
+      let letterBox = null;
+      for (const i of order) {
+        const cw = boxes[i][1] - boxes[i][0];
+        if (g.rtl && SN_MARK.test(cs[i]) && letterBox) {
+          out[i] = letterBox;
+          continue;
+        }
+        at -= cw;
+        out[i] = [at, at + cw];
+        if (g.rtl) letterBox = out[i];
+      }
+      // marks stored before the letter: give them the letter's place
+      if (g.rtl) {
+        const li = g.idx.find((i) => !SN_MARK.test(cs[i]));
+        for (const i of g.idx) if (SN_MARK.test(cs[i]) && li !== undefined) out[i] = out[li];
+      }
+      right = left;
+    }
+    return out;
+  }
+  return boxes;
+}
+
+
+/** The places of units on the page, as rectangles in PDF units: one a line, neighbours joined. */
+function snRects(units) {
+  const out = [];
+  for (const u of units) {
+    if (u.x0 === undefined || !u.c.trim()) continue;
+    const last = out[out.length - 1];
+    const w = u.x1 - u.x0;
+    if (last && Math.abs(last.base - u.base) < 0.5 * Math.max(last.h, u.h) && u.x0 <= last.x1 + 0.35 * Math.max(last.h, u.h) && u.x1 >= last.x0 - 0.35 * Math.max(last.h, u.h)) {
+      last.x0 = Math.min(last.x0, u.x0);
+      last.x1 = Math.max(last.x1, u.x1);
+      continue;
+    }
+    if (w <= 0 && last && Math.abs(last.base - u.base) < 0.5 * Math.max(last.h, u.h)) continue; // (a mark, where its letter is)
+    out.push({ x0: u.x0, x1: u.x1, base: u.base, h: u.h });
+  }
+  return out;
+}
+
 /**
  * A page's lines, each with its stored range [a, b) and its text in reading order: { a, b, units }.
  * The lines are found exactly as readPage() finds them, so the ranges match the stored page text.
  */
 export async function readSnippetLines(doc, n, rtlBook) {
   const page = await doc.getPage(n);
-  const { items } = await page.getTextContent();
+  const { items, styles } = await page.getTextContent();
   const vp = page.getViewport({ scale: 1 });
   let str = '';
   let src = []; // stored index of each unit of str
@@ -507,7 +655,8 @@ export async function readSnippetLines(doc, n, rtlBook) {
       if (!same) close();
       else if (x0 - L.px > 0.16 * Math.min(h, L.hy) && !/\s$/.test(str) && !/^\s/.test(it.str)) add(' ', -1);
     }
-    const units = [...it.str].map((c) => ({ c, k }));
+    const cb = snCharBoxes(it.str, it.dir, x0, turned ? h : it.width, (styles[it.fontName] || {}).fontFamily || '');
+    const units = [...it.str].map((c, j) => ({ c, k, x0: cb[j] ? cb[j][0] : x0, x1: cb[j] ? cb[j][1] : x1, base, h }));
     if (!it.str.trim()) {
       if (L) {
         add(it.str, k);
@@ -538,12 +687,12 @@ export async function readSnippetLines(doc, n, rtlBook) {
   for (const line of lines) {
     for (const it of line.items) {
       const pos = at.get(it.units[0].k) || [];
-      it.units = it.units.map((u, j) => ({ c: u.c, src: pos[j] ?? -1 }));
+      it.units = it.units.map((u, j) => ({ ...u, src: pos[j] ?? -1 }));
     }
     line.units = snLogicalLine(line.items, rtlBook);
     delete line.items;
   }
-  return { str, lines };
+  return { str, lines, vw: vp.width, vh: vp.height };
 }
 
 export class BookText {
@@ -615,6 +764,8 @@ export class BookText {
 
   /** A page's words with their places, if they are at hand; else they are fetched, and `then` called. */
   words(n, then = null) {
+    // the lines in reading order of a page you can see, for copying from it
+    if (this.meta.rtl && this.doc && n >= 1 && n <= this.meta.pages) this.snippetLines(n);
     const t = this.near.get(n);
     if (t || !this.doc || n < 1 || n > this.meta.pages) return t || null;
     if (!this.asked.has(n)) {
@@ -651,6 +802,7 @@ export class BookText {
       const p = this.folded(n);
       if (!p) continue;
       const seen = new Set();
+      const stored = [];
       for (const fq of queries) {
         for (const [i, end] of findFolded(p, fq, qf.opt, most)) {
           if (out.length >= most) break;
@@ -662,11 +814,87 @@ export class BookText {
           const key = a + ':' + b;
           if (seen.has(key)) continue;
           seen.add(key);
-          out.push({ n, a, b });
+          stored.push({ n, a, b, ord: a });
         }
       }
+      // words the stored text cannot find, looked for in the lines in reading order
+      if (this.meta.rtl && this.snippets && !this.snippets.has(n)) this.snippetLines(n, () => this.tell());
+      const extra = this.meta.rtl ? this.logicalFinds(n, qf, f, stored) : [];
+      out.push(...[...stored, ...extra].sort((x, y) => x.ord - y.ord || x.b - y.b));
     }
+    return out.length > most ? out.slice(0, most) : out;
+  }
+
+
+  /**
+   * The places a word stands in the lines of a page in reading order, for words the stored text cannot find: in a
+   * vocalised line stored from the left, the letters of a word are reversed and spaces split them ("!ם לום עולש").
+   * Only matches the stored search missed are added, and only when they stand as words.
+   * → [{ n, a, b, ord, geo: [{ x0, x1, base, h }], lg: [[line, from, to], …] }]
+   */
+  logicalFinds(n, qf, f, taken) {
+    const lines = this.snippets.get(n);
+    if (!lines || !lines.length || !f) return [];
+    const out = [];
+    const isWord = (c) => /[\p{L}\p{M}\p{N}]/u.test(c);
+    lines.forEach((line, li) => {
+      const units = line.units;
+      const text = units.map((u) => u.c).join('');
+      // UTF-16 index → unit
+      const owner = [];
+      units.forEach((u, i) => {
+        for (let k = 0; k < u.c.length; k++) owner.push(i);
+      });
+      const p = fold(text);
+      for (const [i, end] of findFolded(p, f, qf.opt)) {
+        let from = owner[p.at[i]];
+        let to = owner[p.at[end - 1]] + 1;
+        if (from === undefined || to === undefined) continue;
+        while (to < units.length && /\p{M}/u.test(units[to].c)) to++;
+        while (from > 0 && /\p{M}/u.test(units[from - 1].c)) from--;
+        // as a word: not inside a longer word
+        if (from > 0 && isWord(units[from - 1].c) && isWord(units[from].c)) continue;
+        if (to < units.length && isWord(units[to].c) && isWord(units[to - 1].c)) continue;
+        const srcs = units.slice(from, to).map((u) => u.src).filter((s) => s >= 0);
+        if (!srcs.length) continue;
+        const a = Math.min(...srcs);
+        const b = Math.max(...srcs) + 1;
+        // already found in the stored text
+        if (taken.some((h) => h.a < b && a < h.b)) continue;
+        if (out.some((h) => h.lg[0][0] === li && h.lg[0][1] < to && from < h.lg[0][2])) continue;
+        out.push({ n, a, b, ord: a, geo: snRects(units.slice(from, to)), lg: [[li, from, to]], vw: lines.vw, vh: lines.vh });
+      }
+    });
     return out;
+  }
+
+  /**
+   * Text copied from a page, stored range [a, b): in reading order when the page is stored in another order, as plain()
+   * gives it otherwise. Until the lines in reading order are read, what plain() gives.
+   */
+  copied(n, s, a, b) {
+    const lines = this.snippetLines(n);
+    if (!lines || !lines.length) return plain(s.slice(a, b));
+    const turned = lines.some((l) => l.units.map((u) => u.c).join('').replace(/\s+/g, ' ').trim() !== s.slice(l.a, l.b).replace(/\s+/g, ' ').trim());
+    if (!turned) return plain(s.slice(a, b));
+    return plain(logicalSlice(lines, s, a, b));
+  }
+
+  /** The lines of page n in reading order, once they are read (null if they can't be). */
+  linesReady(n) {
+    if (!this.meta.rtl) return Promise.resolve(null);
+    if (this.snippets.has(n)) return Promise.resolve(this.snippets.get(n));
+    this.snippetLines(n);
+    const asked = this.snippetsAsked.get(n);
+    if (!asked) return Promise.resolve(this.snippets.has(n) ? this.snippets.get(n) : null);
+    // (asked before the stored text was read: ask again once it is)
+    return asked.then((p) => (p === undefined && !this.over ? new Promise((res) => setTimeout(res, 150)).then(() => this.linesReady(n)) : p ?? null));
+  }
+
+  /** copied(), once the lines of the page in reading order are read. */
+  async copiedReady(n, s, a, b) {
+    if (this.meta.rtl) await this.linesReady(n);
+    return this.copied(n, s, a, b);
   }
 
   /** The lines of a page in reading order, if they are at hand; else they are read, and `then` called. */
@@ -679,7 +907,13 @@ export class BookText {
         readSnippetLines(this.doc, n, Boolean(this.meta.rtl))
           .then((p) => {
             // the stored text may have been read another way: then the offsets would not agree, and the plain snippet stays
-            const ok = this.pages && p.str === this.pages[n - 1];
+            // (the page's stored text not read yet: not kept, and read again when asked)
+            if (!this.pages || this.pages[n - 1] == null) return undefined;
+            const ok = p.str === this.pages[n - 1];
+            if (ok) {
+              p.lines.vw = p.vw;
+              p.lines.vh = p.vh;
+            }
             this.snippets.set(n, ok ? p.lines : null);
             if (this.snippets.size > 64) this.snippets.delete(this.snippets.keys().next().value);
             return ok ? p.lines : null;
@@ -706,7 +940,13 @@ export class BookText {
         if (units.length) units.push({ c: ' ', src: -1 });
         units.push(...l.units);
       }
-      const isHit = (u) => u.src >= hit.a && u.src < hit.b;
+      let isHit = (u) => u.src >= hit.a && u.src < hit.b;
+      if (hit.lg) {
+        // a find made in the lines in reading order: its own units, which may be apart in the stored text
+        const ids = new Set();
+        for (const [li, from, to] of hit.lg) for (let i = from; i < to; i++) ids.add(lines[li].units[i]);
+        isHit = (u) => ids.has(u);
+      }
       const firstHit = units.findIndex(isHit);
       if (firstHit >= 0) {
         let lastHit = units.length - 1;
@@ -721,12 +961,13 @@ export class BookText {
         for (const u of units.slice(a, b)) {
           const c = space(u) ? ' ' : u.c;
           if (c === ' ' && (!out.length || out[out.length - 1].c === ' ')) continue;
-          out.push({ c, src: u.src });
+          out.push({ c, src: u.src, u });
         }
         while (out.length && out[out.length - 1].c === ' ') out.pop();
-        const f = out.findIndex(isHit);
+        const inOut = (o) => isHit(o.u);
+        const f = out.findIndex(inOut);
         let e = out.length - 1;
-        while (e >= 0 && !isHit(out[e])) e--;
+        while (e >= 0 && !inOut(out[e])) e--;
         if (f >= 0) {
           const text = (list) => list.map((u) => u.c).join('');
           return [text(out.slice(0, f)).trimStart(), text(out.slice(f, e + 1)), text(out.slice(e + 1)).trimEnd()];
