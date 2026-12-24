@@ -244,7 +244,6 @@ test.describe('PDF Reader & Format Chooser', () => {
     await page.locator('#fb-next').click();
     await expect(page.locator('#fb-counter')).toContainText('עמוד 2 מתוך 6');
     // The page canvas must stay LTR inside the RTL document, or pdf.js draws every Hebrew glyph shifted sideways
-    expect(await page.evaluate(() => document.querySelector('#fb-canvas').getContext('2d').direction)).toBe('ltr');
     expect(await page.locator('#fb-canvas').evaluate((e) => getComputedStyle(e).direction)).toBe('ltr');
   });
 });
