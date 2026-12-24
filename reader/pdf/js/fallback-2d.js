@@ -52,7 +52,7 @@ export class Fallback2DReader {
           <p style="font-size:16px;margin:0 0 12px;">בחרו קובץ PDF כדי לקרוא אותו כאן.</p>
           <div id="fb-saved" style="display:flex;flex-direction:column;gap:8px;margin-top:14px;"></div>
         </div>
-        <canvas id="fb-canvas" hidden style="max-width:100%;height:auto;box-shadow:0 4px 20px rgba(0,0,0,0.14);background:#fff;"></canvas>
+        <canvas id="fb-canvas" dir="ltr" hidden style="max-width:100%;height:auto;box-shadow:0 4px 20px rgba(0,0,0,0.14);background:#fff;"></canvas>
       </div>
       <footer id="fb-nav" hidden style="display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 14px;border-top:1px solid #d8d2c7;background:#fffdf8;">
         <button type="button" id="fb-prev" style="padding:8px 16px;border:1px solid #d8d2c7;border-radius:4px;background:#fffdf8;cursor:pointer;min-height:44px;font-weight:600;">עמוד קודם</button>
