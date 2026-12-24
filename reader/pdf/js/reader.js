@@ -166,6 +166,7 @@ export class Reader {
     app.shelf.ensureCover(entry);
     this.prepare();
     const book = this.model;
+    d.hingeRight = this.rtl; // right-to-left book: the right board is the front and swings over to the left
     book.use(d, { cover, back, spine, cloth, hurt: entry.model.hurt });
     book.group.position.copy(d.center).multiplyScalar(-1);
     this.root.add(book.group);
@@ -419,6 +420,9 @@ export class Reader {
 
     // leaves in the air, and the stacks they leave and land on
     this.openness = open;
+    // right-to-left book: shut, it lies to the left of its spine (the mirror of the LTR place), so its model is moved the
+    // other way to sit centred where the shelf book is; open, the spread is the same as an LTR one and sits as it does.
+    book.group.position.x = d.hingeRight ? d.center.x * (1 - 2 * open) : -d.center.x;
     if (this.updateHover(dt)) busy = true;
     if (this.updateFlights(dt)) busy = true;
     if (this.easeFold(dt)) busy = true;

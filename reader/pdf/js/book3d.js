@@ -17,6 +17,7 @@ import { leavesOf } from './leaves.js';
 import { knocked } from './years.js';
 import { makeGates } from './roomlight.js';
 import { bandPicture } from './textures.js';
+import { reflipSpine } from './he-spine.js';
 
 export const SHELF_SCALE = 0.8;
 
@@ -317,6 +318,7 @@ export class SpineMesh {
     g.attributes.folioOcc.needsUpdate = true;
     g.computeVertexNormals();
     if (this.band) this.band.update(pts, tans, arc, L, half, Hp);
+    reflipSpine(this);
   }
 }
 

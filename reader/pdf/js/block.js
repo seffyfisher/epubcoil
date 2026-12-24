@@ -149,7 +149,7 @@ export class BlockShape {
    * over onto the right). Returns true when the shape changed.
    */
   solve(hL, hR, open = 1) {
-    const key = `${hL.toFixed(4)}|${hR.toFixed(4)}|${open.toFixed(4)}|${this.d.dive ?? 1}`;
+    const key = `${hL.toFixed(4)}|${hR.toFixed(4)}|${open.toFixed(4)}|${this.d.dive ?? 1}|${this.d.hingeRight ? 'r' : 'l'}`;
     if (key === this.key) return false;
     this.key = key;
     this.hL = hL;
@@ -272,6 +272,41 @@ export class BlockShape {
     const t = NLAY * n;
     const R = this.side[0];
     const L = this.side[1];
+    const q = [0, 0];
+    this.beta = beta;
+    if (this.d.hingeRight) {
+      // Right-to-left book: the mirror image. The right half swings over onto the left one, so shut, the book lies to
+      // the left of its spine and its front board (the right one) is on top: the spine is on the right of the cover.
+      // `turn(x, z)` moves whatever is fixed to the right half, from the right half's own frame.
+      // the left half stays where it lies open (the left turn at beta = π), whatever `open` is
+      const lx0 = L.X[t];
+      const lz0 = L.Z[t];
+      const rgx = R.X[t];
+      const rgz = R.Z[t];
+      for (let i = 0; i < L.X.length; i++) {
+        const x = L.X[i];
+        const z = L.Z[i];
+        L.X[i] = rgx - (x - lx0);
+        L.Z[i] = rgz + (z - lz0);
+        L.A[i] = Math.PI - L.A[i];
+      }
+      const x0 = R.X[t];
+      const z0 = R.Z[t];
+      const gx = (this.gutter.x = -rgx);
+      const gz = (this.gutter.z = lz0);
+      this.turn = (x, z, out) => {
+        out[0] = gx - (x - x0) * c - (z - z0) * s;
+        out[1] = gz + (x - x0) * s - (z - z0) * c;
+        return out;
+      };
+      for (let i = 0; i < R.X.length; i++) {
+        this.turn(R.X[i], R.Z[i], q);
+        R.X[i] = q[0];
+        R.Z[i] = q[1];
+        R.A[i] = Math.PI - beta + R.A[i];
+      }
+      return;
+    }
     const x0 = L.X[t];
     const z0 = L.Z[t];
     const gx = (this.gutter.x = R.X[t]);
@@ -281,8 +316,6 @@ export class BlockShape {
       out[1] = gz + (x - x0) * s - (z - z0) * c;
       return out;
     };
-    this.beta = beta;
-    const q = [0, 0];
     for (let i = 0; i < L.X.length; i++) {
       this.turn(L.X[i], L.Z[i], q);
       L.X[i] = q[0];
@@ -359,6 +392,21 @@ export class BlockShape {
       out[1] = z;
       return out;
     };
+  }
+
+  /** The left half's open placement (its turn at beta = π): from the left half's own frame to the book frame. */
+  turnOpen(x, z, out) {
+    const t = NLAY * (NARC + 1);
+    const L = this.side[1];
+    // (the left half is not moved while a right-hinged book opens, so its top point is still its own-frame one only
+    // before pose; keep the reference points from the open curves instead)
+    const lx0 = this.open[1].X[t];
+    const lz0 = this.open[1].Z[t];
+    const rgx = this.open[0].X[t];
+    const rgz = this.open[0].Z[t];
+    out[0] = rgx - (x - lx0);
+    out[1] = rgz + (z - lz0);
+    return out;
   }
 
   /** Point and angle on a layer (fraction v of the side's thickness, 0 at the board) at arc length s. */

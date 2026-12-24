@@ -6,6 +6,7 @@
 // hold) and carried along its row to a new place.
 
 import * as THREE from 'three';
+import { applyShelfDirection, shelfYaw } from './he-spine.js';
 import { ageBookMaterials, BookModel, bookDims, makeBookMaterials, restyleBookMaterials, SHELF_SCALE } from './book3d.js';
 import { makeSkin, setBindingArt } from './binding.js';
 import { GATES } from './roomlight.js';
@@ -219,6 +220,7 @@ export class Shelf {
     e.model = new BookModel(e.d, e.mats);
     e.model.group.position.copy(e.d.center).multiplyScalar(-1);
     e.slot.add(e.model.group);
+    applyShelfDirection(e);
     for (const m of e.model.pickables()) m.userData.entry = e;
     e.marks = null;
     this.syncPaper(e, pr);
@@ -344,6 +346,7 @@ export class Shelf {
     if (pr.wear > 0 || pr.settings.age > 0) this.app.shared.paper.years.scuff();
     ageBookMaterials(e.mats, pr, seed, e.d);
     e.model.setHurt({ wear: pr.wear, seed });
+    applyShelfDirection(e); // (setHurt may have rebuilt the front board: flip its u again)
     this.app.invalidate();
   }
 
@@ -936,7 +939,7 @@ export class Shelf {
         moving = true;
       }
       e.slot.position.set(px, y, pz);
-      e.slot.rotation.y = e.yaw;
+      e.slot.rotation.y = shelfYaw(e, e.yaw);
       e.slot.visible = visible && e !== this.hiddenEntry;
     }
     // section labels sit on the plank's edge under their sections

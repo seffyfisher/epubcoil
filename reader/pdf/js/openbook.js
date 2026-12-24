@@ -520,12 +520,25 @@ export class OpenBook {
           }
           P[q * 3 + 1] = y;
           N[q * 3 + 1] = dy * no;
-          if (sd) {
+          if (this.d.hingeRight ? !sd : sd) {
             this.shape.turn(x, z, _q);
             P[q * 3] = _q[0];
             P[q * 3 + 2] = _q[1];
-            N[q * 3] = dx * no * c + nu * s;
-            N[q * 3 + 2] = dx * no * s - nu * c;
+            if (this.d.hingeRight) {
+              // the mirror image of the left board's swing
+              N[q * 3] = -(dx * no * c + nu * s);
+              N[q * 3 + 2] = dx * no * s - nu * c;
+            } else {
+              N[q * 3] = dx * no * c + nu * s;
+              N[q * 3 + 2] = dx * no * s - nu * c;
+            }
+          } else if (sd) {
+            // right-to-left book: the left board stays where it lies open
+            this.shape.turnOpen(x, z, _q);
+            P[q * 3] = _q[0];
+            P[q * 3 + 2] = _q[1];
+            N[q * 3] = -dx * no;
+            N[q * 3 + 2] = nu;
           } else {
             P[q * 3] = x;
             P[q * 3 + 2] = z;
@@ -592,11 +605,22 @@ export class OpenBook {
     if (!g.visible) return;
     const { jb, bt, Wc, tp } = this.d;
     const { shape } = this;
-    this.backBoard.position.set(shape.foot[0] + jb + Wc / 2, 0, -bt / 2);
-    // the front board: laid out as it lies when open (x running left from the joint), then turned
-    shape.turn(shape.foot[1] + jb + Wc / 2, -bt / 2, _q);
-    this.frontBoard.position.set(_q[0], 0, _q[1]);
-    this.frontBoard.rotation.y = Math.PI - shape.beta;
+    if (this.d.hingeRight) {
+      // right-to-left book: the front board is the right one and swings over to the left; the back board is the left one
+      shape.turnOpen(shape.foot[1] + jb + Wc / 2, -bt / 2, _q);
+      this.backBoard.position.set(_q[0], 0, _q[1]);
+      this.backBoard.rotation.y = 0;
+      shape.turn(shape.foot[0] + jb + Wc / 2, -bt / 2, _q);
+      this.frontBoard.position.set(_q[0], 0, _q[1]);
+      this.frontBoard.rotation.y = shape.beta - Math.PI;
+    } else {
+      this.backBoard.rotation.y = 0;
+      this.backBoard.position.set(shape.foot[0] + jb + Wc / 2, 0, -bt / 2);
+      // the front board: laid out as it lies when open (x running left from the joint), then turned
+      shape.turn(shape.foot[1] + jb + Wc / 2, -bt / 2, _q);
+      this.frontBoard.position.set(_q[0], 0, _q[1]);
+      this.frontBoard.rotation.y = Math.PI - shape.beta;
+    }
     // the spine runs from joint to joint
     const angle = Math.PI - shape.beta;
     const ca = Math.cos(angle);
