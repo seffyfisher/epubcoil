@@ -204,15 +204,23 @@ export class Reader {
     this.measureView();
     this.computeTexHeight();
 
-    const known = pagestore.list(this.meta.id).then((kept) => {
+    // The pictures kept from another time are a cache: when its list is slow or never comes, the book still opens.
+    // (Until the list is there, kept is null and every page is rendered from the file. When the list comes before the
+    // PDF is open, kept is set first, so a known scan shows its kept pages while the file is still being read, as before.
+    // When it comes later, the pages still waiting are asked for again, so a kept picture is used if it is there.)
+    pagestore.list(this.meta.id).then((kept) => {
       if (this.visit !== visit) return;
-      this.kept = kept;
-      if (!kept.size) return;
-      this.heavy = true;
-      this.prefetchSpread(this.sTarget, 0); // (those there are, already)
+      kept = kept || new Map();
+      if (!this.kept) this.kept = kept;
+      if (kept.size) {
+        this.heavy = true;
+        this.prefetchSpread(this.sTarget, 0); // (those there are, already)
+      }
+      for (const n of [...this.pages.keys()]) if (kept.has(n)) this.requestPage(n, 3);
     });
-    Promise.all([store.getFile(this.meta.id), known])
-      .then(([blob]) => {
+    store
+      .getFile(this.meta.id)
+      .then((blob) => {
         if (!blob) throw new Error('קובץ ה־PDF של ספר זה חסר.');
         return blob.arrayBuffer();
       })

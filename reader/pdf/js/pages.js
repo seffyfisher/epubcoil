@@ -9,6 +9,7 @@ import * as pagestore from './pagestore.js';
 import * as store from './store.js';
 
 const HEAVY = 330; // a page that takes longer than this (ms) is worth keeping
+const KEPT_WAIT = 1500; // a kept picture that has not come by then: the page is rendered from the file instead
 const FINER = 1.6; // a page's image against its size on the screen
 const AHEAD = 4; // spreads got ready beyond the neighbours of the open one
 
@@ -114,16 +115,26 @@ export class Pages {
     const enough = height * 0.92;
     if (rec.h >= enough || rec.pending >= enough) return;
     const { visit } = this;
+    if (kept && !rec.tex && rec.fetched && !rec.keptDone) {
+      // its kept picture is still on its way: wait for it, and render from the file only if it doesn't come soon
+      if (this.doc && !rec.keptTimer && !rec.keptLate) this.keptFallback(n, rec, priority, height, enough, visit);
+      return;
+    }
     if (kept && !rec.tex && !rec.fetched) {
       rec.fetched = true;
       rec.pending = kept;
       this.keptPage(n, kept).then((canvas) => {
         if (this.visit !== visit || this.pages.get(n) !== rec) return;
-        rec.pending = 0;
+        rec.keptDone = true;
+        clearTimeout(rec.keptTimer);
+        rec.keptTimer = 0;
+        if (rec.pending === kept) rec.pending = 0; // (not a render from the file that started meanwhile)
         if (canvas) this.showPage(n, canvas, kept);
         else this.kept.delete(n);
         this.requestPage(n, priority, height); // (sharper, if need be)
       });
+      if (!this.doc) return;
+      this.keptFallback(n, rec, priority, height, enough, visit);
       return;
     }
     if (!this.doc) return;
@@ -135,6 +146,26 @@ export class Pages {
       .catch(() => {
         if (rec.pending === height) rec.pending = 0; // (a finer one may have been asked for since)
       });
+  }
+
+  /** The kept picture hasn't come: after a while, the page is rendered from the file instead. */
+  keptFallback(n, rec, priority, height, enough, visit) {
+    // the kept picture is a cache too: if the store doesn't answer soon, the page is rendered from the file instead
+    // (when the store answers in time, the kept picture is used and nothing is rendered, as before)
+    rec.keptTimer = setTimeout(() => {
+      rec.keptTimer = 0;
+      rec.keptLate = true;
+      if (this.visit !== visit || this.pages.get(n) !== rec || !this.doc) return;
+      if (rec.tex && rec.h >= enough) return;
+      rec.pending = height;
+      this.renderPage(n, priority, height)
+        .then((canvas) => {
+          if (this.visit === visit) this.showPage(n, canvas, height);
+        })
+        .catch(() => {
+          if (rec.pending === height) rec.pending = 0;
+        });
+    }, KEPT_WAIT);
   }
 
   /** A page's image is there: onto its leaf. */
@@ -235,7 +266,7 @@ export class Pages {
     for (let i = 2; i <= AHEAD; i++) want.push(l + 2 * i, l + 2 * i + 1);
     want.push(l - 4, l - 3);
     want.forEach((n, i) => {
-      if (n < firstInside(this.d.from) || n > this.d.pages || this.kept.has(n) || this.pages.has(n)) return;
+      if (n < firstInside(this.d.from) || n > this.d.pages || (this.kept && this.kept.has(n)) || this.pages.has(n)) return;
       this.renderPage(n, 10 + i, this.texH, true)
         .then((canvas) => {
           const rec = this.pages.get(n);

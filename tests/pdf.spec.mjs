@@ -946,3 +946,111 @@ test.describe('PDF Reader: copying before the lines in reading order are read', 
     if (clip != null) expect(clip.normalize('NFC'), 'clipboard after the copy button (pickedText meanwhile: ' + picked.sync + ')').toBe('הַסֵּפֶר הָעִבְרִי'.normalize('NFC'));
   });
 });
+test.describe('PDF Reader: a page store that never answers', () => {
+  test.use({ reducedMotion: 'reduce', serviceWorkers: 'block' });
+  test('a second book opens, its pages and its text, even when the kept page pictures never answer', async ({ page, context }) => {
+    test.setTimeout(300000);
+    // the store of kept page pictures never opens, so nothing asked of it is ever answered
+    // (on the prototype: WebKit puts the native indexedDB.open back on the object itself)
+    await context.addInitScript(() => {
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (name, ...rest) {
+        return name === 'folio-pages' ? Object.assign(new EventTarget(), { result: null }) : open.call(this, name, ...rest);
+      };
+    });
+    await page.goto('/reader/pdf/?dev');
+    await waitForFolioReady(page);
+    const books = '/workspace/epubcoil-pdf-qa/books/';
+    const results = [];
+    for (const name of ['sipur-pashut', 'hatzlacha', 'masa']) {
+      const before = await page.evaluate(() => window.__folioApp.metas.length);
+      await page.locator('#file-input').setInputFiles(books + name + '.pdf');
+      await page.waitForFunction((n) => window.__folioApp.metas.length > n, before, { timeout: 120000 });
+      if (await page.evaluate(() => window.__folioApp.reader.active)) {
+        await page.evaluate(() => window.__folioApp.reader.close());
+        await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 60000 });
+      }
+      await page.evaluate((k) => window.__folioApp.openBookById(window.__folioApp.metas.find((m) => m.fileName.includes(k)).id), name);
+      const opened = await page
+        .waitForFunction(() => window.__folioApp.reader.phase === 'reading' && window.__folioApp.reader.doc, null, { timeout: 25000 })
+        .then(() => true, () => false);
+      const st = await page.evaluate(async () => {
+        const r = window.__folioApp.reader;
+        if (!r.doc) return { doc: false, ready: false, hits: -1, shown: 0 };
+        r.text && r.text.hurry();
+        const deadline = Date.now() + 20000;
+        while (!(r.text && r.text.ready) && Date.now() < deadline) await new Promise((res) => setTimeout(res, 200));
+        const d2 = Date.now() + 15000;
+        while (![...r.pages.values()].some((rec) => rec.tex) && Date.now() < d2) await new Promise((res) => setTimeout(res, 200));
+        const shown = [...r.pages.values()].filter((rec) => rec.tex).length;
+        return { doc: true, ready: !!(r.text && r.text.ready), hits: r.text ? r.text.find('שלום').length : -1, shown };
+      });
+      results.push([name, { opened, ...st }]);
+      if (await page.evaluate(() => window.__folioApp.reader.active)) {
+        await page.evaluate(() => window.__folioApp.reader.close());
+        await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 60000 }).catch(() => {});
+      }
+    }
+    console.log(JSON.stringify(results));
+    for (const [name, st] of results) {
+      expect(st.opened && st.doc, name + ': the PDF is open').toBe(true);
+      expect(st.ready, name + ': the text is read').toBe(true);
+      expect(st.hits, name + ': search finds שלום').toBeGreaterThan(0);
+      expect(st.shown, name + ': pages are drawn').toBeGreaterThan(0);
+    }
+  });
+});
+
+test.describe('PDF Reader: a scan whose pages were kept', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('opens again from its kept pictures, without rendering those pages from the file', async ({ page, context, browserName }) => {
+    test.setTimeout(240000);
+    await context.route('**/reader/pdf/js/pages.js*', async (route) => {
+      const res = await route.fetch();
+      const body = (await res.text())
+        .replace('const HEAVY = 330;', 'const HEAVY = 0;')
+        .replace('await renderPageToCanvas(this.docs[lane] || this.doc, n, Math.round(height * aspect), height);', '(window.__renders = (window.__renders || 0) + 1, await renderPageToCanvas(this.docs[lane] || this.doc, n, Math.round(height * aspect), height));');
+      await route.fulfill({ response: res, body });
+    });
+    await page.goto('/reader/pdf/?dev');
+    await waitForFolioReady(page);
+    await page.locator('#file-input').setInputFiles(path.join(pdfDir, 'scanned-no-text.pdf'));
+    await page.waitForFunction(() => window.__folioApp.metas.some((m) => m.fileName.includes('scanned-no-text')), { timeout: 30000 });
+    const openIt = async () => {
+      if (await page.evaluate(() => window.__folioApp.reader.active)) {
+        await page.evaluate(() => window.__folioApp.reader.close());
+        await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 60000 });
+      }
+      await page.evaluate(() => {
+        window.__renders = 0;
+      });
+      await page.evaluate(() => window.__folioApp.openBookById(window.__folioApp.metas.find((m) => m.fileName.includes('scanned-no-text')).id));
+      await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading', null, { timeout: 120000 });
+    };
+    await openIt();
+    await expect
+      .poll(() => page.evaluate(() => (window.__folioApp.reader.kept ? window.__folioApp.reader.kept.size : 0)), { timeout: 60000 })
+      .toBeGreaterThan(0);
+    await page.waitForTimeout(1500);
+    const first = await page.evaluate(() => window.__renders || 0);
+    await openIt();
+    await page.waitForFunction(() => [...window.__folioApp.reader.pages.values()].some((rec) => rec.tex), null, { timeout: 60000 });
+    await page.waitForTimeout(4000);
+    const st = await page.evaluate(() => {
+      const r = window.__folioApp.reader;
+      return {
+        renders: window.__renders || 0,
+        keptMap: r.kept ? r.kept.size : null,
+        fetched: [...r.pages.values()].filter((rec) => rec.fetched).length,
+        late: [...r.pages.values()].filter((rec) => rec.keptLate).length,
+        shown: [...r.pages.values()].filter((rec) => rec.tex).length,
+      };
+    });
+    console.log(JSON.stringify({ browserName, first, ...st }));
+    expect(st.keptMap).toBeGreaterThan(0);
+    expect(st.fetched, 'pages taken from the kept pictures').toBeGreaterThan(0);
+    expect(st.late, 'no kept picture had to fall back to rendering').toBe(0);
+    expect(st.shown).toBeGreaterThan(0);
+    expect(st.renders, 'pages rendered from the file on the second opening').toBeLessThan(first);
+  });
+});

@@ -14,10 +14,22 @@ function open() {
     req.onerror = req.onblocked = () => reject(req.error || new Error('blocked'));
   }));
 }
+// settled by the request, or by its transaction ending without it (an abort that never reached the request)
 const done = (req) =>
   new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
+    const tx = req.transaction;
+    if (tx) {
+      tx.addEventListener('abort', () => reject(tx.error || new Error('aborted')));
+      tx.addEventListener('complete', () => resolve(req.result));
+    }
+  });
+const finished = (tx) =>
+  new Promise((resolve, reject) => {
+    tx.addEventListener('complete', () => resolve(true));
+    tx.addEventListener('abort', () => reject(tx.error || new Error('aborted')));
+    tx.addEventListener('error', () => {});
   });
 const pages = async (mode) => (await open()).transaction('pages', mode).objectStore('pages');
 const of = (book, page = '') => IDBKeyRange.bound(`${book}|${page}`, `${book}|${page}\uffff`);
@@ -39,7 +51,8 @@ export async function get(book, page, h) {
     const rec = await done(s.get(`${book}|${page}|${h}`));
     if (!rec) return null;
     if (Date.now() - rec.at > 864e5) s.put({ ...rec, at: Date.now() });
-    return rec.blob;
+    // kept as a Blob before, as its bytes since (a Blob can't be stored in some WebKit contexts)
+    return rec.blob || (rec.buf ? new Blob([rec.buf], { type: rec.type || 'image/jpeg' }) : null);
   } catch {
     return null;
   }
@@ -48,10 +61,13 @@ export async function get(book, page, h) {
 /** Keep a page's picture, instead of a smaller one there may be. */
 export async function put(book, page, h, blob) {
   try {
+    // the bytes, read before the transaction is opened (a transaction can't wait on anything outside itself)
+    const buf = await blob.arrayBuffer();
     const s = await pages('readwrite');
+    const tx = s.transaction;
     s.delete(of(book, page + '|'));
-    await done(s.put({ key: `${book}|${page}|${h}`, at: Date.now(), size: blob.size, blob }));
-    return true;
+    s.put({ key: `${book}|${page}|${h}`, at: Date.now(), size: blob.size, buf, type: blob.type });
+    return await finished(tx);
   } catch {
     return false;
   }
