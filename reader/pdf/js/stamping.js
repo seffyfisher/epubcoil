@@ -557,9 +557,9 @@ const foilOf = (look) => (luminance(look.cloth) < 0.3 ? look.accent : look.ink);
 
 /** What stamps a spine: how its styles are called by the ones who look after a book's details (ui.js). */
 export const SPINES = [
-  { key: 'serif', label: 'Lettering' },
-  { key: 'mono', label: 'Label' },
-  { key: 'sans', label: 'Compartments' },
+  { key: 'serif', label: 'אותיות' },
+  { key: 'mono', label: 'תווית' },
+  { key: 'sans', label: 'מדורים' },
 ];
 
 /**

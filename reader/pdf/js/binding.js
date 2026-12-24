@@ -16,8 +16,8 @@ import { roomLight, ROOM_LIGHT_GLSL, OPEN } from './roomlight.js';
 export const BINDINGS = {
   // tile, height: as bindings.py printed them (cm); relief, how much of its slope shows; tone, of its own colour;
   // rough; gloss, of what it mirrors; fuzz, the soft light on its fibres seen from the side; wear, along the edges
-  cloth: { label: 'Cloth', tile: 5.4, height: 0.01942, relief: 0.8, tone: 1.5, rough: 0.72, gloss: 0.55, fuzz: 0.3, wear: 0.3 },
-  leather: { label: 'Leather', tile: 6, height: 0.01647, relief: 1.05, tone: 1.05, rough: 0.37, gloss: 1, fuzz: 0, wear: 0.4 },
+  cloth: { label: 'בד', tile: 5.4, height: 0.01942, relief: 0.8, tone: 1.5, rough: 0.72, gloss: 0.55, fuzz: 0.3, wear: 0.3 },
+  leather: { label: 'עור', tile: 6, height: 0.01647, relief: 1.05, tone: 1.05, rough: 0.37, gloss: 1, fuzz: 0, wear: 0.4 },
 };
 export const bindingKind = (look) => (look && BINDINGS[look.material] ? look.material : 'cloth');
 

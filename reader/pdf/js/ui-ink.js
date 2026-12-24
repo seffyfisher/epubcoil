@@ -5,7 +5,7 @@ import { inkSettings, PEN_COLORS, MARKER_COLORS, PENCIL_COLORS, PENCIL_GRADES, R
 import { $, choose, fill, slider } from './ui-common.js';
 import { drawTool } from './ui-pictures.js';
 
-const NAMES = { pen: 'Pen', pencil: 'Pencil', marker: 'Highlighter', eraser: 'Eraser' };
+const NAMES = { pen: 'עט', pencil: 'עיפרון', marker: 'מרקר', eraser: 'מחק' };
 const HOLD = 420; // ms: this long on a tool opens its settings
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const css = (rgb, a = 1) => `rgba(${rgb.join(',')},${a})`;
@@ -76,7 +76,7 @@ export class InkUI {
       const kind = TOOL_KIND[tool] || 'eraser';
       const name = this.inkName(tool);
       b.setAttribute('aria-label', name);
-      b.title = `${name}: hold for its settings`;
+      b.title = `${name}: לחיצה ארוכה להגדרות`;
       drawTool(b.firstChild, kind, this.inkRgb(tool));
     }
     this.syncMini();
@@ -160,23 +160,23 @@ export class InkUI {
     const rgb = this.inkRgb(tool);
     const pop = $('ink-pop');
     pop.setAttribute('aria-label', NAMES[kind]);
-    const reset = `<button type="button" class="ib" data-reset="1" aria-label="As it came" title="As it came" style="min-width:40px;height:40px">${ICON.reset}</button>`;
+    const reset = `<button type="button" class="ib" data-reset="1" aria-label="חזרה לברירת המחדל" title="חזרה לברירת המחדל" style="min-width:40px;height:40px">${ICON.reset}</button>`;
     pop.innerHTML = [
       '<canvas id="ip-preview" aria-hidden="true"></canvas>',
       colours.length
-        ? `<div class="inks" role="radiogroup" aria-label="Colour">${colours
+        ? `<div class="inks" role="radiogroup" aria-label="צבע">${colours
             .map((c) => `<button type="button" class="dot" role="radio" data-color="${c.id}" aria-checked="${c.id === st.color}" aria-label="${c.name}" title="${c.name}" style="background:${c.ui && kind === 'marker' ? c.ui : css(c.rgb || lead.rgb.map((v) => Math.round(v + (255 - v) * 0.18)))}"></button>`)
             .join('')}${reset}</div>`
         : '',
       kind === 'pencil'
-        ? `<div class="leads" role="radiogroup" aria-label="Lead">${PENCIL_GRADES.map((g) => `<button type="button" role="radio" data-grade="${g.id}" aria-checked="${g.id === st.grade}" aria-label="${g.name}" title="${g.name}"><canvas></canvas>${g.id}</button>`).join('')}</div>`
+        ? `<div class="leads" role="radiogroup" aria-label="עובי העופרת">${PENCIL_GRADES.map((g) => `<button type="button" role="radio" data-grade="${g.id}" aria-checked="${g.id === st.grade}" aria-label="${g.name}" title="${g.name}"><canvas></canvas>${g.id}</button>`).join('')}</div>`
         : '',
-      slider({ k: 'size', min: rng.size[0], max: rng.size[1], step: 0.05, value: st.size, name: 'Thickness', cls: 'wedge' }).replace(/<\/div>$/, kind === 'eraser' ? `${reset}</div>` : '</div>'),
-      rng.opacity ? slider({ k: 'opacity', min: rng.opacity[0], max: rng.opacity[1], step: 0.05, value: st.opacity, name: 'Strength', style: `--tr:linear-gradient(90deg,${css(rgb, 0.25)},${css(rgb)})` }) : '',
-      kind !== 'eraser' ? slider({ k: 'pressure', min: 0, max: 1, step: 0.05, value: st.pressure, name: 'How much it follows your pressure', from: 'press' }) : '',
-      kind !== 'eraser' ? slider({ k: 'smooth', min: 0, max: 1, step: 0.05, value: st.smooth, name: 'Steadiness', from: 'steady' }) : '',
+      slider({ k: 'size', min: rng.size[0], max: rng.size[1], step: 0.05, value: st.size, name: 'עובי', cls: 'wedge' }).replace(/<\/div>$/, kind === 'eraser' ? `${reset}</div>` : '</div>'),
+      rng.opacity ? slider({ k: 'opacity', min: rng.opacity[0], max: rng.opacity[1], step: 0.05, value: st.opacity, name: 'עוצמה', style: `--tr:linear-gradient(90deg,${css(rgb, 0.25)},${css(rgb)})` }) : '',
+      kind !== 'eraser' ? slider({ k: 'pressure', min: 0, max: 1, step: 0.05, value: st.pressure, name: 'עד כמה הוא מגיב ללחץ', from: 'press' }) : '',
+      kind !== 'eraser' ? slider({ k: 'smooth', min: 0, max: 1, step: 0.05, value: st.smooth, name: 'ייצוב הקו', from: 'steady' }) : '',
       kind === 'marker'
-        ? `<div class="line"><div class="seg" role="radiogroup" aria-label="Tip" style="width:112px"><button type="button" role="radio" data-tip="chisel" aria-label="Chisel tip" title="Chisel tip">${ICON.chisel}</button><button type="button" role="radio" data-tip="round" aria-label="Round tip" title="Round tip">${ICON.round}</button></div><button type="button" class="ib toggle" data-lines="1" aria-pressed="${st.lines !== false}" aria-label="Keep to the lines of text" title="Keep to the lines of text">${ICON.lines}</button></div>`
+        ? `<div class="line"><div class="seg" role="radiogroup" aria-label="חוד" style="width:112px"><button type="button" role="radio" data-tip="chisel" aria-label="חוד שטוח" title="חוד שטוח">${ICON.chisel}</button><button type="button" role="radio" data-tip="round" aria-label="חוד עגול" title="חוד עגול">${ICON.round}</button></div><button type="button" class="ib toggle" data-lines="1" aria-pressed="${st.lines !== false}" aria-label="להיצמד לשורות הטקסט" title="להיצמד לשורות הטקסט">${ICON.lines}</button></div>`
         : '',
     ].join('');
     choose(pop, 'tip', st.tip);

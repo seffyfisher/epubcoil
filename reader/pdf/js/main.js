@@ -687,7 +687,7 @@ class App {
 
   // ---------------------------------------------------------------- your shelves
   createShelf(name) {
-    const s = { id: newShelfId(), name: (name || '').trim().slice(0, 40) || 'New shelf' };
+    const s = { id: newShelfId(), name: (name || '').trim().slice(0, 40) || 'מדף חדש' };
     this.shelves.push(s);
     saveShelves(this.shelves);
     this.relayout(null, true);
@@ -959,7 +959,7 @@ class App {
     try {
       this.ui.toast('מייצא…', 6000);
       const { blob, name, count } = await exportAnnotated(meta);
-      if (await this.giveFile(new File([blob], name, { type: 'application/pdf' }), meta.title)) this.ui.toast(count ? `Exported with ${count} mark${count === 1 ? '' : 's'}` : 'Exported');
+      if (await this.giveFile(new File([blob], name, { type: 'application/pdf' }), meta.title)) this.ui.toast(count ? `הקובץ יוצא עם ${count} סימונים` : 'הקובץ יוצא');
     } catch (err) {
       console.error(err);
       this.ui.toast('הייצוא נכשל: ' + (err.message || err));
@@ -995,12 +995,12 @@ class App {
     this.backing = true;
     try {
       this.saveNow();
-      const file = await makeBackup(this.metas, (i, n, title) => this.ui.toast(title || 'Backup', 60000, (i + 0.5) / n));
+      const file = await makeBackup(this.metas, (i, n, title) => this.ui.toast(title || 'גיבוי', 60000, (i + 0.5) / n));
       this.ui.hideToast();
-      if (await this.giveFile(file, 'Folio')) this.ui.toast(`${this.metas.length} ${this.metas.length === 1 ? 'book' : 'books'} saved`, 3000);
+      if (await this.giveFile(file, 'Folio')) this.ui.toast(this.metas.length === 1 ? 'ספר אחד נשמר' : `נשמרו ${this.metas.length} ספרים`, 3000);
     } catch (err) {
       console.error('backup', err);
-      this.ui.toast('The backup failed: ' + (err.message || err), 7000);
+      this.ui.toast('הגיבוי נכשל: ' + (err.message || err), 7000);
     } finally {
       this.backing = false;
     }
@@ -1010,7 +1010,7 @@ class App {
   bringBack(file) {
     return this.queueImport(1, async () => {
       const back = await openBackup(file);
-      if (!back) return this.ui.toast('That is not a Folio backup', 5000);
+      if (!back) return this.ui.toast('זה לא קובץ גיבוי של הספרייה', 5000);
       this.saveNow();
       const res = await restoreBackup(back, this.metas, (i, n, title) => this.ui.toast(title, 60000, (i + 0.5) / n));
       if (res.settings) {
@@ -1018,9 +1018,9 @@ class App {
         return;
       }
       this.shelves = loadShelves();
-      const parts = [`${res.added.length} added`];
-      if (res.joined) parts.push(`${res.joined} already here`);
-      if (res.lost.length) parts.push(`no PDF for ${res.lost.slice(0, 2).join(', ')}${res.lost.length > 2 ? ` and ${res.lost.length - 2} more` : ''}`);
+      const parts = [res.added.length === 1 ? 'נוסף ספר אחד' : `נוספו ${res.added.length} ספרים`];
+      if (res.joined) parts.push(`${res.joined} כבר נמצאים כאן`);
+      if (res.lost.length) parts.push(`חסר קובץ PDF עבור ${res.lost.slice(0, 2).join(', ')}${res.lost.length > 2 ? ` ועוד ${res.lost.length - 2}` : ''}`);
       this.ui.toast(parts.join(', '), res.lost.length ? 9000 : 3000);
       if (this.reader.isOpen) {
         this.metas = await store.listBooks().then((all) => all.map((m) => this.metas.find((x) => x.id === m.id) || m)); // (the open book stays the same object)
@@ -1055,13 +1055,13 @@ class App {
   async takeFolder(files, pathOf) {
     let groups = folderShelves(files, pathOf);
     if (!groups.length) {
-      this.ui.toast('No PDFs in that folder', 2600);
+      this.ui.toast('אין קובצי PDF בתיקייה הזו', 2600);
       return;
     }
     // without folder paths (an older iPad) the files still make one new shelf; loose files dropped beside
     // folders are added the ordinary way
     const loose = groups.find((g) => !g.name);
-    if (loose && groups.length === 1) loose.name = 'New shelf';
+    if (loose && groups.length === 1) loose.name = 'מדף חדש';
     else if (loose) groups = groups.filter((g) => g !== loose);
     const total = groups.reduce((n, g) => n + g.files.length, 0);
     const reading = this.reader.isOpen;
@@ -1075,7 +1075,7 @@ class App {
         this.ui.setSortLabel(this.arrangeLabel());
       }
       for (const g of groups) {
-        const name = g.name.trim().slice(0, 40) || 'New shelf';
+        const name = g.name.trim().slice(0, 40) || 'מדף חדש';
         let s = this.shelves.find((x) => x.name.toLowerCase() === name.toLowerCase());
         if (!s) {
           s = { id: newShelfId(), name };
@@ -1127,8 +1127,8 @@ class App {
       if (report.added || report.moved) {
         const n = report.added + report.moved;
         const secs = new Set(this.metas.filter((m) => report.shelves.some((x) => x.id === m.shelf) && m.section).map((m) => m.shelf + '|' + m.section)).size;
-        said.push(`${n} added to ${shelfNames}${secs ? ` in ${secs} section${secs === 1 ? '' : 's'}` : ''}`);
-      } else said.push(`Nothing new for ${shelfNames}`);
+        said.push(`${n === 1 ? 'נוסף ספר אחד' : `נוספו ${n} ספרים`} אל ${shelfNames}${secs ? ` ב־${secs} מדורים` : ''}`);
+      } else said.push(`אין חדש עבור ${shelfNames}`);
       this.importDone({ skipped: report.skipped, failed: report.failed, said }, 4200);
       clearTimeout(this.importT);
       this.importT = 0;
@@ -1170,11 +1170,11 @@ class App {
     if (this.importing > 1) return;
     this.imported = null;
     const parts = t.said;
-    if (t.added) parts.push(`${t.added} added`);
-    if (t.skipped) parts.push(`${t.skipped} already here`);
+    if (t.added) parts.push(t.added === 1 ? 'נוסף ספר אחד' : `נוספו ${t.added} ספרים`);
+    if (t.skipped) parts.push(`${t.skipped} כבר נמצאים כאן`);
     const n = t.failed.length;
-    if (n) parts.push(`can’t read ${t.failed.slice(0, 2).join(', ')}${n > 2 ? ` and ${n - 2} more` : ''}`);
-    const msg = parts.join(', ') || 'Nothing new';
+    if (n) parts.push(`לא ניתן לקרוא את ${t.failed.slice(0, 2).join(', ')}${n > 2 ? ` ועוד ${n - 2}` : ''}`);
+    const msg = parts.join(', ') || 'אין חדש';
     this.ui.toast(msg[0].toUpperCase() + msg.slice(1), n ? 9000 : ms);
   }
 
@@ -1183,11 +1183,11 @@ class App {
    * are still to be done.
    */
   queueImport(count, job) {
-    if (this.importing) this.ui.toast(`${count} more to come`, 1600);
+    if (this.importing) this.ui.toast(`עוד ${count} בדרך`, 1600);
     this.importing = (this.importing || 0) + 1;
     this.imports = (this.imports || Promise.resolve()).then(job).catch((err) => {
       console.error('import', err);
-      this.ui.toast('Import failed: ' + (err.message || err), 6000);
+      this.ui.toast('הייבוא נכשל: ' + (err.message || err), 6000);
     }).finally(() => this.importing--);
     return this.imports;
   }

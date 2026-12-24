@@ -12,22 +12,22 @@ export const FONTS = {
 
 // Binding cloths, sampled from the kinds of colours seen on the reference shelf.
 export const CLOTH_NAMES = {
-  '#7c1d25': 'Morocco red',
-  '#b23a2e': 'Vermilion',
-  '#571f30': 'Burgundy',
-  '#4a3560': 'Aubergine',
-  '#1d2f52': 'Navy',
-  '#2d5a8a': 'Cobalt',
-  '#567a8c': 'Slate blue',
-  '#1f4a3d': 'Bottle green',
-  '#5f6b3a': 'Moss',
-  '#93a08c': 'Sage',
-  '#c79b3b': 'Ochre',
-  '#b68a5c': 'Tan',
-  '#6a4530': 'Chestnut',
-  '#d8cfbc': 'Linen',
-  '#8b8780': 'Grey',
-  '#29292c': 'Black',
+  '#7c1d25': 'אדום מרוקו',
+  '#b23a2e': 'אדום ורמיליון',
+  '#571f30': 'בורדו',
+  '#4a3560': 'חציל',
+  '#1d2f52': 'כחול נייבי',
+  '#2d5a8a': 'כחול קובלט',
+  '#567a8c': 'כחול צפחה',
+  '#1f4a3d': 'ירוק בקבוק',
+  '#5f6b3a': 'ירוק טחב',
+  '#93a08c': 'ירוק מרווה',
+  '#c79b3b': 'אוכרה',
+  '#b68a5c': 'חום בהיר',
+  '#6a4530': 'חום ערמונים',
+  '#d8cfbc': 'פשתן',
+  '#8b8780': 'אפור',
+  '#29292c': 'שחור',
 };
 export const CLOTHS = Object.keys(CLOTH_NAMES);
 

@@ -10,8 +10,8 @@ import { BOARD_TILES, LIGHT_TILES, tile } from './ui-pictures.js';
 const CANDLE_KEY = 'folio.candle.min';
 const MINUTES = [10, 15, 25, 45];
 // what the brightness and the liveliness of a light are called: its wick, its flames …
-const BRIGHT = { candle: 'Brightness', oil: 'Wick', desk: 'Dimmer', fire: 'Fire', sun: 'Sun', rain: 'Daylight' };
-const LIVELY = { candle: 'Flicker', oil: 'Flicker', fire: 'Flames', sun: 'Breeze', rain: 'Rain' };
+const BRIGHT = { candle: 'בהירות', oil: 'פתילה', desk: 'עמעום', fire: 'אש', sun: 'שמש', rain: 'אור יום' };
+const LIVELY = { candle: 'הבהוב', oil: 'הבהוב', fire: 'להבות', sun: 'רוח', rain: 'גשם' };
 const DAYLONG = 'linear-gradient(90deg,#f3a77c,#ffe9c4 22%,#fffdf4 46%,#ffe6ae 70%,#ff9c55 88%,#b8567a)';
 
 /** A black body's colour at T kelvin, roughly (for the warmth slider's track). */
@@ -124,7 +124,7 @@ export class RoomUI {
     this.rowsFor = id;
     const box = $('lp-more');
     // (no light on: the day's own; one that is has its brightness among its settings)
-    $('lp-day').innerHTML = id ? '' : slider({ k: 'day', min: DIM[0], max: DIM[1], step: 0.02, value: L.daylight, name: 'Daylight', from: 'dim', to: 'bright' });
+    $('lp-day').innerHTML = id ? '' : slider({ k: 'day', min: DIM[0], max: DIM[1], step: 0.02, value: L.daylight, name: 'אור יום', from: 'dim', to: 'bright' });
     if (!id) {
       box.textContent = '';
       this.placePop();
@@ -137,17 +137,17 @@ export class RoomUI {
     const seg = (b) => `<button type="button" role="radio" ${b}</button>`;
     box.innerHTML = [
       range('brightness', D.brightness, 0.05, { name: BRIGHT[id], from: 'dim', to: 'bright' }),
-      D.warmth ? range('warmth', D.warmth, 25, { name: 'Warmth', from: '<svg></svg>', to: '<svg></svg>', style: `--tr:linear-gradient(90deg,${glow(D.warmth[0])},color-mix(in srgb,${glow(D.warmth[1])},#fff 45%))` }) : '',
+      D.warmth ? range('warmth', D.warmth, 25, { name: 'חמימות', from: '<svg></svg>', to: '<svg></svg>', style: `--tr:linear-gradient(90deg,${glow(D.warmth[0])},color-mix(in srgb,${glow(D.warmth[1])},#fff 45%))` }) : '',
       D.time
-        ? `<div class="sl"><button type="button" class="ib" data-clock="1" aria-pressed="${!!s.clock}" aria-label="Follow the clock" title="Follow the clock">${ICON.clock}</button>${slider({ k: 'time', min: D.time[0], max: D.time[1], step: 0.25, value: s.time, name: 'Time of day', style: `--tr:${DAYLONG}` })
+        ? `<div class="sl"><button type="button" class="ib" data-clock="1" aria-pressed="${!!s.clock}" aria-label="לפי השעון" title="לפי השעון">${ICON.clock}</button>${slider({ k: 'time', min: D.time[0], max: D.time[1], step: 0.25, value: s.time, name: 'שעה ביום', style: `--tr:${DAYLONG}` })
             .replace(/^<div class="sl">/, '')
             .replace(/<\/div>$/, '')}<span id="lp-time"></span></div>`
         : '',
       D.liveliness ? range('liveliness', D.liveliness, 0.05, { name: LIVELY[id], from: 'calm', to: 'lively' }) : '',
       D.timer
-        ? `<div class="line"><div class="seg" role="radiogroup" aria-label="Minutes" style="flex:1">${MINUTES.map((m) => seg(`data-min="${m}" aria-checked="${m === this.minutes}" aria-label="${m} minutes">${m}`)).join('')}</div><span id="lp-left" class="quiet" style="font-size:16px;font-variant-numeric:tabular-nums"></span><button type="button" class="btn" data-more="5" aria-label="Five more minutes" style="padding:0 14px">+5</button></div>`
+        ? `<div class="line"><div class="seg" role="radiogroup" aria-label="דקות" style="flex:1">${MINUTES.map((m) => seg(`data-min="${m}" aria-checked="${m === this.minutes}" aria-label="${m} דקות">${m}`)).join('')}</div><span id="lp-left" class="quiet" style="font-size:16px;font-variant-numeric:tabular-nums"></span><button type="button" class="btn" data-more="5" aria-label="עוד חמש דקות" style="padding:0 14px">+5</button></div>`
         : '',
-      `<div class="line" style="margin-top:4px"><div class="seg" role="radiogroup" aria-label="Side" style="width:112px">${seg(`data-side="-1" aria-checked="${side < 0}" aria-label="On the left" title="On the left">${ICON.lampLeft}`)}${seg(`data-side="1" aria-checked="${side > 0}" aria-label="On the right" title="On the right">${ICON.lampRight}`)}</div></div>`,
+      `<div class="line" style="margin-top:4px"><div class="seg" role="radiogroup" aria-label="צד" style="width:112px">${seg(`data-side="-1" aria-checked="${side < 0}" aria-label="בצד שמאל" title="בצד שמאל">${ICON.lampLeft}`)}${seg(`data-side="1" aria-checked="${side > 0}" aria-label="בצד ימין" title="בצד ימין">${ICON.lampRight}`)}</div></div>`,
     ].join('');
     this.syncTime();
     this.placePop();
@@ -178,7 +178,7 @@ export class RoomUI {
     b.dataset.on = String(!!(L.room || c));
     const m = c ? Math.ceil(c.remaining / 60) : 0;
     $('light-time').textContent = c ? `${m}′` : '';
-    nameIt(b, ['Light and room', L.room && LIGHTS[L.room].label, c && `candle, ${m} minutes left`].filter(Boolean).join(': '));
+    nameIt(b, ['תאורה וחדר', L.room && LIGHTS[L.room].label, c && `נר, נשארו ${m} דקות`].filter(Boolean).join(': '));
     if ($('light-pop').hidden) return;
     for (const t of $('lp-lights').children) t.setAttribute('aria-pressed', String(L.isOn(t.dataset.light)));
     $('lp-dark').setAttribute('aria-pressed', String(L.dark));

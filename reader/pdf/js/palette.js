@@ -7,9 +7,9 @@ import { themePalette } from './textures.js';
 
 /** What a wall can be painted: plaster, black, or the colour of the book you are at (its cloth, deepened). */
 export const WALLS = [
-  { key: 'light', label: 'Plaster', bg: '#e6e3db', fg: '#1a1917' },
-  { key: 'dark', label: 'Black', bg: '#000000', fg: '#f4f4f0' },
-  { key: 'color', label: 'The colour of the book', bg: null },
+  { key: 'light', label: 'טיח', bg: '#e6e3db', fg: '#1a1917' },
+  { key: 'dark', label: 'שחור', bg: '#000000', fg: '#f4f4f0' },
+  { key: 'color', label: 'הצבע של הספר', bg: null },
 ];
 const wall = (key) => WALLS.find((w) => w.key === key && w.bg) || WALLS[0];
 const CREAM = new THREE.Color('#f3e8d3');

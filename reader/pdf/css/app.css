@@ -583,10 +583,11 @@ body[data-night] .dot {
 .sl > span:first-child {
   color: inherit;
   width: 62px;
+  white-space: nowrap;
 }
 .sl > span:last-child {
   min-width: 48px;
-  text-align: right;
+  text-align: end;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -668,7 +669,7 @@ input[type='range']::-moz-range-thumb {
   bottom: -2px;
   width: 4px;
   height: 4px;
-  margin-left: -2px;
+  margin-inline-start: -2px;
   border-radius: 2px;
   background: var(--text2);
   pointer-events: none;
@@ -836,7 +837,7 @@ input[type='range']::-moz-range-thumb {
   top: 1px;
   width: 3px;
   height: 10px;
-  margin-left: -1.5px;
+  margin-inline-start: -1.5px;
   background: var(--flag);
 }
 .goto-num {
@@ -1758,4 +1759,12 @@ html[dir='rtl'] #back-to-reader svg {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* RTL: a range's thumb starts at the right, so its filled part and the default-value dot are measured from the right too */
+html[dir='rtl'] input[type='range'] {
+  --tr: linear-gradient(270deg, color-mix(in srgb, var(--fg) 72%, transparent) calc(13px + (100% - 26px) * var(--v, 0)), var(--fill2) 0);
+}
+html[dir='rtl'] .tk.wedge::before {
+  clip-path: polygon(100% 42%, 0 0, 0 100%, 100% 58%);
 }

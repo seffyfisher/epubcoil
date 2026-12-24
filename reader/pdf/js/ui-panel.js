@@ -55,7 +55,7 @@ export class PanelUI {
     this.closePopovers();
     this.panelMode = mode;
     this.panel.dataset.side = mode === 'index' || mode === 'book' ? 'left' : 'right';
-    this.panel.setAttribute('aria-label', name || 'About this book');
+    this.panel.setAttribute('aria-label', name || 'פרטי הספר');
     this.panel.toggleAttribute('data-bare', !name && !tools);
     $('panel-name').hidden = tools.includes('class="find"');
     $('panel-name').textContent = name;
@@ -198,13 +198,13 @@ export class PanelUI {
     const body = this.openPanel(
       'shelf',
       s.name,
-      `<section><div class="card"><input id="f-shelf-name" value="${esc(s.name)}" aria-label="The shelf's name" autocomplete="off" enterkeyhint="done"></div></section>
+      `<section><div class="card"><input id="f-shelf-name" value="${esc(s.name)}" aria-label="שם המדף" autocomplete="off" enterkeyhint="done"></div></section>
        ${secs.length ? `<section><h3>מדורים</h3><div class="card">${secs.map((x) => `<input data-sec="${esc(x)}" value="${esc(x)}" dir="auto" placeholder="ללא מדור" aria-label="שם מדור" autocomplete="off" enterkeyhint="done">`).join('')}</div></section>` : ''}
        <section><ul class="rows checks">${[...app.metas]
          .sort(byTitle)
          .map((m) => `<li><label><input type="checkbox" data-id="${esc(m.id)}"${m.shelf === s.id ? ' checked' : ''}><span class="tick" aria-hidden="true">${ICON.check}</span><span class="w">${esc(m.title)}</span>${m.shelf && m.shelf !== s.id ? `<span class="n">${esc(nameOf(m.shelf))}</span>` : ''}</label></li>`)
          .join('')}</ul></section>
-       <section>${binRow('shelf', 'Remove the shelf; its books stay', 'Remove the shelf')}</section>`,
+       <section>${binRow('shelf', 'הסרת המדף; הספרים שבו נשארים', 'הסרת המדף')}</section>`,
     );
     body.querySelectorAll('[data-sec]').forEach((f) => {
       typing(f);
@@ -239,13 +239,13 @@ export class PanelUI {
     const app = this.app;
     const body = this.openPanel(
       'settings',
-      'Settings',
+      'הגדרות',
       `<div class="seg" role="tablist"><button type="button" role="tab" data-tab="app" aria-label="הגדרות">${ICON.settings}</button><button type="button" role="tab" data-tab="help" aria-label="עזרה">${ICON.help}</button></div>
        <div data-pane="app">
          <section><h3>סוג נייר</h3><div id="pe-lib"></div></section>
          <section><div class="line"><span>בלאי טבעי בקריאה</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="הספרים מתיישנים בהדרגה עם הקריאה"></button></div>
-         <div class="line"><span>שקיפות דף מודגשת</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="The other side’s print shows through more strongly"></button></div></section>
-         <section><h3>כריכת ספרים חדשים</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="Binding for new books">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
+         <div class="line"><span>שקיפות דף מודגשת</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="הדפס של הצד השני נראה דרך הדף בצורה בולטת יותר"></button></div></section>
+         <section><h3>כריכת ספרים חדשים</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="כריכה לספרים חדשים">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
          <section><div class="line"><span>אחסון במכשיר</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>גיבוי</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="שמירת גיבוי בקובץ אחד" title="שמירת גיבוי בקובץ אחד"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="שחזור מגיבוי" title="שחזור מגיבוי">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>הוסיפו את האתר למסך הבית כדי לשמור על הספרים במכשיר.</p></section>
        </div>
        <div data-pane="help">${HOW}</div>`,
@@ -275,7 +275,7 @@ export class PanelUI {
     Promise.all([storage && storage.estimate ? storage.estimate() : null, storage && storage.persisted ? storage.persisted() : null])
       .then(([est, kept]) => {
         if (est && est.usage != null) {
-          body.querySelector('#st-storage').textContent = est.quota ? `${bytes(est.usage)} of ${bytes(est.quota)}` : bytes(est.usage);
+          body.querySelector('#st-storage').textContent = est.quota ? `${bytes(est.usage)} מתוך ${bytes(est.quota)}` : bytes(est.usage);
           if (est.quota) body.querySelector('#st-bar').style.width = `${Math.max(1, (100 * est.usage) / est.quota).toFixed(1)}%`;
         }
         // (the one thing that has to be said: the browser may clear it all unless the app is on the Home Screen)
@@ -312,11 +312,11 @@ export class PanelUI {
     const [g0, g1] = GSM_RANGE;
     const pos = (k, v) => (k === 'gsm' ? Math.log(v / g0) / Math.log(g1 / g0) : v);
     const val = (k, p) => (k === 'gsm' ? Math.round(g0 * Math.pow(g1 / g0, p)) : Math.round(p * 100) / 100);
-    const said = (k) => (k === 'gsm' ? `${Math.round(s.gsm)} g` : '');
-    const row = (k, name) => slider({ k, min: 0, max: 1, step: 0.005, value: pos(k, s[k]), name, from: `<span>${name}</span>`, to: `<span data-v="${k}">${said(k)}</span>` }).replace('</span><span data-v', `<i style="left:calc(13px + (100% - 26px) * ${pos(k, own[k]).toFixed(4)})"></i></span><span data-v`);
-    host.innerHTML = `<div class="papers" role="radiogroup" aria-label="Paper">${PAPER_ORDER.map((k, i) => `<button type="button" role="radio" data-ptype="${k}" aria-checked="${k === s.type}"><span class="pic" style="${tile('papers', i, PAPER_ORDER.length)}"></span><small>${PAPER_TYPES[k].label}</small></button>`).join('')}
-      <button type="button" class="ib" data-act="pe-reset" aria-label="${esc(PAPER_TYPES[s.type].label)} as it came" title="${esc(PAPER_TYPES[s.type].label)} as it came" style="justify-self:center;align-self:center">${ICON.reset}</button></div>
-      ${row('gsm', 'Weight')}${row('surface', 'Tooth')}${row('sheen', 'Sheen')}${row('shade', 'Shade')}${row('age', 'Age')}${row('wear', 'Wear')}`;
+    const said = (k) => (k === 'gsm' ? `${Math.round(s.gsm)} גרם` : '');
+    const row = (k, name) => slider({ k, min: 0, max: 1, step: 0.005, value: pos(k, s[k]), name, from: `<span>${name}</span>`, to: `<span data-v="${k}">${said(k)}</span>` }).replace('</span><span data-v', `<i style="inset-inline-start:calc(13px + (100% - 26px) * ${pos(k, own[k]).toFixed(4)})"></i></span><span data-v`);
+    host.innerHTML = `<div class="papers" role="radiogroup" aria-label="סוג נייר">${PAPER_ORDER.map((k, i) => `<button type="button" role="radio" data-ptype="${k}" aria-checked="${k === s.type}"><span class="pic" style="${tile('papers', i, PAPER_ORDER.length)}"></span><small>${PAPER_TYPES[k].label}</small></button>`).join('')}
+      <button type="button" class="ib" data-act="pe-reset" aria-label="החזרת ${esc(PAPER_TYPES[s.type].label)} לברירת המחדל" title="החזרת ${esc(PAPER_TYPES[s.type].label)} לברירת המחדל" style="justify-self:center;align-self:center">${ICON.reset}</button></div>
+      ${row('gsm', 'משקל')}${row('surface', 'מרקם')}${row('sheen', 'ברק')}${row('shade', 'גוון')}${row('age', 'הצהבה')}${row('wear', 'בלאי')}`;
     host.querySelectorAll('input[type="range"]').forEach((f) => {
       const { k } = f.dataset;
       f.addEventListener('input', () => {
@@ -357,7 +357,7 @@ export class PanelUI {
     const nums = new Numbers(meta);
     const { look } = meta;
     const cloths = CLOTHS.includes(look.cloth) ? CLOTHS : [look.cloth, ...CLOTHS];
-    const go = spread ? `Go on reading at page ${nums.name(page)}` : 'Open the book';
+    const go = spread ? `להמשיך לקרוא מעמוד ${nums.name(page)}` : 'פתיחת הספר';
 
     const body = this.openPanel(
       'details',
@@ -366,23 +366,23 @@ export class PanelUI {
        <div class="goon">${reading ? '' : `<button type="button" class="btn main" data-act="open" aria-label="${go}" title="${go}">${ICON.open}${spread ? nums.name(page) : ''}</button>`}<div class="meter"><i style="width:${read({ ...meta, spread })}%"></i></div><span class="quiet">${reading ? `${nums.name(page)} / ` : ''}${reading ? nums.name(meta.pages) : meta.pages}</span></div>
        <div class="seg" role="tablist" style="margin-top:22px"${reading ? ' hidden' : ''}><button type="button" role="tab" data-tab="reading" aria-label="תוכן עניינים והדגשות" title="תוכן עניינים והדגשות">${ICON.index}</button><button type="button" role="tab" data-tab="book" aria-label="פרטי הספר ועיצוב" title="פרטי הספר ועיצוב">${ICON.book}</button></div>
        <div data-pane="reading">
-         <section id="d-flags"${flags.length ? '' : ' hidden'}><div class="chips">${flags.map((f) => `<button type="button" class="strip" data-page="${f.page}" aria-label="Bookmark, page ${esc(f.label)}">${esc(f.name || f.label)}</button>`).join('')}</div></section>
+         <section id="d-flags"${flags.length ? '' : ' hidden'}><div class="chips">${flags.map((f) => `<button type="button" class="strip" data-page="${f.page}" aria-label="סימנייה, עמוד ${esc(f.label)}">${esc(f.name || f.label)}</button>`).join('')}</div></section>
          <section id="d-marks" hidden></section>
          ${outline.length ? `<section><ul class="rows">${outline.map((o, i) => `<li><button type="button" class="d${Math.min(3, o.depth)}${i === here ? ' here' : ''}" data-page="${o.page || ''}"><span>${esc(o.title)}</span><span class="n">${o.page ? esc(nums.name(o.page)) : ''}</span></button></li>`).join('')}</ul></section>` : ''}
        </div>
        <div data-pane="book">
          <section><div class="card"><input id="f-title" dir="auto" value="${esc(meta.title)}" aria-label="כותרת הספר" autocomplete="off" enterkeyhint="done"><input id="f-author" dir="auto" value="${esc(meta.author)}" placeholder="מחבר" aria-label="מחבר" autocomplete="off" enterkeyhint="done"></div></section>
          <section><div class="card">
-           <select id="f-shelf" aria-label="Shelf"><option value="">On no shelf</option>${app.shelves.map((x) => `<option value="${esc(x.id)}"${meta.shelf === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">New shelf …</option></select>
+           <select id="f-shelf" aria-label="מדף"><option value="">ללא מדף</option>${app.shelves.map((x) => `<option value="${esc(x.id)}"${meta.shelf === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="__new">מדף חדש…</option></select>
            <input id="f-new-shelf" dir="auto" placeholder="שם המדף" aria-label="שם המדף החדש" autocomplete="off" enterkeyhint="done" hidden>
            <input id="f-section" value="${esc(meta.section || '')}" dir="auto" placeholder="מדור" aria-label="מדור" autocomplete="off" enterkeyhint="done" list="f-sections"${meta.shelf ? '' : ' hidden'}>
            <datalist id="f-sections">${sectionsOf(app.metas, meta.shelf).map((x) => `<option value="${esc(x)}">`).join('')}</datalist></div></section>
          <section><div class="line"><span>כיוון דפדוף</span><button type="button" class="btn" id="d-rtl-toggle" aria-pressed="${Boolean(meta.rtl)}">${meta.rtl ? 'מימין לשמאל (עברית)' : 'משמאל לימין (LTR)'}</button></div></section>
-<section><div class="cloths" role="radiogroup" aria-label="צבע כריכה">${cloths.map((c) => `<button type="button" role="radio" class="pic cloth" data-cloth="${c}" data-kind="${bindingKind(look)}" style="--c:${c}" aria-checked="${c === look.cloth}" aria-label="${CLOTH_NAMES[c] || 'Its own colour'}" title="${CLOTH_NAMES[c] || 'Its own colour'}"></button>`).join('')}</div></section>
-         <section><div class="kinds" role="radiogroup" aria-label="Bound in">${this.kinds(bindingKind(look), look.cloth)}<button type="button" class="btn" data-act="material-all">החל על כל הספרים</button></div></section>
+<section><div class="cloths" role="radiogroup" aria-label="צבע כריכה">${cloths.map((c) => `<button type="button" role="radio" class="pic cloth" data-cloth="${c}" data-kind="${bindingKind(look)}" style="--c:${c}" aria-checked="${c === look.cloth}" aria-label="${CLOTH_NAMES[c] || 'הצבע המקורי'}" title="${CLOTH_NAMES[c] || 'הצבע המקורי'}"></button>`).join('')}</div></section>
+         <section><div class="kinds" role="radiogroup" aria-label="סוג כריכה">${this.kinds(bindingKind(look), look.cloth)}<button type="button" class="btn" data-act="material-all">החל על כל הספרים</button></div></section>
          <section><div class="covers" id="d-covers"></div></section>
          <section><h3>סוג נייר</h3><div id="pe-book"></div><button type="button" class="btn" data-act="paper-lib"${meta.paper ? '' : ' hidden'}>כמו שאר הספרים</button></section>
-         <section><p class="quiet">${esc(meta.fileName || '')}<br>${bytes(meta.size)}, ${meta.pages} pages</p>
+         <section><p class="quiet">${esc(meta.fileName || '')}<br>${bytes(meta.size)}, ${meta.pages} עמודים</p>
            <div class="confirm" style="margin-top:12px"><button type="button" class="btn" data-act="export" aria-label="ייצוא ה־PDF עם ההדגשות" title="ייצוא ה־PDF עם ההדגשות" style="flex:1">${ICON.share}</button><div style="flex:1">${binRow('remove', 'מחיקת הספר', 'מחיקת הספר וכל ההערות')}</div></div></section>
        </div>`,
     );
@@ -481,7 +481,7 @@ export class PanelUI {
     const on = [...marks.keys()].filter((p) => marks.get(p).length).sort((a, b) => a - b);
     const box = q('#d-marks');
     box.hidden = !on.length;
-    box.innerHTML = `<div class="chips"><span style="align-self:center;color:var(--text2)">${ICON.mark}</span>${on.slice(0, 300).map((p) => `<button type="button" data-page="${p}" aria-label="Your marks on page ${esc(nums.name(p))}">${esc(nums.name(p))}</button>`).join('')}</div>`;
+    box.innerHTML = `<div class="chips"><span style="align-self:center;color:var(--text2)">${ICON.mark}</span>${on.slice(0, 300).map((p) => `<button type="button" data-page="${p}" aria-label="הסימונים שלכם בעמוד ${esc(nums.name(p))}">${esc(nums.name(p))}</button>`).join('')}</div>`;
   }
 
   /** How it is bound and what it is printed on. */
@@ -495,7 +495,7 @@ export class PanelUI {
       const t = ++turn;
       const { look } = meta;
       const pics = [];
-      for (const [mode, name] of [['image', "The PDF's first page"], ['cloth', 'Stamped']]) pics.push([`data-cover="${mode}"`, name, look.coverMode === mode, await coverPic(app, meta, { ...look, coverMode: mode }, 104)]);
+      for (const [mode, name] of [['image', 'העמוד הראשון של ה־PDF'], ['cloth', 'הטבעה']]) pics.push([`data-cover="${mode}"`, name, look.coverMode === mode, await coverPic(app, meta, { ...look, coverMode: mode }, 104)]);
       for (const s of SPINES) pics.push([`data-spine="${s.key}"`, s.label, look.spineStyle === s.key, await spinePic(app, meta, { ...look, spineStyle: s.key }, 104)]);
       if (t !== turn || this.panelMode !== 'details' || !document.contains(box)) return;
       box.replaceChildren(
@@ -565,27 +565,27 @@ export class PanelUI {
 const draw = (d) => `<svg viewBox="0 0 74 52" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path opacity=".45" d="M37 46c-6-4-17-5-30-3V11c13-2 24-1 30 3 6-4 17-5 30-3v32c-13-2-24-1-30 3zM37 14v32"/>${d}</svg>`;
 const tip = (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="currentColor" stroke="none"/>`;
 const HOW = `<section><div class="how">
-  ${draw(`${tip(61, 29)}<path d="M53 29H33M38 24l-5 5 5 5"/>`)}<span>Swipe, tap a side, or take the page by a corner</span>
-  ${draw(`${tip(37, 27)}<circle cx="37" cy="27" r="9.5"/>`)}<span>Tap the middle to show or hide the buttons</span>
-  ${draw(`${tip(28, 34)}${tip(46, 20)}<path d="M23 38l-5 4M51 16l5-4"/>`)}<span>Pinch, or tap the text twice</span>
-  ${draw(`<path d="M16 24h12M54 24h12"/><path d="M30 16h22v16H30z" fill="currentColor" fill-opacity=".3" stroke="none"/><path d="M34 24h14"/>${tip(43, 31)}`)}<span>Hold a word to copy, mark or look it up; draw on for more</span>
-  ${draw(`<path d="M37 14C42 5 50 2 58 4c-7 7-12 17-21 42"/>${tip(54, 12)}`)}<span>Touch a page in the air and it stops</span>
-  ${draw('<path d="M50 12V3h6v8" fill="var(--flag)" stroke="none"/><path d="M50 12V3h6v8" stroke="var(--flag)"/>')}<span>Tap a flag, then once more to go there</span>
-  ${draw('<path d="M17 34c4-6 7-6 9-2s5 1 7-1"/><path d="M33 31l3-6L52 9l4 4-16 16z"/>')}<span>Hold a tool for its colours and more</span>
-  ${draw(`<path d="M30 16h9v26h-9z" fill="var(--panel)"/>${tip(34.5, 29)}<path d="M21 29h-7M17 25l-4 4 4 4M48 29h8M53 25l4 4-4 4"/>`)}<span>Hold a book to move it along the shelf</span>
+  ${draw(`${tip(61, 29)}<path d="M53 29H33M38 24l-5 5 5 5"/>`)}<span>החליקו, הקישו בצד הדף או אחזו בו מהפינה</span>
+  ${draw(`${tip(37, 27)}<circle cx="37" cy="27" r="9.5"/>`)}<span>הקישו באמצע כדי להציג או להסתיר את הכפתורים</span>
+  ${draw(`${tip(28, 34)}${tip(46, 20)}<path d="M23 38l-5 4M51 16l5-4"/>`)}<span>צבטו בשתי אצבעות, או הקישו פעמיים על הטקסט</span>
+  ${draw(`<path d="M16 24h12M54 24h12"/><path d="M30 16h22v16H30z" fill="currentColor" fill-opacity=".3" stroke="none"/><path d="M34 24h14"/>${tip(43, 31)}`)}<span>לחצו לחיצה ארוכה על מילה כדי להעתיק, לסמן או לחפש אותה, וגררו כדי לסמן עוד</span>
+  ${draw(`<path d="M37 14C42 5 50 2 58 4c-7 7-12 17-21 42"/>${tip(54, 12)}`)}<span>געו בדף בזמן שהוא מתהפך באוויר, והוא ייעצר</span>
+  ${draw('<path d="M50 12V3h6v8" fill="var(--flag)" stroke="none"/><path d="M50 12V3h6v8" stroke="var(--flag)"/>')}<span>הקישו על סימנייה, והקישו שוב כדי לעבור אליה</span>
+  ${draw('<path d="M17 34c4-6 7-6 9-2s5 1 7-1"/><path d="M33 31l3-6L52 9l4 4-16 16z"/>')}<span>לחצו לחיצה ארוכה על כלי כדי לבחור צבעים ועוד</span>
+  ${draw(`<path d="M30 16h9v26h-9z" fill="var(--panel)"/>${tip(34.5, 29)}<path d="M21 29h-7M17 25l-4 4 4 4M48 29h8M53 25l4 4-4 4"/>`)}<span>לחצו לחיצה ארוכה על ספר כדי להזיז אותו לאורך המדף</span>
 </div></section>
 <section class="keys">${[
-  ['← →', 'Page, or book'],
-  ['Enter', 'Open'],
-  ['Esc', 'Close'],
-  ['H P G E', 'Highlighter, pen, pencil, eraser'],
-  ['⌘ F', 'Search'],
-  ['⌘ Z', 'Undo; with ⇧, redo'],
-  ['B', 'Bookmark'],
-  ['R', 'Back to where you were'],
-  ['+ − 0', 'Zoom'],
-  ['M', 'Reading glass'],
-  ['L', 'Light and room'],
+  ['← →', 'דפדוף, או מעבר בין ספרים במדף'],
+  ['Enter', 'פתיחה'],
+  ['Esc', 'סגירה'],
+  ['H P G E', 'מרקר, עט, עיפרון, מחק'],
+  ['⌘ F', 'חיפוש'],
+  ['⌘ Z', 'ביטול; עם ⇧, ביצוע מחדש'],
+  ['B', 'סימנייה'],
+  ['R', 'חזרה למקום שבו הייתם'],
+  ['+ − 0', 'הגדלה והקטנה'],
+  ['M', 'זכוכית מגדלת'],
+  ['L', 'תאורה וחדר'],
 ]
   .map(([k, w]) => `<kbd>${k}</kbd><span>${w}</span>`)
   .join('')}</section>`;

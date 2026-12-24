@@ -162,7 +162,7 @@ export class BookUI {
     way.firstElementChild.style.width = `${(100 * text.done) / r.meta.pages}%`;
     if (!s) return;
     if (!s.hits.length) {
-      box.innerHTML = text.ready && text.empty ? '<p class="quiet">This scan has pictures of its pages, but no words to search.</p>' : '';
+      box.innerHTML = text.ready && text.empty ? '<p class="quiet">הסריקה הזו מכילה תמונות של העמודים, אבל אין בה טקסט לחיפוש.</p>' : '';
       return;
     }
     const row = (h, i) => {
@@ -337,7 +337,7 @@ export class BookUI {
     for (const b of el.querySelectorAll('[data-mark]')) {
       const c = inkSettings.markerColor(b.dataset.mark);
       b.firstElementChild.style.background = c.ui;
-      nameIt(b, `Highlight, ${c.name.toLowerCase()}`);
+      nameIt(b, `הדגשה, ${c.name}`);
     }
     this.closePopovers();
     el.hidden = false;
