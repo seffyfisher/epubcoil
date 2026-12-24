@@ -92,19 +92,32 @@ export function putBooks(books) {
 }
 
 export async function addBook(book, fileBlob, coverBlob) {
+  // Store ArrayBuffers rather than Blob objects so WebKit/Safari IndexedDB never rejects with DataClone/null errors.
+  const fileBytes = fileBlob ? await fileBlob.arrayBuffer() : null;
+  const coverBytes = coverBlob ? await coverBlob.arrayBuffer() : null;
+  const fileType = (fileBlob && fileBlob.type) || 'application/pdf';
+  const coverType = (coverBlob && coverBlob.type) || 'image/jpeg';
   return tx(['books', 'files', 'covers'], 'readwrite', (t) => {
     t.objectStore('books').put(book);
-    t.objectStore('files').put({ id: book.id, blob: fileBlob });
-    if (coverBlob) t.objectStore('covers').put({ id: book.id, blob: coverBlob });
+    if (fileBytes) t.objectStore('files').put({ id: book.id, bytes: fileBytes, type: fileType });
+    if (coverBytes) t.objectStore('covers').put({ id: book.id, bytes: coverBytes, type: coverType });
   });
 }
 
 export function getFile(id) {
-  return tx(['files'], 'readonly', (t) => reqP(t.objectStore('files').get(id))).then((r) => r && r.blob);
+  return tx(['files'], 'readonly', (t) => reqP(t.objectStore('files').get(id))).then((r) => {
+    if (!r) return null;
+    if (r.blob) return r.blob;
+    return r.bytes ? new Blob([r.bytes], { type: r.type || 'application/pdf' }) : null;
+  });
 }
 
 export function getCover(id) {
-  return tx(['covers'], 'readonly', (t) => reqP(t.objectStore('covers').get(id))).then((r) => r && r.blob);
+  return tx(['covers'], 'readonly', (t) => reqP(t.objectStore('covers').get(id))).then((r) => {
+    if (!r) return null;
+    if (r.blob) return r.blob;
+    return r.bytes ? new Blob([r.bytes], { type: r.type || 'image/jpeg' }) : null;
+  });
 }
 
 export async function deleteBook(id) {

@@ -10,7 +10,7 @@ import { hebrewVisualQueryVariants, toLogicalHebrew } from './he-text.js';
 
 // ------------------------------------------------------------------ the way words are compared
 const LIKE = { ς: 'σ', v: 'u', j: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ı: 'i' };
-const GONE = /[\p{M}\p{Sk}\u00ad\u2010\u2011\u05BE\u05F3\u05F4¬\-'’‘ʼʹ′`´"“”„«»]/u;
+const GONE = /[\p{M}\p{Sk}\u00ad\u2010\u2011\u05F3\u05F4¬\-'’‘ʼʹ′`´"“”„«»]/u;
 const folded = new Map();
 /** One character as it is compared: '' for what doesn't count. */
 function foldChar(c) {
@@ -18,11 +18,11 @@ function foldChar(c) {
   if (f !== undefined) return f;
   f = '';
   for (const p of c.normalize('NFKD').toLowerCase()) {
-    if (/\s/.test(p)) f += ' ';
+    if (/\s/.test(p) || p === '\u05BE') f += ' ';
     else if (!GONE.test(p)) f += LIKE[p] ?? p;
   }
   // (an accent that stands alone comes apart into a space and the accent)
-  if (!f.trim() && !/\s/.test(c)) f = '';
+  if (!f.trim() && !/\s/.test(c) && c !== '\u05BE') f = '';
   folded.set(c, f);
   return f;
 }

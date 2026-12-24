@@ -5,15 +5,33 @@
 - Upstream commit: `0225c88` (cloned locally at `/workspace/folio-pdf/upstream`, kept pristine)
 - License status as of 2026-12-24: **NO LICENSE FILE** in upstream repository (GitHub issue #5 "License" unanswered).
 - **IMPORTANT**: Do NOT push to GitHub, deploy to production, or expose behind a public URL until the upstream author grants an explicit license/permission. All work is local-only on branch `feature/pdf-reader`.
-- Vendored libraries (`vendor/three`, `vendor/pdfjs`, `vendor/pdf-lib`) and fonts keep their own upstream licenses (see their respective `LICENSE*` files). Hebrew UI/cover fonts are reused from `../fonts/` (OFL-licensed Heebo, Assistant, Frank Ruhl Libre, David Libre, Noto Serif Hebrew).
+- Vendored libraries (`vendor/three`, `vendor/pdfjs`, `vendor/pdf-lib`) and fonts keep their own upstream licenses (see their respective `LICENSE*` files). Hebrew UI and 3D spine/cover fonts are reused from `../fonts/` (OFL-licensed Frank Ruhl Libre & Assistant).
 
-## Architecture separation
-Our own code (format chooser, routing, file type magic-byte detection, Hebrew RTL logic, Hebrew text normalization/search, Hebrew strings, mobile fallback) is kept in dedicated files wherever practical so the PDF reader engine can be replaced cleanly if upstream permission is not granted:
-- `reader/js/format-router.js` — magic-byte detection (PDF vs EPUB), format chooser state, handoff between `/reader/` and `/reader/pdf/`, shared PDF library listing for `/reader/`
-- `reader/pdf/js/he-rtl.js` — per-book direction detection (ViewerPreferences `/Direction /R2L`, document language, Hebrew/Arabic script ratio, manual toggle), RTL helpers
-- `reader/pdf/js/he-strings.js` — Hebrew UI localization dictionary and DOM localizer
-- `reader/pdf/js/he-text.js` — Hebrew text normalization (niqqud, presentation forms, geresh/gershayim, hyphenation, visual-order fallback search, logical-order selection/copy)
-- `reader/pdf/js/fallback-2d.js` — plain 2D canvas/HTML fallback when WebGL is unavailable
+## Our independent files (reusable even if folio is replaced)
+- `reader/js/format-router.js` — magic-byte detection (PDF vs EPUB), format chooser state, IndexedDB handoff between `/reader/` and `/reader/pdf/`, read-only saved PDFs listing for `/reader/`
+- `reader/pdf/js/he-rtl.js` — per-book direction detection (ViewerPreferences `/Direction /R2L`, document language, Hebrew/Arabic script ratio, scanned-PDF default), physical/logical spread duality helpers, magic-byte EPUB sniff
+- `reader/pdf/js/he-text.js` — Hebrew text normalization helpers, visual-order query variants, logical-order copy restoration
+- `reader/pdf/js/he-strings.js` — Hebrew UI localization dictionary
+- `reader/pdf/js/fallback-2d.js` — plain 2D canvas/HTML PDF reader fallback when WebGL is unavailable
 
-## Changed upstream files (updated per stage)
-- Stage (a): Initial unmodified import of upstream `0225c88` into `reader/pdf/`.
+## Modified upstream folio files
+1. `reader/pdf/index.html` — `lang="he" dir="rtl"`, Hebrew labels/titles, back-to-`/reader/` link (`#back-to-reader`), direction toggle button (`#rb-dir`)
+2. `reader/pdf/css/app.css` — self-hosted OFL Hebrew `@font-face` (`Frank Ruhl Libre`, `Assistant`), RTL logical properties, directional icon mirroring, bidi `unicode-bidi: plaintext`, mobile touch targets, `prefers-reduced-motion`
+3. `reader/pdf/sw.js` — scoped to `/reader/pdf/`, cache prefix `folio-pdf-`, never deletes `reader-*` caches, avoids 308 `index.html`, lazy-caches heavy textures
+4. `reader/pdf/js/leaves.js` — optional `rtl` parameter in `onRight()` and `pagesAt()`
+5. `reader/pdf/js/library.js` — calls `detectPdfDirection()` on import, stores `meta.rtl` and `meta.rtlSource`, catches EPUB files renamed to `.pdf` via magic bytes
+6. `reader/pdf/js/reader.js` — physical/logical spread duality (`physS`/`logS`), RTL `sidesOf`/`leafWith`/`spreadPages`/`open`/`saveSpread`/`toggleBookmark`/`updateBar`/`key`, live `setRtl()` toggle, Hebrew toasts
+7. `reader/pdf/js/turning.js` — `next()`/`prev()` respect `this.rtl`, boundary nudge respects `this.rtl`
+8. `reader/pdf/js/gestures.js` — physical taps and swipes call `this.step(dir)` directly
+9. `reader/pdf/js/reader-view.js` — `pageHere()` respects `this.rtl`
+10. `reader/pdf/js/pages.js` — passes `this.rtl` to `onRight()` for inner-margin sampling
+11. `reader/pdf/js/markers.js` — places 3D bookmark flags at physical leaf position for RTL books
+12. `reader/pdf/js/text.js` — strips Hebrew geresh/gershayim/maqaf, visual-order Hebrew search fallback, logical-order copy in `plain()`, RTL-safe `letterAt()` and `boxes()`
+13. `reader/pdf/js/stamping.js` — adds `Frank Ruhl Libre` fallback for Hebrew 3D spine/cover stamping
+14. `reader/pdf/js/titles.js` — adds `Frank Ruhl Libre` fallback for Hebrew shelf backdrop titles
+15. `reader/pdf/js/arrange.js` — Hebrew shelf grouping & sorting labels
+16. `reader/pdf/js/ui.js` — direction toggle button `#rb-dir`, RTL spread page order, logical `inset-inline-start` on `#goto-flags`, Hebrew labels/toasts
+17. `reader/pdf/js/ui-book.js` — Hebrew tabs, search, bookmarks, notes labels & `dir="auto"` inputs
+18. `reader/pdf/js/ui-panel.js` — Hebrew library list, settings, book details, Reading Direction toggle (`#d-rtl-toggle`), bidi `<bdi>` & `dir="auto"`
+19. `reader/pdf/js/ui-common.js` — `dir="auto"` & placeholder on search inputs
+20. `reader/pdf/js/main.js` — preloads Hebrew OFL fonts, handles `?handoff=1` & `?open=<id>`, `prefers-reduced-motion`, WebGL-unavailable `Fallback2DReader`, Hebrew error toasts

@@ -2,6 +2,10 @@ import { defineConfig, devices } from '@playwright/test';
 
 // 4174 so the reader suite never reuses another app's dev server on 4173 (e.g. the writer's vite preview).
 const port = Number(process.env.READER_PORT) || 4174;
+const chromeLaunch = {
+  channel: 'chrome',
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'],
+};
 
 export default defineConfig({
   testDir: './tests',
@@ -22,6 +26,7 @@ export default defineConfig({
       name: 'mobile',
       use: {
         browserName: 'chromium',
+        launchOptions: chromeLaunch,
         viewport: { width: 390, height: 844 },
         isMobile: true,
         hasTouch: true,
@@ -32,7 +37,27 @@ export default defineConfig({
       name: 'desktop',
       use: {
         browserName: 'chromium',
+        launchOptions: chromeLaunch,
         viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: 'webkit-desktop',
+      testMatch: /pdf\.spec\.mjs/,
+      use: {
+        browserName: 'webkit',
+        viewport: { width: 1280, height: 800 },
+      },
+    },
+    {
+      name: 'webkit-mobile',
+      testMatch: /pdf\.spec\.mjs/,
+      use: {
+        browserName: 'webkit',
+        viewport: { width: 390, height: 844 },
+        isMobile: true,
+        hasTouch: true,
+        deviceScaleFactor: 2,
       },
     },
     {
@@ -40,6 +65,7 @@ export default defineConfig({
       use: {
         ...devices['iPhone 14'],
         browserName: 'chromium',
+        launchOptions: chromeLaunch,
       },
     },
     {
@@ -47,6 +73,7 @@ export default defineConfig({
       use: {
         ...devices['Pixel 7'],
         browserName: 'chromium',
+        launchOptions: chromeLaunch,
       },
     },
   ],

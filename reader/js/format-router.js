@@ -70,14 +70,16 @@ function openHandoffDb() {
  * Stage a PDF File in IndexedDB so /reader/pdf/?handoff=1 can immediately import & open it.
  */
 export async function stagePdfHandoff(file) {
+  const bytes = await file.arrayBuffer();
   const db = await openHandoffDb();
   try {
     await new Promise((resolve, reject) => {
       const tx = db.transaction([HANDOFF_STORE], 'readwrite');
       tx.objectStore(HANDOFF_STORE).put(
         {
-          file,
+          bytes,
           name: file.name || 'document.pdf',
+          type: file.type || 'application/pdf',
           stagedAt: Date.now(),
         },
         'latest',
@@ -139,7 +141,10 @@ export async function listSavedPdfBooks() {
         const coverMap = new Map();
         if (coversReq && Array.isArray(coversReq.result)) {
           for (const c of coversReq.result) {
-            if (c && c.id && c.blob) coverMap.set(c.id, c.blob);
+            if (c && c.id) {
+              if (c.blob) coverMap.set(c.id, c.blob);
+              else if (c.bytes) coverMap.set(c.id, new Blob([c.bytes], { type: c.type || 'image/jpeg' }));
+            }
           }
         }
         resolve(

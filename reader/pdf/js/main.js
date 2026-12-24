@@ -24,6 +24,7 @@ import { chooseLook, hexToRgb, luminance } from './textures.js';
 import { PaperMaps } from './papermaps.js';
 import { fromType, reliefOf, resolvePaper, loadLibraryPaper, saveLibraryPaper, loadLivingWear, saveLivingWear, loadStrongThrough, saveStrongThrough } from './paper.js';
 import { clamp, lerp } from './anim.js';
+import { Fallback2DReader } from './fallback-2d.js';
 
 const DEG = Math.PI / 180;
 const FOV = 18;
@@ -107,7 +108,8 @@ class App {
     this.lastT = performance.now() / 1000;
     this.pending = null;
     this.clock = 0; // app time in seconds (scaled), drives every animation
-    this.timeScale = 1; // debugging: < 1 for slow motion
+    this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.timeScale = this.reducedMotion ? 4 : 1; // respects prefers-reduced-motion
     this.tapMs = 450; // longest press that still counts as a tap
   }
 
@@ -125,7 +127,17 @@ class App {
     ]).catch(() => {});
     await retryFailedFonts();
 
-    this.initRenderer();
+    try {
+      if (window.__FORCE_NO_WEBGL) throw new Error('WebGL disabled for fallback test');
+      this.initRenderer();
+    } catch (err) {
+      console.warn('WebGL unavailable, switching to 2D fallback:', err);
+      const fb = new Fallback2DReader();
+      window.__folioFallback = fb;
+      await fb.init();
+      return;
+    }
+    window.__folioApp = this;
     this.initScene();
     this.ui = new UI(this);
     this.shelf = new Shelf(this);
@@ -270,10 +282,12 @@ class App {
           };
           req.onerror = () => resolve(null);
         });
-        if (staged && staged.file) {
-          const file = staged.file instanceof File
-            ? staged.file
-            : new File([staged.file], staged.name || 'document.pdf', { type: 'application/pdf' });
+        if (staged && (staged.bytes || staged.file)) {
+          const file = staged.bytes
+            ? new File([staged.bytes], staged.name || 'document.pdf', { type: staged.type || 'application/pdf' })
+            : staged.file instanceof File
+              ? staged.file
+              : new File([staged.file], staged.name || 'document.pdf', { type: 'application/pdf' });
           history.replaceState(null, '', './');
           const res = await importFiles([file], this.metas, (i, n, name) => this.ui.toast(name, 60000, (i + 0.5) / n));
           this.metas = await store.listBooks();

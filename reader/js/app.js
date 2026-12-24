@@ -1480,10 +1480,10 @@ export async function initApp() {
     const file = e.target.files?.[0];
     if (file) routeIncomingFile(file, 'epub-picker');
   });
-  $('#pdf-file-input')?.addEventListener('change', e => {
+  $('#pdf-file-input')?.addEventListener('change', async e => {
     const file = e.target.files?.[0];
+    if (file) await routeIncomingFile(file, 'pdf-picker');
     e.target.value = '';
-    if (file) routeIncomingFile(file, 'pdf-picker');
   });
 
   // Drag & Drop anywhere on the document
