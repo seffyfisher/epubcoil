@@ -1263,6 +1263,43 @@ class App {
     });
 
     c.addEventListener('pointerdown', (e) => this.onPointerDown(e));
+    // A touch that only brings the hidden bars back must not also press the button that appears under the finger:
+    // the click synthesized for that same touch is swallowed (touch and pen only; mouse and keyboard unchanged).
+    this.revealTap = null;
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        const r = this.revealTap;
+        // a new touch after the revealing one was lifted is a separate tap: let it through
+        if (r && r.up) this.revealTap = null;
+      },
+      true,
+    );
+    const lifted = (e) => {
+      const r = this.revealTap;
+      if (r && !r.up && r.id === e.pointerId) {
+        r.up = true;
+        clearTimeout(r.t);
+        // no click came for it (e.g. the touch was cancelled): forget it soon
+        r.t = setTimeout(() => {
+          if (this.revealTap === r) this.revealTap = null;
+        }, 700);
+      }
+    };
+    window.addEventListener('pointerup', lifted, true);
+    window.addEventListener('pointercancel', lifted, true);
+    document.addEventListener(
+      'click',
+      (e) => {
+        const r = this.revealTap;
+        if (!r) return;
+        this.revealTap = null;
+        clearTimeout(r.t);
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      true,
+    );
     window.addEventListener('pointermove', (e) => this.onPointerMove(e));
     window.addEventListener('pointerup', (e) => this.onPointerUp(e));
     window.addEventListener('pointercancel', (e) => this.onPointerUp(e));
@@ -1323,6 +1360,7 @@ class App {
   onPointerDown(e) {
     if (this.reader.isOpen && this.ui.chromeHidden && (e.clientY < 70 || e.clientY > this.height - 90) && !this.reader.hitBook(e.clientX, e.clientY)) {
       this.ui.pokeChrome(); // a touch at the top or bottom edge brings the bars back (but a page's corner is there to be taken hold of)
+      if (e.pointerType !== 'mouse') this.revealTap = { id: e.pointerId, up: false, t: 0 };
       return;
     }
     try {
