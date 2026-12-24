@@ -102,8 +102,10 @@ test.describe('PDF Reader & Format Chooser', () => {
     expect(state2.pages.right).toBe(2);
     expect(state2.pages.left).toBe(3);
 
-    // Manual direction toggle (#rb-dir) switches to LTR while staying on same page & persists
-    await page.evaluate(() => window.__folioApp.ui.pokeChrome());
+    // Manual direction toggle (#rb-dir) switches to LTR while staying on same page & persists.
+    // Keep the bars up for a minute: on a slow software-WebGL run Playwright can spend > 3.2 s waiting for the
+    // button to be "stable", and the bars' normal auto-hide would then put the canvas over it.
+    await page.evaluate(() => window.__folioApp.ui.pokeChrome(60000));
     await page.locator('#rb-dir').click();
     await page.waitForTimeout(200);
     const stateLtr = await page.evaluate(() => {
@@ -113,13 +115,13 @@ test.describe('PDF Reader & Format Chooser', () => {
     expect(stateLtr.rtl).toBe(false);
     expect(stateLtr.source).toBe('manual');
     // Toggle back to RTL
-    await page.evaluate(() => window.__folioApp.ui.pokeChrome());
+    await page.evaluate(() => window.__folioApp.ui.pokeChrome(60000));
     await page.locator('#rb-dir').click();
     await page.waitForTimeout(200);
     expect(await page.evaluate(() => window.__folioApp.reader.rtl)).toBe(true);
 
     // Navigate back to /reader/ and verify saved PDF appears in PDF tab
-    await page.evaluate(() => window.__folioApp.ui.pokeChrome());
+    await page.evaluate(() => window.__folioApp.ui.pokeChrome(60000));
     await page.locator('#rb-close').click();
     await page.waitForFunction(() => !window.__folioApp.reader.active, { timeout: 20000 });
     await page.locator('#back-to-reader').click();
