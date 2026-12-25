@@ -245,12 +245,14 @@ export class PanelUI {
          <section><h3>סוג נייר</h3><div id="pe-lib"></div></section>
          <section><div class="line"><span>בלאי טבעי בקריאה</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="הספרים מתיישנים בהדרגה עם הקריאה"></button></div>
          <div class="line"><span>שקיפות דף מודגשת</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="הדפס של הצד השני נראה דרך הדף בצורה בולטת יותר"></button></div></section>
+         ${app.sound ? app.sound.sectionHTML() : ''}
          <section><h3>כריכת ספרים חדשים</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="כריכה לספרים חדשים">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
          <section><div class="line"><span>אחסון במכשיר</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>גיבוי</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="שמירת גיבוי בקובץ אחד" title="שמירת גיבוי בקובץ אחד"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="שחזור מגיבוי" title="שחזור מגיבוי">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>הוסיפו את האתר למסך הבית כדי לשמור על הספרים במכשיר.</p></section>
        </div>
        <div data-pane="help">${HOW}${CREDIT}</div>`,
     );
     this.tabs(body, tab);
+    if (app.sound) app.sound.mount(body);
     this.mountPaperEditor(body.querySelector('#pe-lib'), app.libraryPaper, (st, final) => app.setLibraryPaper(st, { final }));
     const wear = body.querySelector('#st-wear');
     wear.addEventListener('click', () => {

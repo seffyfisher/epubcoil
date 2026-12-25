@@ -1799,3 +1799,29 @@ body:not([data-mode='shelf']) #folio-credit {
   font-size: 13px;
   opacity: 0.85;
 }
+
+/* background sound, in Settings */
+.sounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sounds button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--text2);
+  font-size: 15px;
+}
+.sounds button[aria-checked='true'] {
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1.5px var(--fg);
+}
+#st-sound-vol {
+  margin-top: 6px;
+}
+#st-sound-vol > span:first-child {
+  width: auto;
+}

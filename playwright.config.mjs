@@ -43,7 +43,7 @@ export default defineConfig({
     },
     {
       name: 'webkit-desktop',
-      testMatch: /pdf\.spec\.mjs/,
+      testMatch: /pdf(-sound)?\.spec\.mjs/,
       use: {
         browserName: 'webkit',
         viewport: { width: 1280, height: 800 },
@@ -51,7 +51,7 @@ export default defineConfig({
     },
     {
       name: 'webkit-mobile',
-      testMatch: /pdf\.spec\.mjs/,
+      testMatch: /pdf(-sound)?\.spec\.mjs/,
       use: {
         browserName: 'webkit',
         viewport: { width: 390, height: 844 },

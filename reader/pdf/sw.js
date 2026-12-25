@@ -1,11 +1,12 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261224-r1';
+const VERSION = '20261225-r2';
 const CACHE = 'folio-pdf-' + VERSION;
 const CORE_FILES = [
   './',
   './manifest.webmanifest',
   './css/app.css',
   './js/main.js',
+  './js/sounds.js',
   './vendor/three/three.module.min.js',
   './vendor/pdfjs/pdf.min.mjs',
   './vendor/pdfjs/pdf.worker.min.mjs',
