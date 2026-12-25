@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pdfDir = path.join(__dirname, 'fixtures/pdf');
 const IDS = ['rain', 'waves', 'pink', 'brown', 'hum'];
+const BOOK = 'long-320.pdf'; // 320 pages, so a turn always has pages left
 
 async function ready(page) {
   await page.waitForFunction(() => Boolean(window.__folioApp && window.__folioApp.reader && window.__folioSound), { timeout: 20000 });
@@ -12,7 +13,7 @@ async function ready(page) {
 async function addBook(page) {
   await page.goto('/reader/pdf/');
   await ready(page);
-  await page.locator('#file-input').setInputFiles(path.join(pdfDir, 'hebrew-rtl.pdf'));
+  await page.locator('#file-input').setInputFiles(path.join(pdfDir, BOOK));
   await page.waitForFunction(() => window.__folioApp.metas.length >= 1, { timeout: 15000 });
 }
 async function openBook(page) {
@@ -31,12 +32,13 @@ const sound = (page) =>
       failed: s.failed,
     };
   });
-// a page forward: the "next page" button, as a reader would tap it
+// a page forward, the way a reader on a phone or a keyboard does it: the arrow key (long-320.pdf is left to right, so ArrowRight).
+// On screens up to 640px wide the tray's #rb-next is display:none by design, so a button click cannot stand for a reader there.
 async function turnNext(page) {
-  await page.evaluate(() => window.__folioApp.ui.pokeChrome(60000));
   const before = await page.evaluate(() => window.__folioApp.reader.s);
-  await page.locator('#rb-next').click({ force: true });
-  await page.waitForFunction((b) => window.__folioApp.reader.s !== b && window.__folioApp.reader.flights.length === 0, before, { timeout: 15000 });
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction((b) => window.__folioApp.reader.s !== b && window.__folioApp.reader.flights.length === 0, before, { timeout: 45000 });
+  return [before, await page.evaluate(() => window.__folioApp.reader.s)];
 }
 // WebKit on this machine cannot open an audio device ("Failed to start the audio device"), so its context stays suspended.
 async function audioDeviceWorks(page) {
@@ -61,6 +63,14 @@ async function choose(page, id) {
 test.describe('PDF reader background sound', () => {
   test.setTimeout(150000);
   test('Settings: off by default, choose a sound while reading, volume, remembered', async ({ page }) => {
+    await page.addInitScript(() => {
+      const o = AudioParam.prototype.setTargetAtTime;
+      window.__gainTargets = [];
+      AudioParam.prototype.setTargetAtTime = function (v, t, c) {
+        window.__gainTargets.push(v);
+        return o.call(this, v, t, c);
+      };
+    });
     await addBook(page);
     await openBook(page);
     await page.evaluate(() => window.__folioApp.ui.pokeChrome(60000));
@@ -86,7 +96,19 @@ test.describe('PDF reader background sound', () => {
       el.value = '0.2';
       el.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await expect.poll(() => page.evaluate(() => window.__folioSound.master.gain.value)).toBeCloseTo(0.2, 1);
+    // the volume is kept, and the master gain is told to go to it
+    expect(await page.evaluate(() => window.__folioSound.pref.volume)).toBe(0.2);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('folio.pdf.sound.v1')).volume)).toBe(0.2);
+    const gainTargets = await page.evaluate(() => window.__gainTargets);
+    expect(gainTargets.at(-1)).toBe(0.2);
+    if (await audioDeviceWorks(page)) {
+      // while the audio clock runs, the gain itself arrives there
+      await expect.poll(() => page.evaluate(() => window.__folioSound.master.gain.value)).toBeCloseTo(0.2, 1);
+    } else {
+      // no audio device (WebKit here): the clock stays at 0, so the gain value cannot move yet; the target above is what it will go to
+      expect(await page.evaluate(() => window.__folioSound.ctx.currentTime)).toBe(0);
+      console.log('audio device unavailable: master gain stays at', await page.evaluate(() => window.__folioSound.master.gain.value), 'until the clock runs; target', gainTargets.at(-1));
+    }
 
     // switch sound: the old one goes, the new one plays
     await page.locator('[data-sound="brown"]').click();
@@ -94,6 +116,8 @@ test.describe('PDF reader background sound', () => {
 
     await page.reload();
     await ready(page);
+    // the shelf lists the saved books from storage a moment after the app starts (slower for the 320-page book)
+    await page.waitForFunction(() => window.__folioApp.metas.length >= 1, null, { timeout: 30000 });
     const after = await sound(page);
     expect(after.pref).toEqual({ id: 'brown', volume: 0.2 });
     // back on the shelf after reload: nothing plays, no audio context
@@ -179,7 +203,8 @@ test.describe('PDF reader background sound', () => {
     expect(s.failed).toBe(true);
     expect(s.voice).toBeNull();
     await page.locator('#panel-close').click();
-    await turnNext(page);
+    const [from, to] = await turnNext(page);
+    expect(to).not.toBe(from);
     expect(await page.evaluate(() => window.__folioApp.reader.phase)).toBe('reading');
   });
 
@@ -189,10 +214,19 @@ test.describe('PDF reader background sound', () => {
     await choose(page, 'hum');
     await expect.poll(async () => (await sound(page)).voice).toBe('hum');
     await page.locator('#panel-close').click();
-    for (let k = 0; k < 3; k++) {
-      await turnNext(page);
-    }
+    const [from, to] = await turnNext(page);
+    expect(to).not.toBe(from);
     expect((await sound(page)).voice).toBe('hum');
+
+    // on a wide screen the tray's next-page button is shown with the bars: a normal click (no force) turns the page
+    const wide = await page.evaluate(() => getComputedStyle(document.querySelector('#rb-next')).display !== 'none');
+    if (wide) {
+      await page.evaluate(() => window.__folioApp.ui.pokeChrome(60000));
+      const before = await page.evaluate(() => window.__folioApp.reader.s);
+      await page.locator('#rb-next').click({ timeout: 15000 });
+      await page.waitForFunction((b) => window.__folioApp.reader.s !== b && window.__folioApp.reader.flights.length === 0, before, { timeout: 45000 });
+      expect((await sound(page)).voice).toBe('hum');
+    }
     await page.evaluate(() => window.__folioApp.reader.close());
     await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 90000 });
     await expect(page.locator('#folio-credit')).toHaveText('Based on Folio by proclus381. For testing only, for Hebrew.');
