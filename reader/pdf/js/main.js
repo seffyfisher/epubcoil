@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Shelf, SHELF_Z } from './shelf.js';
 import { Reader } from './reader.js';
 import { Lighting } from './lighting.js';
+import { BackgroundSound } from './sounds.js';
 import { Palette, WALLS } from './palette.js';
 import { Stage } from './stage.js';
 import { LampShow } from './lampshow.js';
@@ -138,6 +139,13 @@ class App {
       return;
     }
     window.__folioApp = this;
+    // background sound while a book is open (chosen in Settings)
+    try {
+      this.sound = new BackgroundSound();
+      this.sound.init();
+    } catch (err) {
+      console.warn('Background sound unavailable:', err);
+    }
     this.initScene();
     this.ui = new UI(this);
     this.shelf = new Shelf(this);
