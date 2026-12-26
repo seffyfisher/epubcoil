@@ -1,5 +1,5 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261226-r4';
+const VERSION = '20261226-r7';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
@@ -9,9 +9,22 @@ gestures he-rtl he-spine he-strings he-text icons ink jump lampshow leaf leaves 
 lighting lights loupe main markers openbook pages pagestore palette paper papermaps pdfdoc
 reader-common reader-fit reader-view reader room roomlight shelf shelfdeco sounds stage stamping
 store text textstore textures thumbs titles turning ui-book ui-common ui-ink ui-panel ui-pictures
-ui-room ui-shelf ui words years zip
+ui-room ui-shelf ui words years zip typeset document-worker
 `.trim().split(/\s+/);
-const SHARED_FONTS = [
+const TYPE_MODULES = `
+casts compose dta epub era faces gather greeknames grounds hyphen letters letterset lines load markup md ornaments pdf plays prose rtl scenes styles tei txt worker
+`.trim().split(/\s+/);
+const SHARED_FILES = [
+  '../js/documents.js',
+  '../js/storage.js',
+  '../js/errors.js',
+  '../js/he.js',
+  '../vendor/documents/LICENSES.txt',
+  '../vendor/documents/purify.js',
+  '../vendor/documents/worker.js',
+  '../vendor/foliate-js/fb2.js',
+  '../vendor/foliate-js/vendor/zip.js',
+  '../js/format-router.js',
   '../fonts/assistant-hebrew-400-normal.woff2',
   '../fonts/assistant-hebrew-700-normal.woff2',
   '../fonts/frank-ruhl-libre-hebrew-400-normal.woff2',
@@ -22,10 +35,13 @@ const CORE_FILES = [
   './manifest.webmanifest',
   './css/app.css',
   './LICENSE',
+  './assets/type/LICENSES.txt',
   './COPYRIGHT',
   './NOTICE.md',
   ...MODULES.map((name) => './js/' + name + '.js'),
-  ...SHARED_FONTS,
+  ...SHARED_FILES,
+  ...TYPE_MODULES.map(name => './js/type/' + name + '.js'),
+  ...['source-r', 'source-b', 'source-i', 'didot-r', 'hebrew-r', 'hebrew-b', 'arabic-r', 'arabic-b', 'noto-r', 'signs-r', 'editor-r'].map(name => './assets/type/' + name + '.bin'),
   ...['caps', 'display', 'display-italic', 'serif', 'serif-italic'].map((name) => './fonts/folio-' + name + '.woff2'),
   './assets/bindings/cloth.webp',
   './assets/bindings/leather.webp',
@@ -66,7 +82,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (!url.href.startsWith(self.registration.scope) && !SHARED_FONTS.some((f) => new URL(f, self.registration.scope).href === url.href)) return;
+  if (!url.href.startsWith(self.registration.scope) && !SHARED_FILES.some((f) => new URL(f, self.registration.scope).href === url.href)) return;
 
   // A browser opening a notice directly must never cache it as the reader's home page.
   if (req.mode === 'navigate' && url.pathname === new URL(self.registration.scope).pathname) {

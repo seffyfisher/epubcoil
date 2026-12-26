@@ -9,12 +9,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="קורא EPUB">
-  <meta name="description" content="קורא ספרים דיגיטליים בפורמט EPUB עבור epub.co.il — קריאה פרטית בדפדפן וללא חיבור">
+  <meta name="description" content="קריאת ספרים ומסמכים בפורמטים EPUB, PDF, Word, Markdown וטקסט בדפדפן, גם ללא חיבור לרשת">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
   <link rel="stylesheet" href="./reader.css">
-  <title>קורא EPUB — epub.co.il</title>
+  <title>קורא ספרים ומסמכים — epub.co.il</title>
 </head>
 <body>
   <main id="app">
@@ -54,12 +54,12 @@
 
       <div class="format-chooser" role="tablist" aria-label="בחירת פורמט ספר">
         <button type="button" role="tab" id="format-tab-epub" class="format-tab is-active" aria-selected="true" aria-controls="epub-panel">
-          <span class="format-tab-name" lang="en" dir="ltr">EPUB</span>
-          <span class="format-tab-sub">ספרים דיגיטליים</span>
+          <span class="format-tab-name">ספרים ומסמכים</span>
+          <span class="format-tab-sub" dir="ltr">EPUB · Word · TXT</span>
         </button>
         <button type="button" role="tab" id="format-tab-pdf" class="format-tab" aria-selected="false" aria-controls="pdf-panel">
-          <span class="format-tab-name" lang="en" dir="ltr">PDF</span>
-          <span class="format-tab-sub">דפדוף עברי תלת־ממדי</span>
+          <span class="format-tab-name">קריאה בתלת־ממד</span>
+          <span class="format-tab-sub" dir="ltr">PDF · EPUB · Word</span>
         </button>
       </div>
 
@@ -69,9 +69,17 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M12 5v14M5 12h14"/>
           </svg>
-          <span>פתיחת קובץ EPUB</span>
-          <input id="file-input" type="file" accept=".epub,application/epub+zip" hidden>
+          <span>פתיחת ספר או מסמך</span>
+          <input id="file-input" type="file" accept=".epub,.pdf,.doc,.dot,.docx,.dotx,.docm,.odt,.rtf,.md,.markdown,.mdown,.txt,.text,.html,.htm,.fb2,.cbz,application/epub+zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.wordprocessingml.template,application/vnd.ms-word.document.macroenabled.12,application/vnd.oasis.opendocument.text,application/rtf,text/markdown,text/plain,text/html,application/x-fictionbook+xml,application/vnd.comicbook+zip" hidden>
         </label>
+
+        <details class="file-types">
+          <summary>אילו קבצים אפשר לפתוח?</summary>
+          <p>ספרים וקובצי PDF <bdi dir="ltr">EPUB · PDF · FB2 · CBZ</bdi></p>
+          <p>מסמכי Word <bdi dir="ltr">DOC · DOCX · DOCM · DOT · DOTX</bdi></p>
+          <p>מסמכים וטקסט <bdi dir="ltr">ODT · RTF · TXT · Markdown · HTML</bdi></p>
+          <p>מסמכי Word מוצגים בתצוגת קריאה. העימוד, התמונות והעיצוב עשויים להשתנות.</p>
+        </details>
 
         <button type="button" id="open-demo" class="demo-card">
           <span class="demo-mark" aria-hidden="true">א</span>
@@ -86,7 +94,7 @@
           </span>
         </button>
 
-        <p id="drop-note" class="drop-note">אפשר גם לגרור לכאן קובץ EPUB או PDF — הקורא המתאים ייפתח אוטומטית · הקבצים נשמרים במכשיר בלבד</p>
+        <p id="drop-note" class="drop-note">אפשר לגרור לכאן קובץ. הספרים והמסמכים נשמרים במכשיר בלבד.</p>
       </div>
 
       <section class="saved-books-section" aria-label="ספרים שמורים במכשיר">
@@ -100,14 +108,14 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M12 5v14M5 12h14"/>
             </svg>
-            <span>פתיחת קובץ PDF</span>
-            <input id="pdf-file-input" type="file" accept=".pdf,application/pdf" hidden>
+            <span>פתיחה בתלת־ממד</span>
+            <input id="pdf-file-input" type="file" accept=".epub,.pdf,.doc,.dot,.docx,.dotx,.docm,.odt,.rtf,.md,.markdown,.mdown,.txt,.text,.html,.htm,.fb2,.cbz,application/epub+zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.wordprocessingml.template,application/vnd.ms-word.document.macroenabled.12,application/vnd.oasis.opendocument.text,application/rtf,text/markdown,text/plain,text/html,application/x-fictionbook+xml,application/vnd.comicbook+zip" hidden>
           </label>
 
           <a id="open-pdf-shelf" class="demo-card pdf-shelf-card" href="./pdf/">
-            <span class="demo-mark pdf-mark" aria-hidden="true" lang="en" dir="ltr">PDF</span>
+            <span class="demo-mark pdf-mark" aria-hidden="true" lang="en" dir="ltr">3D</span>
             <span class="demo-card-text">
-              <b>מדף ה־PDF התלת־ממדי</b>
+              <b>למדף הספרים התלת־ממדי</b>
               <small>דפדוף מימין לשמאל, הדגשות, סימניות וחיפוש בעברית — ללא העלאה לשרת</small>
             </span>
             <span class="demo-arrow" aria-hidden="true">
@@ -117,10 +125,10 @@
             </span>
           </a>
 
-          <p class="drop-note">אפשר גם לגרור לכאן קובץ PDF או EPUB · כל המסמכים נשארים על המכשיר שלך בלבד</p>
+          <p class="drop-note">אפשר גם לגרור לכאן קובצי <bdi dir="ltr">PDF, EPUB, DOC, DOCX, Markdown, HTML, TXT, ODT, RTF, FB2, CBZ</bdi>.<br>העימוד נעשה במכשיר ועשוי לשנות את מראה המסמך. קובץ המקור נשמר.</p>
         </div>
 
-        <section class="saved-books-section" aria-label="מסמכי PDF שמורים במכשיר">
+        <section class="saved-books-section" aria-label="ספרים שמורים לקריאה בתלת־ממד">
           <div id="pdf-book-list" class="book-list"></div>
         </section>
       </div>

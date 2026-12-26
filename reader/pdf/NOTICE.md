@@ -20,14 +20,22 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
   [interface, rendering and storage fixes](https://github.com/proclus381/folio/commit/b8d9f05)
   as published in [f87dc45](https://github.com/proclus381/folio/tree/f87dc45aae83b6013b78d2ec3d72425b798b291f).
   We adapted page navigation and return points to this reader's stored logical
-  page order. Hebrew text handling, annotation positions and the PDF-only
-  import path are retained. We added custom covers with backup, deletion undo,
+  page order. We kept Hebrew text handling, annotation positions and direct PDF import. We added custom covers with backup, deletion undo,
   keyboard navigation, bookmark colours, optional graphics compatibility for black
   pages, fullscreen and license access in both reader modes.
+- On 26 December 2026 we also integrated the [Folio typesetter](https://github.com/proclus381/folio/tree/f87dc45aae83b6013b78d2ec3d72425b798b291f/js/type)
+  and selected font packs. Our worker imports EPUB directly and adapts local
+  documents and comics to the existing 3D reader. We preserve logical RTL page
+  order, title and rights pages, omit synthetic padding, and keep the source
+  file with the PDF in local storage and backups. The 2D fallback uses the same
+  conversion. The [font packs](https://github.com/proclus381/folio/tree/f87dc45aae83b6013b78d2ec3d72425b798b291f/assets/type)
+  are the upstream binaries, with each typeface's separate license preserved.
 - The [deployed source](https://github.com/seffyfisher/epubcoil/tree/main/reader/pdf)
-  consists of the HTML, CSS, ES modules and assets in this directory. The
+  includes this directory and the shared modules in [reader](../). The
   [reader source branch](https://github.com/seffyfisher/epubcoil/tree/feature/reader-v2)
-  includes tests and the surrounding format chooser. Run `python3 -m http.server 3000 --bind 127.0.0.1`
+  includes tests, package-lock.json, tools/document-worker.js and
+  tools/build-documents.mjs. To rebuild the bundled document libraries on
+  that branch, run `npm ci` and `npm run build:documents`. Run `python3 -m http.server 3000 --bind 127.0.0.1`
   from the repository root and open `/reader/pdf/`. No bundling is required.
 - Third-party components keep their own terms. See [Three.js](vendor/three/LICENSE)
   and [pdf-lib](vendor/pdf-lib/LICENSE.md) (MIT), [PDF.js](vendor/pdfjs/LICENSE)
@@ -35,13 +43,15 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
   and [Liberation](vendor/pdfjs/standard_fonts/LICENSE_LIBERATION) fonts, and the
   OFL notices for [Folio Display](fonts/LICENSE-FolioDisplay.txt), [Folio Serif](fonts/LICENSE-FolioSerif.txt),
   [Frank Ruhl Libre](../fonts/LICENSE-frank-ruhl-libre) and [Assistant](../fonts/LICENSE-assistant).
-  The typesetting and catalogue assets mentioned in the upstream notice are not shipped here.
+  See also [typesetting fonts](assets/type/LICENSES.txt) and
+  [document import libraries](../vendor/documents/LICENSES.txt). The upstream
+  catalogue, scene and word division data are not bundled.
 
 ## Local additions
 
 - `reader/pdf/js/he-spine.js` — right-hand spine and cover orientation for Hebrew books
-- `reader/js/format-router.js` — magic-byte detection (PDF vs EPUB), format chooser state, IndexedDB handoff between `/reader/` and `/reader/pdf/`, read-only saved PDFs listing for `/reader/`
-- `reader/pdf/js/he-rtl.js` — per-book direction detection (ViewerPreferences `/Direction /R2L`, document language, Hebrew/Arabic script ratio, scanned-PDF default), physical/logical spread duality helpers, magic-byte EPUB sniff
+- `reader/js/format-router.js` — document and book format detection, format chooser state, IndexedDB handoff between `/reader/` and `/reader/pdf/`, read-only saved PDFs listing for `/reader/`
+- `reader/pdf/js/he-rtl.js` — per-book direction detection (ViewerPreferences `/Direction /R2L`, document language, Hebrew/Arabic script ratio, scanned-PDF default), physical/logical spread duality helpers
 - `reader/pdf/js/he-text.js` — Hebrew text normalization helpers, visual-order query variants, logical-order copy restoration
 - `reader/pdf/js/he-strings.js` — Hebrew UI localization dictionary
 - `reader/pdf/js/fallback-2d.js` — plain 2D canvas/HTML PDF reader fallback when WebGL is unavailable

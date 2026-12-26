@@ -8,7 +8,10 @@ import { NUMS, pdfNames } from './text.js';
 import { fromFor } from './leaves.js';
 import * as store from './store.js';
 import { COVER_V, coverCut, judgeCover } from './cover.js';
-import { detectPdfDirection, sniffPdfOrEpub } from './he-rtl.js';
+import { detectPdfDirection } from './he-rtl.js';
+import { detectFileFormat, isReadingDocument } from '../../js/format-router.js';
+import { idFor } from '../../js/storage.js';
+import { prepareFile } from './typeset.js';
 
 function newId() {
   return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -28,32 +31,33 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
   const failed = [];
   const already = [];
   const byPrint = new Map(existing.filter((m) => m.fingerprint).map((m) => [m.fingerprint, m]));
-  const known = new Set(byPrint.keys());
   const list = [...files];
   for (let i = 0; i < list.length; i++) {
     const file = list[i];
-    const kind = await sniffPdfOrEpub(file);
-    if (kind === 'epub') {
-      failed.push(file.name + ' (EPUB)');
-      continue;
-    }
-    if (kind !== 'pdf' && !/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name)) {
-      skipped.push(file.name);
-      continue;
-    }
     onProgress && onProgress(i, list.length, file.name);
     let doc = null;
     try {
-      const buf = await file.arrayBuffer();
-      doc = await openPdf(buf);
-      const fp = `${(doc.fingerprints && doc.fingerprints[0]) || ''}:${file.size}`;
-      if (known.has(fp)) {
+      // Match the original file before running the typesetter again. The
+      // existing PDF and its annotations remain valid across layout changes.
+      const format = await detectFileFormat(file);
+      const sourceId = format === 'pdf' ? null : format + ':' + await idFor(file);
+      if (sourceId && byPrint.has(sourceId)) {
         skipped.push(file.name);
-        if (byPrint.has(fp)) already.push({ meta: byPrint.get(fp), file });
+        already.push({ meta: byPrint.get(sourceId), file });
+        continue;
+      }
+      const { pdf: buf, sourceFormat, title, author, rtl } = await prepareFile(file, format);
+      doc = await openPdf(buf);
+      const fp = sourceId || `${(doc.fingerprints && doc.fingerprints[0]) || ''}:${file.size}`;
+      if (!sourceId && byPrint.has(fp)) {
+        skipped.push(file.name);
+        already.push({ meta: byPrint.get(fp), file });
         continue;
       }
       const m = await readMeta(doc, file.name);
-      const dirInfo = await detectPdfDirection(doc, { ...m, fileName: file.name });
+      if (title) m.title = title;
+      if (author) m.author = author;
+      const dirInfo = sourceFormat ? { rtl, source: 'typeset' } : await detectPdfDirection(doc, { ...m, fileName: file.name });
       const outline = await readOutline(doc);
       const labels = await pdfNames(doc);
       const coverW = 1024;
@@ -75,6 +79,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         pageH: m.pageH,
         size: file.size,
         fileName: file.name,
+        ...(sourceFormat && { sourceFormat, sourceType: file.type }),
         addedAt: Date.now() + i,
         openedAt: 0,
         spread: 0,
@@ -89,16 +94,16 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         section: (shelf && sectionFor && sectionFor(file)) || null,
         ...(order != null ? { order: order + i } : {}),
       };
-      if (analysis.text) meta.cut = 1; // (should you want it on the outside, it is still there to read)
+      if (sourceFormat || analysis.text) meta.cut = 1; // (should you want it on the outside, it is still there to read)
       else if (look.coverMode === 'image') meta.cut = await coverCut(doc).catch(() => undefined);
       if (fromFor(meta) > 1) meta.from = fromFor(meta);
-      await store.addBook(meta, new Blob([buf], { type: 'application/pdf' }), coverBlob);
-      known.add(fp);
+      await store.addBook(meta, new Blob([buf], { type: 'application/pdf' }), coverBlob, sourceFormat ? file : null);
+      byPrint.set(fp, meta);
       added.push(meta);
       onAdded && onAdded(meta);
     } catch (err) {
       console.error('import failed', file.name, err);
-      failed.push(file.name);
+      failed.push(err?.name === 'ReaderError' ? `${file.name} — ${err.message}` : file.name);
     } finally {
       if (doc) doc.destroy();
     }
@@ -117,10 +122,10 @@ const HIDDEN = (seg) => seg.startsWith('.') || seg === '__MACOSX';
  */
 export function folderShelves(files, pathOf = (f) => f.webkitRelativePath || f.name) {
   const out = new Map();
-  const isPdf = (f) => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name);
+  const supported = (f) => isReadingDocument(f) || /pdf/i.test(f.type) || /\.pdf$/i.test(f.name);
   const list = [...files]
     .map((f) => ({ f, parts: pathOf(f).split('/').filter(Boolean) }))
-    .filter(({ f, parts }) => isPdf(f) && !parts.some(HIDDEN))
+    .filter(({ f, parts }) => supported(f) && !parts.some(HIDDEN))
     .sort((a, b) => collator.compare(a.parts.join('/'), b.parts.join('/')));
   for (const { f, parts } of list) {
     const name = parts.length > 1 ? parts[0] : '';
@@ -249,6 +254,6 @@ export async function exportAnnotated(meta) {
     }
   }
   const out = await pdf.save();
-  const base = (meta.fileName || meta.title || 'book').replace(/\.pdf$/i, '');
+  const base = (meta.fileName || meta.title || 'book').replace(/\.[^.]+$/, '');
   return { blob: new Blob([out], { type: 'application/pdf' }), name: `${base} (annotated).pdf`, count };
 }

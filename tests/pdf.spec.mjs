@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -34,8 +35,10 @@ test.describe('PDF Reader & Format Chooser', () => {
     expect(requestedUrls.filter((u) => u.includes('/reader/pdf/'))).toEqual([]);
     expect(requestedUrls.filter((u) => !u.startsWith('http://127.0.0.1:'))).toEqual([]);
 
-    // Picking a real PDF via EPUB picker gives a helpful Hebrew message
-    await page.locator('#file-input').setInputFiles(path.join(pdfDir, 'hebrew-rtl.pdf'));
+    // A real PDF with a misleading EPUB extension offers the dedicated PDF reader.
+    await page.locator('#file-input').setInputFiles({
+      name: 'renamed.epub', mimeType: 'application/epub+zip', buffer: await readFile(path.join(pdfDir, 'hebrew-rtl.pdf')),
+    });
     await expect(page.locator('#error-banner')).toBeVisible();
     await expect(page.locator('#error-text')).toContainText('PDF');
     await expect(page.locator('#error-retry-btn')).toContainText('פתיחה בקורא PDF');
