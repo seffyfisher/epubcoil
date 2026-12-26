@@ -162,7 +162,7 @@ async function renderSavedPdfList() {
 
   const books = await listSavedPdfBooks();
   if (!books.length) {
-    container.innerHTML = `<p class="empty-state">${escapeHTML(STRINGS.emptyPdfLibrary)}</p>`;
+    container.innerHTML = `<p class="empty-library">${escapeHTML(STRINGS.emptyPdfLibrary)}</p>`;
     return;
   }
 
@@ -193,7 +193,7 @@ async function renderSavedPdfList() {
       coverEl.appendChild(frame);
     } else {
       coverEl.classList.add('cover', 'book-cover-fallback');
-      coverEl.textContent = 'PDF';
+      coverEl.textContent = b.format;
     }
 
     const metaEl = document.createElement('div');
@@ -205,8 +205,8 @@ async function renderSavedPdfList() {
 
     const subEl = document.createElement('p');
     subEl.className = 'book-author';
-    const pagesText = b.pages ? STRINGS.pdfPagesCount(b.pages) : 'PDF';
-    subEl.textContent = b.author ? `${b.author} · ${pagesText}` : pagesText;
+    const pagesText = b.pages ? STRINGS.pdfPagesCount(b.pages) : '';
+    subEl.textContent = [b.author, b.format, pagesText].filter(Boolean).join(' · ');
     if (b.rtl !== null) {
       const badge = document.createElement('span');
       badge.className = 'pdf-dir-badge';
@@ -250,55 +250,35 @@ async function openPdfFile(file) {
 
 async function routeIncomingFile(file, source = 'drop') {
   if (!file) return;
-  const kind = await detectFileFormat(file);
-
-  if (source === 'pdf-picker') {
-    if (kind === 'pdf') {
+  hideErrorState();
+  try {
+    const format = await detectFileFormat(file);
+    if (format === 'locked-document') throw new ReaderError(format);
+    if (format === 'invalid-pdf') throw new ReaderError('not-pdf');
+    if (format === 'unknown') throw new ReaderError('unsupported-file');
+    if (format === 'pdf') {
+      if (source === 'picker' && /\.epub$/i.test(file.name)) {
+        showMismatchBanner(STRINGS.errors['wrong-kind-pdf'], STRINGS.openInPdfReader,
+          () => routeIncomingFile(file));
+        return;
+      }
       await openPdfFile(file);
       return;
     }
-    if (kind === 'epub') {
-      showMismatchBanner(
-        STRINGS.errors['wrong-kind-epub'],
-        STRINGS.openInEpubReader,
-        () => {
-          setFormatTab('epub');
-          openBookFile(file, { persist: true });
-        },
-      );
+    if (source === 'pdf-picker' && format === 'epub' && /\.pdf$/i.test(file.name)) {
+      showMismatchBanner(STRINGS.errors['wrong-kind-epub'], STRINGS.openInEpubReader,
+        () => routeIncomingFile(file, 'picker'));
       return;
     }
-    showMismatchBanner(STRINGS.errors['not-pdf'], null, null);
-    return;
-  }
-
-  if (source === 'epub-picker') {
-    if (kind === 'pdf') {
-      showMismatchBanner(
-        STRINGS.errors['wrong-kind-pdf'],
-        STRINGS.openInPdfReader,
-        () => openPdfFile(file),
-      );
+    if (source === 'pdf-picker' || (source === 'drop' && activeFormatTab === 'pdf')) {
+      await openPdfFile(file);
       return;
     }
-    await openBookFile(file, { persist: true });
-    return;
-  }
-
-  if (kind === 'pdf') {
-    await openPdfFile(file);
-    return;
-  }
-  if (kind === 'epub') {
     setFormatTab('epub');
-    await openBookFile(file, { persist: true });
-    return;
+    await openBookFile(file, { format });
+  } catch (error) {
+    showErrorState(error, () => routeIncomingFile(file, source));
   }
-  if (activeFormatTab === 'pdf') {
-    showMismatchBanner(STRINGS.errors['not-pdf'], null, null);
-    return;
-  }
-  await openBookFile(file, { persist: true });
 }
 
 function showErrorState(err, retryFn = null) {
@@ -1035,6 +1015,7 @@ async function showLibraryView() {
 async function refreshLibrary() {
   await renderLibraryList($('#book-list'), {
     onOpenSaved: id => openSavedBook(id),
+    onOpen3D: id => openSavedBook(id, true),
     onRemoveSaved: async id => {
       await removeBook(id);
       await refreshLibrary();
@@ -1043,16 +1024,17 @@ async function refreshLibrary() {
 }
 
 /**
- * Open an EPUB File/Blob in the reader.
+ * Open a book or document. Keep the original bytes in the library.
  */
-async function openBookFile(file, { persist = true, id = null, existingCoverBlob = null } = {}) {
+async function openBookFile(file, { format = 'epub', persist = true, id = null, existingCoverBlob = null } = {}) {
   const loadingEl = $('#loading');
   hideErrorState();
   if (loadingEl) loadingEl.hidden = false;
 
   try {
-    const bookId = id || (await idFor(file));
-    const info = await engine.openFile(file);
+    const prefix = format === 'epub' ? '' : format + '-';
+    const bookId = id || prefix + await idFor(file);
+    const info = await engine.openFile(file, format);
 
     currentBook = {
       id: bookId,
@@ -1075,6 +1057,7 @@ async function openBookFile(file, { persist = true, id = null, existingCoverBlob
           coverBlob,
           meta: {
             name: file.name || 'book.epub',
+            format,
             title: info.title,
             author: info.author,
             dir: info.dir,
@@ -1166,7 +1149,7 @@ async function openBookFile(file, { persist = true, id = null, existingCoverBlob
     const libraryEl = $('#library');
     if (readerEl) readerEl.hidden = true;
     if (libraryEl) libraryEl.hidden = false;
-      showErrorState(err, () => openBookFile(file, { persist, id, existingCoverBlob }));
+    showErrorState(err, () => openBookFile(file, { format, persist, id, existingCoverBlob }));
   } finally {
     if (loadingEl) loadingEl.hidden = true;
     const fileInput = $('#file-input');
@@ -1207,7 +1190,7 @@ async function openDemoBook() {
 /**
  * Open a book saved in IndexedDB by its ID.
  */
-async function openSavedBook(id) {
+async function openSavedBook(id, in3D = false) {
   if (!id) return;
   if (String(id).startsWith('demo-')) {
     await openDemoBook();
@@ -1228,16 +1211,21 @@ async function openSavedBook(id) {
       record.blob instanceof File
         ? record.blob
         : new File([record.blob], record.meta?.name || 'book.epub', {
-            type: 'application/epub+zip',
+            type: record.blob.type || (record.meta?.format ? '' : 'application/epub+zip'),
           });
 
+    if (in3D) {
+      await openPdfFile(file);
+      return;
+    }
     await openBookFile(file, {
       persist: false,
       id: record.id,
+      format: record.meta?.format || 'epub',
       existingCoverBlob: record.coverBlob || null,
     });
   } catch (err) {
-    showErrorState(err, () => openSavedBook(id));
+    showErrorState(err, () => openSavedBook(id, in3D));
   }
 }
 
@@ -1483,7 +1471,8 @@ export async function initApp() {
   $('#open-demo')?.addEventListener('click', () => openDemoBook());
   $('#file-input')?.addEventListener('change', e => {
     const file = e.target.files?.[0];
-    if (file) routeIncomingFile(file, 'epub-picker');
+    e.target.value = '';
+    if (file) routeIncomingFile(file, 'picker');
   });
   $('#pdf-file-input')?.addEventListener('change', async e => {
     const file = e.target.files?.[0];
@@ -1598,7 +1587,7 @@ export async function initApp() {
     },
   });
   initInstallBanner($('#install-hint'));
-  initLaunchQueue(file => openBookFile(file, { persist: true }));
+  initLaunchQueue(file => routeIncomingFile(file));
   initFullscreenControl($('#fullscreen-btn'));
 
   // Deep link: /reader/?book=<url> opens that book directly (used by /writer/ preview).

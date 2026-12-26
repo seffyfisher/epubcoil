@@ -1,7 +1,7 @@
 {
-  "name": "Folio — PDF library",
+  "name": "ספרייה תלת־ממדית — epub.co.il",
   "short_name": "Folio",
-  "description": "A 3D bookshelf and reader for your own PDFs, with highlighter and pen. Works offline; files never leave the device.",
+  "description": "קריאת ספרים ומסמכים בתלת־ממד עם חיפוש, סימניות וכלי כתיבה. העימוד מתבצע במכשיר.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -14,6 +14,23 @@
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "file_handlers": [
-    { "action": "./", "accept": { "application/pdf": [".pdf"] } }
+    {
+      "action": "./",
+      "accept": {
+        "application/epub+zip": [".epub"],
+        "application/pdf": [".pdf"],
+        "application/msword": [".doc", ".dot"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.template": [".dotx"],
+        "application/vnd.ms-word.document.macroenabled.12": [".docm"],
+        "application/vnd.oasis.opendocument.text": [".odt"],
+        "application/rtf": [".rtf"],
+        "text/markdown": [".md", ".markdown", ".mdown"],
+        "text/plain": [".txt", ".text"],
+        "text/html": [".html", ".htm"],
+        "application/x-fictionbook+xml": [".fb2"],
+        "application/vnd.comicbook+zip": [".cbz"]
+      }
+    }
   ]
 }

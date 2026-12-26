@@ -466,6 +466,26 @@ select:focus-visible,
   font-size: 16px;
 }
 
+.file-types {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.file-types summary {
+  cursor: pointer;
+  color: var(--accent);
+  text-align: center;
+  padding: 4px;
+}
+.file-types p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 6px 0;
+}
+.file-types bdi { color: var(--ink); }
+
 .demo-card {
   width: 100%;
   padding: 18px 20px;
@@ -668,6 +688,27 @@ body.is-dragging #library {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.open-3d {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  margin-top: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.open-3d:hover {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .book-progress-track {
