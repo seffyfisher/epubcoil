@@ -1,5 +1,5 @@
 import { STRINGS } from './he.js';
-import { validateEpubFile } from './errors.js';
+import { ReaderError, validateEpubFile } from './errors.js';
 import { getPageCache, putPageCache } from './storage.js';
 
 const RTL_LANG_REGEX = /^(he|iw|yi|ji|ar|fa|ur)\b/i;
@@ -138,10 +138,18 @@ export class ReaderEngine {
   }
 
   /**
-   * Validate and open an EPUB File/Blob in <foliate-view>.
+   * Adapt office/text files before closing the current view.
    */
-  async openFile(file) {
-    await validateEpubFile(file);
+  async openFile(file, format = 'epub') {
+    let input = file;
+    if (format === 'epub') {
+      await validateEpubFile(file);
+    } else if (format === 'fb2' || format === 'cbz') {
+      input = new File([file], file.name.toLowerCase(), { type: file.type });
+    } else {
+      const { openDocument } = await import('./documents.js');
+      input = await openDocument(file, format);
+    }
     await this.ensureEngineLoaded();
 
     this.close();
@@ -149,7 +157,13 @@ export class ReaderEngine {
     this.view.addEventListener('relocate', this.#boundRelocate);
     this.view.addEventListener('load', this.#boundLoad);
 
-    await this.view.open(file);
+    try {
+      await this.view.open(input);
+    } catch (error) {
+      this.close();
+      if (format !== 'epub') throw new ReaderError('invalid-document');
+      throw error;
+    }
     this.book = this.view.book;
     this.dir = resolveBookDirection(this.book);
 

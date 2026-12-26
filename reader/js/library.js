@@ -117,6 +117,7 @@ function formatLastOpened(timestamp) {
  */
 export async function renderLibraryList(listContainer, {
   onOpenSaved,
+  onOpen3D,
   onRemoveSaved,
 }) {
   if (!listContainer) return;
@@ -163,7 +164,10 @@ export async function renderLibraryList(listContainer, {
         `;
       }
 
-      const metaParts = [escapeHTML(author), `${percent}%`];
+      const format = book.meta?.format;
+      const byline = format && format !== 'epub' && author === STRINGS.unknownAuthor
+        ? String(format).toUpperCase() : author;
+      const metaParts = [escapeHTML(byline), `${percent}%`];
       if (dateStr) metaParts.push(escapeHTML(dateStr));
 
       return `
@@ -186,6 +190,12 @@ export async function renderLibraryList(listContainer, {
             <div class="book-progress-track" aria-hidden="true">
               <div class="book-progress-fill" style="width: ${percent}%"></div>
             </div>
+            <button type="button" class="open-3d" data-id="${escapeHTML(book.id)}" aria-label="פתיחה בתלת־ממד — ${escapeHTML(title)}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/>
+              </svg>
+              פתיחה בתלת־ממד
+            </button>
           </div>
         </article>
       `;
@@ -199,6 +209,10 @@ export async function renderLibraryList(listContainer, {
       const id = btn.dataset.id;
       if (id && onOpenSaved) onOpenSaved(id);
     });
+  }
+
+  for (const btn of listContainer.querySelectorAll('.open-3d')) {
+    btn.addEventListener('click', () => onOpen3D?.(btn.dataset.id));
   }
 
   for (const btn of listContainer.querySelectorAll('.remove-saved')) {

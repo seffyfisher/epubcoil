@@ -113,25 +113,3 @@ export function physSpread(ls, leaves, rtl) {
 export function logSpread(s, leaves, rtl) {
   return rtl ? Math.max(0, Math.min(leaves, leaves - s)) : Math.max(0, Math.min(leaves, s));
 }
-
-/** Inspect magic bytes of a dropped/picked File inside /reader/pdf/ to catch misnamed EPUBs. */
-export async function sniffPdfOrEpub(file) {
-  if (!file || typeof file.slice !== 'function') return 'unknown';
-  try {
-    const buf = await file.slice(0, 4096).arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    const limit = Math.min(bytes.length - 4, 1024);
-    for (let i = 0; i <= limit; i++) {
-      if (bytes[i] === 0x25 && bytes[i + 1] === 0x50 && bytes[i + 2] === 0x44 && bytes[i + 3] === 0x46 && bytes[i + 4] === 0x2d) {
-        return 'pdf';
-      }
-    }
-    if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) {
-      const ascii = new TextDecoder('latin1').decode(bytes);
-      if (ascii.includes('application/epub+zip') || ascii.includes('META-INF/container.xml') || ascii.includes('mimetype')) {
-        return 'epub';
-      }
-    }
-  } catch {}
-  return 'unknown';
-}

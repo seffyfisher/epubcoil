@@ -25,6 +25,7 @@ import { chooseLook, coverPicture, hexToRgb, luminance } from './textures.js';
 import { PaperMaps } from './papermaps.js';
 import { fromType, reliefOf, resolvePaper, loadLibraryPaper, saveLibraryPaper, loadLivingWear, saveLivingWear, loadStrongThrough, saveStrongThrough } from './paper.js';
 import { clamp, lerp } from './anim.js';
+import { takeHandoff } from '../../js/format-router.js';
 import { Fallback2DReader } from './fallback-2d.js';
 
 const DEG = Math.PI / 180;
@@ -273,41 +274,17 @@ class App {
 
     if (handoff) {
       try {
-        const staged = await new Promise((resolve) => {
-          const req = indexedDB.open('epubcoil.pdf.handoff', 1);
-          req.onupgradeneeded = () => {
-            if (!req.result.objectStoreNames.contains('pending')) req.result.createObjectStore('pending');
-          };
-          req.onsuccess = () => {
-            const db = req.result;
-            const tx = db.transaction(['pending'], 'readwrite');
-            const storeObj = tx.objectStore('pending');
-            const getReq = storeObj.get('latest');
-            getReq.onsuccess = () => {
-              const val = getReq.result;
-              storeObj.delete('latest');
-              resolve(val || null);
-            };
-            getReq.onerror = () => resolve(null);
-            tx.oncomplete = () => db.close();
-          };
-          req.onerror = () => resolve(null);
-        });
-        if (staged && (staged.bytes || staged.file)) {
-          const file = staged.bytes
-            ? new File([staged.bytes], staged.name || 'document.pdf', { type: staged.type || 'application/pdf' })
-            : staged.file instanceof File
-              ? staged.file
-              : new File([staged.file], staged.name || 'document.pdf', { type: 'application/pdf' });
+        const file = await takeHandoff('latest');
+        if (file) {
           history.replaceState(null, '', './');
           const res = await importFiles([file], this.metas, (i, n, name) => this.ui.toast(name, 60000, (i + 0.5) / n));
           this.metas = await store.listBooks();
-          const targetId = res.added[0]?.id || res.skipped[0]?.id || null;
+          const targetId = res.added[0]?.id || res.known[0]?.meta.id || null;
           if (targetId) {
             await this.loadLibrary(targetId);
             this.openBookById(targetId);
           } else if (res.failed.length) {
-            this.ui.toast('לא ניתן לפתוח את קובץ ה־PDF', 4500);
+            this.ui.toast(res.failed[0], 6000);
           }
           return;
         }
@@ -1126,7 +1103,7 @@ class App {
   async takeFolder(files, pathOf) {
     let groups = folderShelves(files, pathOf);
     if (!groups.length) {
-      this.ui.toast('אין קובצי PDF בתיקייה הזו', 2600);
+      this.ui.toast('אין ספרים או מסמכים נתמכים בתיקייה הזו', 2600);
       return;
     }
     // without folder paths (an older iPad) the files still make one new shelf; loose files dropped beside
@@ -1281,11 +1258,7 @@ class App {
       (i, n, name) => this.ui.toast(name, 60000, (i + 0.5) / n),
       { shelf: s ? s.id : null, shelfName: s ? s.name : null, order: this.sort === 'manual' ? Math.max(0, ...this.metas.map((m) => m.order || 0)) + 1024 : null },
     );
-    if (res.failed.some((f) => String(f).endsWith('(EPUB)'))) {
-      this.ui.toast('הקובץ שבחרת הוא ספר EPUB ולא PDF — אפשר לפתוח אותו בעמוד הקורא הראשי', 5000);
-    } else {
-      this.importDone({ added: res.added.length, skipped: res.skipped.length, failed: res.failed }, 2200);
-    }
+    this.importDone({ added: res.added.length, skipped: res.skipped.length, failed: res.failed }, 2200);
     if (res.added.length && !this.reader.isOpen) {
       this.metas = await store.listBooks();
       await this.loadLibrary(res.added[res.added.length - 1].id);
@@ -1812,7 +1785,17 @@ class App {
 
 const app = new App();
 window.folio = app;
-app.init().catch((err) => {
+app.init().then(() => {
+  window.launchQueue?.setConsumer(async ({ files }) => {
+    if (!files?.length) return;
+    try {
+      if (window.__folioFallback) await window.__folioFallback.openFile(await files[0].getFile());
+      else app.addFiles(await Promise.all(files.map(handle => handle.getFile())));
+    } catch {
+      app.ui?.toast('לא ניתן לגשת לקובץ במכשיר', 4500);
+    }
+  });
+}).catch((err) => {
   console.error(err);
   document.body.insertAdjacentHTML('beforeend', `<p style="position:fixed;left:16px;bottom:60px;font:12px monospace">Could not start: ${String(err.message || err)}</p>`);
 });
