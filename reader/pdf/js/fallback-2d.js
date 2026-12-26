@@ -4,6 +4,7 @@
  * keyboard arrows, and opens existing books from folio-library.
  */
 
+import { fullscreenButton } from './ui-common.js';
 import * as store from './store.js';
 import { openPdf } from './pdfdoc.js';
 import { detectPdfDirection, sniffPdfOrEpub } from './he-rtl.js';
@@ -47,6 +48,10 @@ export class Fallback2DReader {
       <div id="fb-notice" role="status" style="padding:8px 14px;background:#f3ede0;border-bottom:1px solid #e2d9c8;font-size:13px;color:#5c574f;">
         מצב תצוגה דו־ממדי פעיל (WebGL אינו זמין בדפדפן זה). הקריאה, הדפדוף והקבצים נשארים מקומיים בלבד.
       </div>
+      <details>
+        <summary>אודות ורישיון</summary>
+        ${document.getElementById('pdf-license').innerHTML}
+      </details>
       <div id="fb-stage" style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:12px;">
         <div id="fb-empty" style="text-align:center;max-width:420px;padding:24px;">
           <p style="font-size:16px;margin:0 0 12px;">בחרו קובץ PDF כדי לקרוא אותו כאן.</p>
@@ -60,6 +65,7 @@ export class Fallback2DReader {
         <button type="button" id="fb-next" style="padding:8px 16px;border:1px solid #d8d2c7;border-radius:4px;background:#1e1b18;color:#faf8f2;cursor:pointer;min-height:44px;font-weight:600;">עמוד הבא</button>
       </footer>
     `;
+    root.querySelector('header').append(fullscreenButton);
     document.body.appendChild(root);
 
     this.canvas = root.querySelector('#fb-canvas');
@@ -86,7 +92,7 @@ export class Fallback2DReader {
     this.nextBtn.addEventListener('click', () => this.go(this.pageNum + 1));
 
     window.addEventListener('keydown', (e) => {
-      if (!this.doc) return;
+      if (!this.doc || e.target.closest?.('details, button, a, input')) return;
       if (e.key === 'ArrowLeft') this.go(this.pageNum + (this.rtl ? 1 : -1));
       else if (e.key === 'ArrowRight') this.go(this.pageNum + (this.rtl ? -1 : 1));
       else if (e.key === 'PageDown' || e.key === ' ') this.go(this.pageNum + 1);

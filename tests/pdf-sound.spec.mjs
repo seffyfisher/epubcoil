@@ -208,7 +208,7 @@ test.describe('PDF reader background sound', () => {
     expect(await page.evaluate(() => window.__folioApp.reader.phase)).toBe('reading');
   });
 
-  test('turning pages still works while a sound plays, and the credit line is unchanged', async ({ page }) => {
+  test('turning pages still works while a sound plays, and closing returns to a shelf without a credit banner', async ({ page }) => {
     await addBook(page);
     await openBook(page);
     await choose(page, 'hum');
@@ -229,7 +229,8 @@ test.describe('PDF reader background sound', () => {
     }
     await page.evaluate(() => window.__folioApp.reader.close());
     await page.waitForFunction(() => !window.__folioApp.reader.active, null, { timeout: 90000 });
-    await expect(page.locator('#folio-credit')).toHaveText('Based on Folio by proclus381. For testing only, for Hebrew.');
+    await expect(page.locator('#folio-credit')).toHaveCount(0);
+    await expect(page.getByText(/proclus381/)).not.toBeVisible();
     const text = await page.locator('#panel').textContent();
     expect(text).not.toContain('\u00ab');
   });

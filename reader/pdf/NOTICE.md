@@ -1,15 +1,45 @@
-# NOTICE & CHANGES — /reader/pdf (folio)
+# PDF reader for epub.co.il
 
-## Upstream source & license status
-- Upstream repository: https://github.com/proclus381/folio
-- Upstream commit: `0225c88`
-- License status as of 2026-12-24: **NO LICENSE FILE** in upstream repository (GitHub issue #5 "License" unanswered).
-- **Published for testing**: the upstream project has no licence as of 2026-12-24 and has given no permission to reuse it. On 2026-12-24 the site owner chose to publish this reader on epub.co.il for testing only, for Hebrew.
-- Credit: Based on [Folio by proclus381](https://github.com/proclus381/folio). For testing only, for Hebrew. The same line is shown on the PDF shelf and in Settings > Help.
-- Removal: if the upstream author asks, the PDF reader can be taken down quickly by rebuilding and redeploying the site with the reader from the last version before it (`feature/reader-v2` at `b737b64`), or by a normal revert commit on `main` that restores the previous deployed site (`a78f521`). Either way `/reader/` goes back to the EPUB reader alone.
-- Vendored libraries (`vendor/three`, `vendor/pdfjs`, `vendor/pdf-lib`) and fonts keep their own upstream licenses (see their respective `LICENSE*` files). Hebrew UI and 3D spine/cover fonts are reused from `../fonts/` (OFL-licensed Frank Ruhl Libre & Assistant).
+**Folio — Copyright (C) 2026 proclus381**
 
-## Our independent files (reusable even if folio is replaced)
+**Modified by epub.co.il on 24–26 December 2026.** This adapted PDF reader is
+free software. You may use, modify and redistribute it under version 3 only of
+the GNU General Public License (SPDX identifier `GPL-3.0-only`). It is supplied
+without warranty, including any implied warranty of merchantability or fitness
+for a particular purpose. See [LICENSE](LICENSE) for the full terms and
+[COPYRIGHT](COPYRIGHT) for the upstream notice.
+
+## Source and history
+
+- [Folio](https://github.com/proclus381/folio) originally entered this repository
+  at [0225c88](https://github.com/proclus381/folio/commit/0225c886afb2362fe3107d01c3c8d606fd5c18b2)
+  on 24 December, before the author [published the GPLv3 terms](https://github.com/proclus381/folio/commit/ea1160e36cd8cbf9508f69f01ad9d3f1c83ec64c)
+  on 26 December. The later notice does not expressly address earlier distributions.
+- On 26 December we integrated the PDF zoom and line alignment changes from
+  [4ad7243](https://github.com/proclus381/folio/commit/4ad7243) and selected
+  [interface, rendering and storage fixes](https://github.com/proclus381/folio/commit/b8d9f05)
+  as published in [f87dc45](https://github.com/proclus381/folio/tree/f87dc45aae83b6013b78d2ec3d72425b798b291f).
+  We adapted page navigation and return points to this reader's stored logical
+  page order. Hebrew text handling, annotation positions and the PDF-only
+  import path are retained. We added custom covers with backup, deletion undo,
+  keyboard navigation, bookmark colours, optional graphics compatibility for black
+  pages, fullscreen and license access in both reader modes.
+- The [deployed source](https://github.com/seffyfisher/epubcoil/tree/main/reader/pdf)
+  consists of the HTML, CSS, ES modules and assets in this directory. The
+  [reader source branch](https://github.com/seffyfisher/epubcoil/tree/feature/reader-v2)
+  includes tests and the surrounding format chooser. Run `python3 -m http.server 3000 --bind 127.0.0.1`
+  from the repository root and open `/reader/pdf/`. No bundling is required.
+- Third-party components keep their own terms. See [Three.js](vendor/three/LICENSE)
+  and [pdf-lib](vendor/pdf-lib/LICENSE.md) (MIT), [PDF.js](vendor/pdfjs/LICENSE)
+  (Apache 2.0), its [character maps](vendor/pdfjs/cmaps/LICENSE), [Foxit](vendor/pdfjs/standard_fonts/LICENSE_FOXIT)
+  and [Liberation](vendor/pdfjs/standard_fonts/LICENSE_LIBERATION) fonts, and the
+  OFL notices for [Folio Display](fonts/LICENSE-FolioDisplay.txt), [Folio Serif](fonts/LICENSE-FolioSerif.txt),
+  [Frank Ruhl Libre](../fonts/LICENSE-frank-ruhl-libre) and [Assistant](../fonts/LICENSE-assistant).
+  The typesetting and catalogue assets mentioned in the upstream notice are not shipped here.
+
+## Local additions
+
+- `reader/pdf/js/he-spine.js` — right-hand spine and cover orientation for Hebrew books
 - `reader/js/format-router.js` — magic-byte detection (PDF vs EPUB), format chooser state, IndexedDB handoff between `/reader/` and `/reader/pdf/`, read-only saved PDFs listing for `/reader/`
 - `reader/pdf/js/he-rtl.js` — per-book direction detection (ViewerPreferences `/Direction /R2L`, document language, Hebrew/Arabic script ratio, scanned-PDF default), physical/logical spread duality helpers, magic-byte EPUB sniff
 - `reader/pdf/js/he-text.js` — Hebrew text normalization helpers, visual-order query variants, logical-order copy restoration

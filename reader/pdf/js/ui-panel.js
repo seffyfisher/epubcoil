@@ -10,12 +10,11 @@ import * as store from './store.js';
 import { CLOTHS, CLOTH_NAMES } from './textures.js';
 import { flagsOf } from './markers.js';
 import { Numbers, fold } from './text.js';
-import { $, choose, esc, field, fill, slider, typing } from './ui-common.js';
+import { $, books, choose, esc, field, fill, fullscreenButton, slider, typing } from './ui-common.js';
 import { coverPic, spinePic, spineSize, tile } from './ui-pictures.js';
 
 const bytes = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round((n || 0) / 1e3))} KB`);
 const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base', numeric: true });
-const books = (n) => `${n} ${n === 1 ? 'book' : 'books'}`;
 const read = (m) => (m.pages ? Math.min(100, Math.round((100 * readTo(m)) / m.pages)) : 0);
 
 /** A bin that asks before it acts: ✓ does it, × doesn't. */
@@ -52,6 +51,8 @@ export class PanelUI {
   }
 
   openPanel(mode, name, html, tools = '') {
+    if (!this.panel.contains(document.activeElement)) this.opener = this.app.tabbing ? document.activeElement : null;
+    const inside = this.app.tabbing;
     this.closePopovers();
     this.panelMode = mode;
     this.panel.dataset.side = mode === 'index' || mode === 'book' ? 'left' : 'right';
@@ -64,6 +65,7 @@ export class PanelUI {
     this.panel.hidden = false;
     this.panelBody.scrollTop = 0;
     this.panel.removeAttribute('data-scrolled');
+    if (inside) this.panel.focus({ preventScroll: true });
     for (const [id, m] of [['now-btn', 'index'], ['now-btn', 'book'], ['details-btn', 'details'], ['settings-btn', 'settings']]) if (id !== 'now-btn' || m === mode || m === 'index') $(id).setAttribute('aria-pressed', String(m === mode));
     return this.panelBody;
   }
@@ -73,6 +75,8 @@ export class PanelUI {
     if (this.panel.contains(document.activeElement)) document.activeElement.blur(); // (a name being typed is kept)
     this.panel.hidden = true;
     this.panelMode = null;
+    if (this.opener && this.app.tabbing && this.opener.isConnected) this.opener.focus();
+    this.opener = null;
     if (was === 'book') {
       this.app.reader.forgetThumbs();
       this.syncFinder();
@@ -240,18 +244,27 @@ export class PanelUI {
     const body = this.openPanel(
       'settings',
       'הגדרות',
-      `<div class="seg" role="tablist"><button type="button" role="tab" data-tab="app" aria-label="הגדרות">${ICON.settings}</button><button type="button" role="tab" data-tab="help" aria-label="עזרה">${ICON.help}</button></div>
+      `<div class="seg" role="tablist"><button type="button" role="tab" data-tab="app" aria-label="הגדרות">${ICON.settings}</button><button type="button" role="tab" data-tab="help" aria-label="עזרה">${ICON.help}</button><button type="button" role="tab" data-tab="license">רישיון</button></div>
        <div data-pane="app">
          <section><h3>סוג נייר</h3><div id="pe-lib"></div></section>
          <section><div class="line"><span>בלאי טבעי בקריאה</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="הספרים מתיישנים בהדרגה עם הקריאה"></button></div>
          <div class="line"><span>שקיפות דף מודגשת</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="הדפס של הצד השני נראה דרך הדף בצורה בולטת יותר"></button></div></section>
          ${app.sound ? app.sound.sectionHTML() : ''}
+         <section><div class="line"><span>תאימות תצוגה</span><button type="button" class="switch" id="st-safe-pages" role="switch" aria-checked="${app.safePages}" aria-label="תאימות תצוגה" aria-describedby="safe-pages-help"></button></div>
+         <p id="safe-pages-help" class="quiet">אם עמודים מופיעים בשחור, נסו להפעיל אפשרות זו. ההגדרה נשמרת במכשיר הזה בלבד.</p></section>
          <section><h3>כריכת ספרים חדשים</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="כריכה לספרים חדשים">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
          <section><div class="line"><span>אחסון במכשיר</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>גיבוי</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="שמירת גיבוי בקובץ אחד" title="שמירת גיבוי בקובץ אחד"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="שחזור מגיבוי" title="שחזור מגיבוי">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>הוסיפו את האתר למסך הבית כדי לשמור על הספרים במכשיר.</p></section>
        </div>
-       <div data-pane="help">${HOW}${CREDIT}</div>`,
+       <div data-pane="help">${HOW}</div>
+       <div data-pane="license" role="tabpanel" aria-label="רישיון">${$('pdf-license').innerHTML}</div>`,
     );
     this.tabs(body, tab);
+    body.querySelector('[data-pane="app"]').prepend(fullscreenButton);
+    const safePages = body.querySelector('#st-safe-pages');
+    safePages.addEventListener('click', () => {
+      app.setSafePages(!app.safePages);
+      safePages.setAttribute('aria-checked', String(app.safePages));
+    });
     if (app.sound) app.sound.mount(body);
     this.mountPaperEditor(body.querySelector('#pe-lib'), app.libraryPaper, (st, final) => app.setLibraryPaper(st, { final }));
     const wear = body.querySelector('#st-wear');
@@ -358,7 +371,6 @@ export class PanelUI {
     const flags = reading ? [] : flagsOf(meta);
     const nums = new Numbers(meta);
     const { look } = meta;
-    const cloths = CLOTHS.includes(look.cloth) ? CLOTHS : [look.cloth, ...CLOTHS];
     const go = spread ? `להמשיך לקרוא מעמוד ${nums.name(page)}` : 'פתיחת הספר';
 
     const body = this.openPanel(
@@ -368,7 +380,7 @@ export class PanelUI {
        <div class="goon">${reading ? '' : `<button type="button" class="btn main" data-act="open" aria-label="${go}" title="${go}">${ICON.open}${spread ? nums.name(page) : ''}</button>`}<div class="meter"><i style="width:${read({ ...meta, spread })}%"></i></div><span class="quiet">${reading ? `${nums.name(page)} / ` : ''}${reading ? nums.name(meta.pages) : meta.pages}</span></div>
        <div class="seg" role="tablist" style="margin-top:22px"${reading ? ' hidden' : ''}><button type="button" role="tab" data-tab="reading" aria-label="תוכן עניינים והדגשות" title="תוכן עניינים והדגשות">${ICON.index}</button><button type="button" role="tab" data-tab="book" aria-label="פרטי הספר ועיצוב" title="פרטי הספר ועיצוב">${ICON.book}</button></div>
        <div data-pane="reading">
-         <section id="d-flags"${flags.length ? '' : ' hidden'}><div class="chips">${flags.map((f) => `<button type="button" class="strip" data-page="${f.page}" aria-label="סימנייה, עמוד ${esc(f.label)}">${esc(f.name || f.label)}</button>`).join('')}</div></section>
+         <section id="d-flags"${flags.length ? '' : ' hidden'}><div class="chips">${flags.map((f) => `<button type="button" class="strip" style="--flag:${f.tone}" data-page="${f.page}" aria-label="סימנייה, עמוד ${esc(f.label)}">${esc(f.name || f.label)}</button>`).join('')}</div></section>
          <section id="d-marks" hidden></section>
          ${outline.length ? `<section><ul class="rows">${outline.map((o, i) => `<li><button type="button" class="d${Math.min(3, o.depth)}${i === here ? ' here' : ''}" data-page="${o.page || ''}"><span>${esc(o.title)}</span><span class="n">${o.page ? esc(nums.name(o.page)) : ''}</span></button></li>`).join('')}</ul></section>` : ''}
        </div>
@@ -380,7 +392,7 @@ export class PanelUI {
            <input id="f-section" value="${esc(meta.section || '')}" dir="auto" placeholder="מדור" aria-label="מדור" autocomplete="off" enterkeyhint="done" list="f-sections"${meta.shelf ? '' : ' hidden'}>
            <datalist id="f-sections">${sectionsOf(app.metas, meta.shelf).map((x) => `<option value="${esc(x)}">`).join('')}</datalist></div></section>
          <section><div class="line"><span>כיוון דפדוף</span><button type="button" class="btn" id="d-rtl-toggle" aria-pressed="${Boolean(meta.rtl)}">${meta.rtl ? 'מימין לשמאל (עברית)' : 'משמאל לימין (LTR)'}</button></div></section>
-<section><div class="cloths" role="radiogroup" aria-label="צבע כריכה">${cloths.map((c) => `<button type="button" role="radio" class="pic cloth" data-cloth="${c}" data-kind="${bindingKind(look)}" style="--c:${c}" aria-checked="${c === look.cloth}" aria-label="${CLOTH_NAMES[c] || 'הצבע המקורי'}" title="${CLOTH_NAMES[c] || 'הצבע המקורי'}"></button>`).join('')}</div></section>
+         <section><div class="cloths" role="radiogroup" aria-label="צבע כריכה">${this.clothTiles(look)}</div></section>
          <section><div class="kinds" role="radiogroup" aria-label="סוג כריכה">${this.kinds(bindingKind(look), look.cloth)}<button type="button" class="btn" data-act="material-all">החל על כל הספרים</button></div></section>
          <section><div class="covers" id="d-covers"></div></section>
          <section><h3>סוג נייר</h3><div id="pe-book"></div><button type="button" class="btn" data-act="paper-lib"${meta.paper ? '' : ' hidden'}>כמו שאר הספרים</button></section>
@@ -431,6 +443,8 @@ export class PanelUI {
         if (reading && app.reader.meta && app.reader.meta.id === meta.id) {
           app.reader.setRtl(nextRtl);
         } else {
+          if (meta.side != null) meta.side = 1 - meta.side;
+          if (meta.back) meta.back = { s: meta.back.s, side: 1 - meta.back.side, spot: null };
           store.putBook(meta).catch(() => {});
           const e = app.shelf.entries.find((x) => x.meta && x.meta.id === meta.id);
           if (e) app.shelf.syncPaper(e); // the spine moves to the other side of the cover on the shelf too
@@ -488,18 +502,33 @@ export class PanelUI {
     box.innerHTML = `<div class="chips"><span style="align-self:center;color:var(--text2)">${ICON.mark}</span>${on.slice(0, 300).map((p) => `<button type="button" data-page="${p}" aria-label="הסימונים שלכם בעמוד ${esc(nums.name(p))}">${esc(nums.name(p))}</button>`).join('')}</div>`;
   }
 
+  /** The colours a binding comes in; one of its own stands first. */
+  clothTiles(look) {
+    const cloths = CLOTHS.includes(look.cloth) ? CLOTHS : [look.cloth, ...CLOTHS];
+    return cloths.map((c) => `<button type="button" role="radio" class="pic cloth" data-cloth="${c}" data-kind="${bindingKind(look)}" style="--c:${c}" aria-checked="${c === look.cloth}" aria-label="${CLOTH_NAMES[c] || 'הצבע המקורי'}" title="${CLOTH_NAMES[c] || 'הצבע המקורי'}"></button>`).join('');
+  }
+  cloths(box, look) {
+    box.innerHTML = this.clothTiles(look);
+  }
+
   /** How it is bound and what it is printed on. */
   bookLooks(meta, body, showCover) {
     const app = this.app;
     const q = (sel) => body.querySelector(sel);
     const box = q('#d-covers');
     let turn = 0;
-    // its own two covers (the PDF's first page, a stamped one), and its spine in the three ways there are
+    // its covers (the PDF's first page, a stamped one, a picture of yours), and its spine in the three ways there are
     const covers = async () => {
       const t = ++turn;
       const { look } = meta;
       const pics = [];
       for (const [mode, name] of [['image', 'העמוד הראשון של ה־PDF'], ['cloth', 'הטבעה']]) pics.push([`data-cover="${mode}"`, name, look.coverMode === mode, await coverPic(app, meta, { ...look, coverMode: mode }, 104)]);
+      const own = await store.getOwnCover(meta.id).catch(() => null);
+      const place = document.createElement('span');
+      if (own) place.append(await coverPic(app, meta, { ...look, coverMode: 'own' }, 104));
+      else place.style.width = pics[1][3].style.width;
+      place.insertAdjacentHTML('beforeend', ICON.picture);
+      pics.push([`data-cover="own" class="own${own ? '' : ' empty'}"`, 'תמונה אישית לכריכה', look.coverMode === 'own', place]);
       for (const s of SPINES) pics.push([`data-spine="${s.key}"`, s.label, look.spineStyle === s.key, await spinePic(app, meta, { ...look, spineStyle: s.key }, 104)]);
       if (t !== turn || this.panelMode !== 'details' || !document.contains(box)) return;
       box.replaceChildren(
@@ -509,7 +538,7 @@ export class PanelUI {
           const k = b.firstChild;
           nameIt(k, name);
           k.appendChild(pic);
-          if (i !== 2) return [k];
+          if (i !== 3) return [k];
           const gap = document.createElement('span');
           gap.className = 'gap';
           return [gap, k];
@@ -524,8 +553,26 @@ export class PanelUI {
     };
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button');
+      // (yours, for the first time or once more: which picture?)
+      if (b && b.dataset.cover === 'own' && (b.classList.contains('empty') || b.getAttribute('aria-pressed') === 'true')) return $('cover-input').click();
       if (b) change(b.dataset.cover ? { coverMode: b.dataset.cover } : { spineStyle: b.dataset.spine });
     });
+    $('cover-input').onchange = async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        await app.setOwnCover(meta, file);
+      } catch {
+        this.toast(`לא ניתן לקרוא את ${file.name}`, 3000);
+        return;
+      }
+      if (this.panelMode !== 'details' || !document.contains(box)) return;
+      covers();
+      showCover();
+      this.cloths(q('.cloths'), meta.look);
+      q('.kinds').querySelectorAll('.pic').forEach((x) => x.style.setProperty('--c', meta.look.cloth));
+    };
     q('.cloths').addEventListener('click', (e) => {
       const b = e.target.closest('[data-cloth]');
       if (!b) return;
@@ -574,7 +621,7 @@ const HOW = `<section><div class="how">
   ${draw(`${tip(28, 34)}${tip(46, 20)}<path d="M23 38l-5 4M51 16l5-4"/>`)}<span>צבטו בשתי אצבעות, או הקישו פעמיים על הטקסט</span>
   ${draw(`<path d="M16 24h12M54 24h12"/><path d="M30 16h22v16H30z" fill="currentColor" fill-opacity=".3" stroke="none"/><path d="M34 24h14"/>${tip(43, 31)}`)}<span>לחצו לחיצה ארוכה על מילה כדי להעתיק, לסמן או לחפש אותה, וגררו כדי לסמן עוד</span>
   ${draw(`<path d="M37 14C42 5 50 2 58 4c-7 7-12 17-21 42"/>${tip(54, 12)}`)}<span>געו בדף בזמן שהוא מתהפך באוויר, והוא ייעצר</span>
-  ${draw('<path d="M50 12V3h6v8" fill="var(--flag)" stroke="none"/><path d="M50 12V3h6v8" stroke="var(--flag)"/>')}<span>הקישו על סימנייה, והקישו שוב כדי לעבור אליה</span>
+  ${draw('<path d="M50 12V3h6v8" fill="var(--flag)" stroke="none"/><path d="M50 12V3h6v8" stroke="var(--flag)"/>')}<span>הקישו פעמיים על סימנייה כדי לעבור אליה. אפשר לשנות שם וצבע בהערות וסימניות.</span>
   ${draw('<path d="M17 34c4-6 7-6 9-2s5 1 7-1"/><path d="M33 31l3-6L52 9l4 4-16 16z"/>')}<span>לחצו לחיצה ארוכה על כלי כדי לבחור צבעים ועוד</span>
   ${draw(`<path d="M30 16h9v26h-9z" fill="var(--panel)"/>${tip(34.5, 29)}<path d="M21 29h-7M17 25l-4 4 4 4M48 29h8M53 25l4 4-4 4"/>`)}<span>לחצו לחיצה ארוכה על ספר כדי להזיז אותו לאורך המדף</span>
 </div></section>
@@ -583,6 +630,7 @@ const HOW = `<section><div class="how">
   ['Enter', 'פתיחה'],
   ['Esc', 'סגירה'],
   ['H P G E', 'מרקר, עט, עיפרון, מחק'],
+  ...(!fullscreenButton.hidden ? [['F', 'מסך מלא']] : []),
   ['⌘ F', 'חיפוש'],
   ['⌘ Z', 'ביטול; עם ⇧, ביצוע מחדש'],
   ['B', 'סימנייה'],
@@ -593,4 +641,3 @@ const HOW = `<section><div class="how">
 ]
   .map(([k, w]) => `<kbd>${k}</kbd><span>${w}</span>`)
   .join('')}</section>`;
-const CREDIT = `<p class="folio-credit-help" dir="ltr" lang="en">Based on <a href="https://github.com/proclus381/folio" target="_blank" rel="noopener noreferrer">Folio by proclus381</a>. For testing only, for Hebrew.</p>`;
