@@ -9,8 +9,8 @@ import * as notes from './textstore.js';
 import { hebrewVisualQueryVariants, toLogicalHebrew } from './he-text.js';
 
 // ------------------------------------------------------------------ the way words are compared
-const LIKE = { ς: 'σ', v: 'u', j: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ı: 'i' };
-const GONE = /[\p{M}\p{Sk}\u00ad\u2010\u2011\u05F3\u05F4¬\-'’‘ʼʹ′`´"“”„«»]/u;
+const LIKE = { ς: 'σ', v: 'u', j: 'i', ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ı: 'i', ى: 'ي', ی: 'ي', ک: 'ك', ة: 'ه', ۀ: 'ه', ہ: 'ه' };
+const GONE = /[\u0640\p{Cf}\p{M}\p{Sk}\u00ad\u2010\u2011\u05F3\u05F4¬\-'’‘ʼʹ′`´"“”„«»]/u;
 const folded = new Map();
 /** One character as it is compared: '' for what doesn't count. */
 function foldChar(c) {
@@ -1123,6 +1123,8 @@ export class Numbers {
     this.meta.own = own.length ? own : undefined;
   }
 }
+
+export const NUMS = 1; // the way page numbers are read (printedNumbers): a book done by another is done again
 
 /** The PDF's own names for its pages, when they say more than 1, 2, 3 … */
 export async function pdfNames(doc) {

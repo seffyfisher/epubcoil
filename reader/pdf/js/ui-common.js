@@ -4,6 +4,39 @@ import { ICON } from './icons.js';
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+export const books = (n) => n === 1 ? 'ספר אחד' : `${n} ספרים`;
+
+// Settings is rebuilt each time it opens. Keep one control for both reader modes.
+export const fullscreenButton = document.createElement('button');
+fullscreenButton.type = 'button';
+fullscreenButton.className = 'btn';
+fullscreenButton.id = 'pdf-fullscreen';
+fullscreenButton.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+if (!fullscreenButton.hidden) {
+  const active = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const sync = () => {
+    fullscreenButton.textContent = active() ? 'יציאה ממסך מלא' : 'מעבר למסך מלא';
+    fullscreenButton.setAttribute('aria-pressed', String(!!active()));
+  };
+  fullscreenButton.addEventListener('click', async () => {
+    try {
+      const root = document.documentElement;
+      if (active()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else await (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+    } catch {
+      sync();
+    }
+  });
+  document.addEventListener('fullscreenchange', sync);
+  document.addEventListener('webkitfullscreenchange', sync);
+  document.addEventListener('keydown', (e) => {
+    if (e.key.toLowerCase() !== 'f' || e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    e.preventDefault();
+    fullscreenButton.click();
+  });
+  sync();
+}
+
 /** A slider's track fills up to its value. */
 export const fill = (r) => r.style.setProperty('--v', ((r.value - r.min) / (r.max - r.min || 1)).toFixed(4));
 

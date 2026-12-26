@@ -76,12 +76,12 @@
 </nav>
 <button type="button" id="tray-mini" aria-label="כלים"></button>
 
-<div class="pop menu" id="add-menu" role="menu" hidden>
+<div class="pop menu" id="add-menu" role="menu" hidden tabindex="-1">
   <button type="button" role="menuitem" id="add-files"><span data-i="file"></span>קובצי PDF</button>
   <button type="button" role="menuitem" id="add-folder-btn"><span data-i="folder"></span>תיקייה כמדף</button>
 </div>
 
-<div class="pop" id="arrange-pop" aria-label="סידור המדף" hidden>
+<div class="pop" id="arrange-pop" aria-label="סידור המדף" hidden tabindex="-1">
   <div class="cols">
     <div class="menu" id="ap-group" role="radiogroup" aria-label="קיבוץ"><h3>קיבוץ</h3></div>
     <div class="menu" id="ap-order" role="radiogroup" aria-label="מיון"><h3>מיון</h3></div>
@@ -89,7 +89,7 @@
   <div id="ap-shelves" hidden></div>
 </div>
 
-<div class="pop" id="light-pop" aria-label="תאורה וחדר" hidden>
+<div class="pop" id="light-pop" aria-label="תאורה וחדר" hidden tabindex="-1">
   <div class="lights" id="lp-lights" role="group" aria-label="תאורה"></div>
   <div id="lp-more"></div>
   <div class="line" id="lp-page"><div id="lp-day"></div><button type="button" class="ib toggle" id="lp-dark" data-i="moon" data-n="עמודים כהים" aria-pressed="false"></button></div>
@@ -99,34 +99,48 @@
   </div>
 </div>
 
-<div class="pop" id="goto" aria-label="מעבר לעמוד" hidden>
+<div class="pop" id="goto" aria-label="מעבר לעמוד" hidden tabindex="-1">
   <div class="goto-track"><input type="range" id="goto-range" min="1" max="2" value="1" aria-label="עמוד"><div id="goto-flags" aria-hidden="true"></div></div>
   <div class="goto-num"><input type="text" id="goto-num" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="עמוד"><span id="goto-of"></span></div>
   <label class="goto-own"><span>מספר מודפס בעמוד</span><input type="text" id="goto-own" inputmode="numeric" enterkeyhint="done" autocomplete="off"></label>
 </div>
 
-<div class="pop" id="picked" role="group" aria-label="טקסט מסומן" hidden>
+<div class="pop" id="picked" role="group" aria-label="טקסט מסומן" hidden tabindex="-1">
   <button type="button" class="ib" data-act="copy" data-i="copy" data-n="העתקה"></button>
   <button type="button" class="ib" data-mark="yellow"><i class="dot"></i></button>
   <button type="button" class="ib" data-mark="pink"><i class="dot"></i></button>
   <button type="button" class="ib" data-act="find" data-i="loupe" data-n="חיפוש בספר"></button>
 </div>
 
-<div class="pop" id="ink-pop" aria-label="כלי" hidden></div>
+<div class="pop" id="ink-pop" aria-label="כלי" hidden tabindex="-1"></div>
 
-<aside id="panel" hidden>
+<aside id="panel" hidden tabindex="-1">
   <div class="panel-head"><h2 id="panel-name"></h2><div id="panel-tools"></div><button type="button" class="ib" id="panel-close" data-i="close" data-n="סגירה"></button></div>
   <div class="panel-body" id="panel-body"></div>
 </aside>
 
 <button type="button" id="flag-tip" hidden></button>
-<!-- Credit: shown on the shelf (before a book is opened) and in Settings > Help -->
-<p id="folio-credit" class="folio-credit" dir="ltr" lang="en">Based on <a href="https://github.com/proclus381/folio" target="_blank" rel="noopener noreferrer">Folio by proclus381</a>. For testing only, for Hebrew.</p>
+<template id="pdf-license">
+  <section class="pdf-license">
+    <h3>אודות קורא ה־PDF</h3>
+    <p>הקורא מבוסס על <a href="https://github.com/proclus381/folio" target="_blank" rel="noopener noreferrer" lang="en">Folio</a>.<br>
+      <bdi dir="ltr" lang="en">Copyright © 2026 proclus381</bdi></p>
+    <p>צוות <bdi>epub.co.il</bdi> התאים את הקורא לעברית, כולל דפדוף מימין לשמאל, חיפוש עם ניקוד והעתקת טקסט. הגרסה עודכנה ב־26 בדצמבר 2026.</p>
+    <p>אפשר להשתמש בקורא, לשנות אותו ולהפיץ אותו לפי תנאי <bdi>GNU GPL</bdi> גרסה 3 בלבד. הקורא מסופק ללא אחריות.</p>
+    <ul>
+      <li><a href="./LICENSE" download="Folio-GPLv3.txt">הורדת הרישיון המלא (באנגלית)</a></li>
+      <li><a href="https://github.com/seffyfisher/epubcoil/tree/main/reader/pdf" target="_blank" rel="noopener noreferrer">קוד המקור של הגרסה המותאמת</a></li>
+      <li><a href="./NOTICE.md" download="Folio-notices.md">פירוט השינויים והרכיבים</a></li>
+      <li><a href="./COPYRIGHT" download="Folio-copyright.txt">הודעת זכויות היוצרים המקורית</a></li>
+    </ul>
+  </section>
+</template>
 
 <div id="toast" role="status" aria-live="polite"><span></span><i></i></div>
 <div id="drop" hidden><span data-i="plus"></span></div>
 <input type="file" id="file-input" accept="application/pdf,.pdf" multiple hidden>
 <input type="file" id="folder-input" webkitdirectory multiple hidden>
+<input type="file" id="cover-input" accept="image/*" hidden>
 <input type="file" id="backup-input" accept=".zip,application/zip" hidden>
 
 <script type="module" src="js/main.js"></script>
