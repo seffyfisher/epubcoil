@@ -4,7 +4,7 @@
 //   books  { id, title, author, pages, aspect, size, fileName, addedAt, openedAt, spread (leaves on the left), from, cut (leaves.js), bookmarks[], look{}, outline?,
 //            shelf?, shelfName? (one of your shelves), order? (your own order) }
 //   files  { id, blob }                 — the original PDF
-//   covers { id, blob }                 — JPEG of page 1, rendered once at import
+//   covers { id, bytes, type }          — first page or a custom picture under "<id>|own"
 //   marks  { key:"<id>|<page>", bookId, page, strokes[] }
 
 import { drop } from './pagestore.js';
@@ -68,9 +68,12 @@ export async function persist() {
   return false;
 }
 
-export function listBooks() {
-  return tx(['books'], 'readonly', (t) => reqP(t.objectStore('books').getAll()));
-}
+const allBooks = () => tx(['books'], 'readonly', (t) => reqP(t.objectStore('books').getAll()));
+
+export const listBooks = () => allBooks().then((all) => all.filter((m) => !m.gone));
+
+/** Books that were removed (meta.gone: when), and are kept for as long as that can be taken back. */
+export const goneBooks = () => allBooks().then((all) => all.filter((m) => m.gone));
 
 // (`commit`: written even if the app is closed the next moment)
 const commit = (t) => t.commit && t.commit();
@@ -120,19 +123,38 @@ export function getCover(id) {
   });
 }
 
-export async function deleteBook(id) {
-  drop(id);
-  dropText(id);
-  const keys = await tx(['marks'], 'readonly', (t) =>
-    reqP(t.objectStore('marks').index('bookId').getAllKeys(IDBKeyRange.only(id))),
-  );
-  return tx(['books', 'files', 'covers', 'marks'], 'readwrite', (t) => {
-    t.objectStore('books').delete(id);
-    t.objectStore('files').delete(id);
-    t.objectStore('covers').delete(id);
-    const m = t.objectStore('marks');
-    for (const k of keys) m.delete(k);
+/** The picture you put on a book yourself. */
+export const getOwnCover = (id) => getCover(`${id}|own`);
+export async function putOwnCover(id, blob) {
+  const bytes = await blob.arrayBuffer();
+  return tx(['covers'], 'readwrite', (t) => {
+    t.objectStore('covers').put({ id: `${id}|own`, bytes, type: blob.type });
+    commit(t);
   });
+}
+
+export async function deleteBook(id, removedAt) {
+  let deleted = false;
+  await tx(['books', 'files', 'covers', 'marks'], 'readwrite', (t) => {
+    const books = t.objectStore('books');
+    const current = books.get(id);
+    current.onsuccess = () => {
+      // Undo or a restore in another tab may have won the race with this timer.
+      if (removedAt != null && current.result?.gone !== removedAt) return;
+      books.delete(id);
+      t.objectStore('files').delete(id);
+      t.objectStore('covers').delete(id);
+      t.objectStore('covers').delete(`${id}|own`);
+      const marks = t.objectStore('marks');
+      const keys = marks.index('bookId').getAllKeys(IDBKeyRange.only(id));
+      keys.onsuccess = () => { for (const k of keys.result) marks.delete(k); };
+      deleted = true;
+    };
+  });
+  if (deleted) {
+    drop(id);
+    dropText(id);
+  }
 }
 
 export async function getMarks(bookId) {

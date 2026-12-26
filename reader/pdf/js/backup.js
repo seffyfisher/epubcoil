@@ -7,7 +7,7 @@ import * as store from './store.js';
 import { unzip, zip } from './zip.js';
 
 const VERSION = 1;
-const NOT_KEPT = /^folio\.(hint\.|test)/;
+const NOT_KEPT = /^folio\.(hint\.|test|safePages$)/;
 
 /** → a File. `step(i, n, title)` as it goes. */
 export async function makeBackup(metas, step = () => {}) {
@@ -25,6 +25,8 @@ export async function makeBackup(metas, step = () => {}) {
     const cover = await store.getCover(m.id);
     files.push({ name: `PDFs/${name}.pdf`, blob: pdf, title: m.title });
     if (cover) files.push({ name: `covers/${m.id}.jpg`, blob: cover, title: m.title });
+    const own = await store.getOwnCover(m.id);
+    if (own) files.push({ name: `covers/${m.id}.own.jpg`, blob: own, title: m.title });
     books.push({ ...m, file: `PDFs/${name}.pdf` });
     const its = await store.getMarks(m.id);
     if (its.size) marks[m.id] = [...its];
@@ -99,6 +101,8 @@ export async function restoreBackup({ parts, lib }, metas, step = () => {}) {
     const cover = parts.get(`covers/${was.id}.jpg`);
     // (copies: slices of the chosen file would be gone with it)
     await store.addBook(meta, new Blob([await pdf.arrayBuffer()], { type: 'application/pdf' }), cover && new Blob([await cover.arrayBuffer()], { type: 'image/jpeg' }));
+    const own = parts.get(`covers/${was.id}.own.jpg`);
+    if (own) await store.putOwnCover(meta.id, new Blob([await own.arrayBuffer()], { type: 'image/jpeg' }));
     for (const [page, strokes] of marks) await store.putMarks(meta.id, page, strokes);
     if (meta.fingerprint) here.set(meta.fingerprint, meta);
     res.added.push(meta);
@@ -115,11 +119,13 @@ async function join(mine, was, marks) {
   relay(was, fromOf(mine)); // (its places counted as they are here)
   const flags = new Set([...(mine.bookmarks || []), ...(was.bookmarks || [])]);
   mine.bookmarks = [...flags].sort((a, b) => a - b);
-  const names = { ...(was.flagNames || {}), ...(mine.flagNames || {}) };
-  if (Object.keys(names).length) mine.flagNames = names;
+  for (const key of ['flagNames', 'flagColors']) {
+    if (was[key]) mine[key] = { ...was[key], ...mine[key] };
+  }
   if (!mine.own && was.own) mine.own = was.own;
   if ((was.openedAt || 0) > (mine.openedAt || 0)) {
     mine.spread = was.spread;
+    mine.back = was.back;
     mine.openedAt = was.openedAt;
   }
   await store.putBook(mine);

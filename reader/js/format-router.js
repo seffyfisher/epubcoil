@@ -149,6 +149,7 @@ export async function listSavedPdfBooks() {
         }
         resolve(
           books
+            .filter(b => !b.gone)
             .map(b => ({
               id: b.id,
               title: b.title || b.fileName || 'מסמך PDF',
@@ -156,7 +157,7 @@ export async function listSavedPdfBooks() {
               pages: b.pages || 0,
               rtl: b.rtl !== false && b.dir !== 'ltr' ? b.rtl ?? null : false,
               openedAt: b.openedAt || b.addedAt || 0,
-              coverBlob: coverMap.get(b.id) || null,
+              coverBlob: (b.look?.coverMode === 'own' && coverMap.get(`${b.id}|own`)) || coverMap.get(b.id) || null,
             }))
             .sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0)),
         );

@@ -1,6 +1,7 @@
 // The pages' images: rendered by pdf.js finer than the screen shows them (finer still when zoomed in), put on the leaves,
 // a few spreads kept either side of your place. A scan whose pages take long to unpack gets a second worker, the pages
 // ahead are got ready while you read, and what is done is kept (pagestore.js). Mixed into Reader (reader.js).
+import { LinearFilter } from 'three';
 import { canvasTexture } from './textures.js';
 import { clamp } from './anim.js';
 import { canvasToBlob, innerMargin, innerOf, marginTone, openPdf, renderPageToCanvas, renderQueue, TONE_V, toneOf } from './pdfdoc.js';
@@ -123,7 +124,7 @@ export class Pages {
     if (kept && !rec.tex && !rec.fetched) {
       rec.fetched = true;
       rec.pending = kept;
-      this.keptPage(n, kept).then((canvas) => {
+      this.keptPage(n, kept).catch(() => null).then((canvas) => {
         if (this.visit !== visit || this.pages.get(n) !== rec) return;
         rec.keptDone = true;
         clearTimeout(rec.keptTimer);
@@ -138,13 +139,27 @@ export class Pages {
       return;
     }
     if (!this.doc) return;
+    this.drawRequestedPage(n, rec, priority, height, visit);
+  }
+
+  // Both the direct path and the timeout for a stalled cache use the same bounded retry.
+  drawRequestedPage(n, rec, priority, height, visit) {
     rec.pending = height;
+    const current = () => this.visit === visit && this.pages.get(n) === rec;
     this.renderPage(n, priority, height)
       .then((canvas) => {
-        if (this.visit === visit) this.showPage(n, canvas, height);
+        if (current()) this.showPage(n, canvas, height);
       })
-      .catch(() => {
-        if (rec.pending === height) rec.pending = 0; // (a finer one may have been asked for since)
+      .catch((err) => {
+        if (!current() || rec.pending !== height) return;
+        rec.pending = 0;
+        if (rec.tex || err?.message === 'stale') return;
+        rec.fails = (rec.fails || 0) + 1;
+        if (rec.fails > 4) return;
+        const retryHeight = rec.fails === 1 ? height : Math.max(1, Math.round(height * 0.6));
+        setTimeout(() => {
+          if (current() && !rec.tex && !rec.pending) this.requestPage(n, 0, retryHeight);
+        }, 400 * rec.fails);
       });
   }
 
@@ -157,14 +172,7 @@ export class Pages {
       rec.keptLate = true;
       if (this.visit !== visit || this.pages.get(n) !== rec || !this.doc) return;
       if (rec.tex && rec.h >= enough) return;
-      rec.pending = height;
-      this.renderPage(n, priority, height)
-        .then((canvas) => {
-          if (this.visit === visit) this.showPage(n, canvas, height);
-        })
-        .catch(() => {
-          if (rec.pending === height) rec.pending = 0;
-        });
+      this.drawRequestedPage(n, rec, priority, height, visit);
     }, KEPT_WAIT);
   }
 
@@ -180,6 +188,13 @@ export class Pages {
       return;
     }
     const tex = canvasTexture(canvas, { aniso: this.app.maxAniso });
+    // Some graphics drivers return black from the smaller texture levels.
+    // Use just the original image on those devices, including for cached pages.
+    if (this.app.safePages) {
+      tex.generateMipmaps = false;
+      tex.minFilter = LinearFilter;
+      tex.anisotropy = 1;
+    }
     tex.onUpdate = () => {
       // the pixels live on the GPU now — free the canvas memory (matters on iPad)
       canvas.width = 1;
