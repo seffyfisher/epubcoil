@@ -4,10 +4,11 @@
  * keyboard arrows, and opens existing books from folio-library.
  */
 
+import { takeHandoff } from '../../js/format-router.js';
 import { fullscreenButton } from './ui-common.js';
 import * as store from './store.js';
 import { openPdf } from './pdfdoc.js';
-import { detectPdfDirection, sniffPdfOrEpub } from './he-rtl.js';
+import { detectPdfDirection } from './he-rtl.js';
 
 export class Fallback2DReader {
   constructor() {
@@ -39,8 +40,8 @@ export class Fallback2DReader {
       <header style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #d8d2c7;background:#fffdf8;flex-wrap:wrap;">
         <a href="../" style="padding:8px 12px;border:1px solid #d8d2c7;border-radius:4px;text-decoration:none;color:inherit;font-weight:600;min-height:40px;display:inline-flex;align-items:center;">חזרה לבחירת פורמט</a>
         <label style="padding:8px 12px;border:1px solid #1e1b18;border-radius:4px;background:#1e1b18;color:#faf8f2;cursor:pointer;font-weight:600;min-height:40px;display:inline-flex;align-items:center;">
-          פתיחת PDF
-          <input type="file" id="fb-file" accept=".pdf,application/pdf" hidden>
+          פתיחת קובץ
+          <input type="file" id="fb-file" hidden>
         </label>
         <button type="button" id="fb-dir" style="padding:8px 10px;border:1px solid #d8d2c7;border-radius:4px;background:#fffdf8;cursor:pointer;min-height:40px;font-weight:600;">כיוון: ימין לשמאל</button>
         <span id="fb-title" dir="auto" style="font-weight:700;margin-inline-start:auto;font-size:15px;">קורא PDF (מצב תצוגה רגיל ללא WebGL)</span>
@@ -54,7 +55,7 @@ export class Fallback2DReader {
       </details>
       <div id="fb-stage" style="flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:12px;">
         <div id="fb-empty" style="text-align:center;max-width:420px;padding:24px;">
-          <p style="font-size:16px;margin:0 0 12px;">בחרו קובץ PDF כדי לקרוא אותו כאן.</p>
+          <p style="font-size:16px;margin:0 0 12px;">בחרו ספר או מסמך לקריאה במכשיר.</p>
           <div id="fb-saved" style="display:flex;flex-direction:column;gap:8px;margin-top:14px;"></div>
         </div>
         <canvas id="fb-canvas" dir="ltr" hidden style="max-width:100%;height:auto;box-shadow:0 4px 20px rgba(0,0,0,0.14);background:#fff;"></canvas>
@@ -79,6 +80,7 @@ export class Fallback2DReader {
     this.prevBtn = root.querySelector('#fb-prev');
     this.nextBtn = root.querySelector('#fb-next');
 
+    root.querySelector('#fb-file').accept = document.getElementById('file-input').accept;
     root.querySelector('#fb-file').addEventListener('change', async (e) => {
       const f = e.target.files?.[0];
       e.target.value = '';
@@ -100,6 +102,11 @@ export class Fallback2DReader {
     });
 
     await this.loadSavedList(root.querySelector('#fb-saved'));
+    if (new URLSearchParams(location.search).has('handoff')) {
+      history.replaceState(null, '', './');
+      const file = await takeHandoff('latest').catch(() => null);
+      if (file) await this.openFile(file);
+    }
   }
 
   async loadSavedList(host) {
@@ -122,23 +129,22 @@ export class Fallback2DReader {
   }
 
   async openFile(file) {
-    const kind = await sniffPdfOrEpub(file);
-    if (kind === 'epub') {
-      this.noticeEl.textContent = 'הקובץ הזה הוא ספר EPUB ולא PDF. חזרו אל /reader כדי לפתוח אותו בקורא ה־EPUB.';
-      return;
-    }
+    this.noticeEl.textContent = 'מכינים את העמודים לקריאה…';
     try {
-      const buf = await file.arrayBuffer();
-      await this.openBuffer(buf, file.name);
+      const { prepareFile } = await import('./typeset.js');
+      const { pdf, title, rtl } = await prepareFile(file);
+      await this.openBuffer(pdf, title || file.name, rtl);
+      this.noticeEl.textContent = '';
     } catch (err) {
-      this.noticeEl.textContent = err?.name === 'PasswordException'
-        ? 'קובץ ה־PDF מוגן בסיסמה ולא ניתן לפתוח אותו כאן.'
-        : 'לא ניתן לפתוח את קובץ ה־PDF — ייתכן שהוא פגום.';
+      this.noticeEl.textContent = err?.name === 'ReaderError' ? err.message
+        : err?.name === 'PasswordException' ? 'קובץ ה־PDF מוגן בסיסמה ולא ניתן לפתוח אותו כאן.'
+        : 'לא ניתן לפתוח את המסמך. בדקו שהקובץ תקין.';
     }
   }
 
   async openBuffer(buf, title = 'מסמך PDF', knownRtl = null) {
     const doc = await openPdf(buf);
+    this.doc?.destroy();
     this.doc = doc;
     this.numPages = doc.numPages;
     this.pageNum = 1;

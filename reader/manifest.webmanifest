@@ -1,5 +1,5 @@
 {
-  "name": "קורא EPUB — epub.co.il",
+  "name": "קורא EPUB ומסמכים — epub.co.il",
   "short_name": "קורא EPUB",
   "lang": "he",
   "dir": "rtl",
@@ -10,7 +10,7 @@
   "id": "./",
   "theme_color": "#faf8f2",
   "background_color": "#faf8f2",
-  "description": "קורא EPUB פרטי לקריאת ספרים דיגיטליים במכשיר עבור epub.co.il",
+  "description": "קריאת ספרים, קובצי Word, PDF, Markdown וטקסט במכשיר, גם ללא חיבור לאינטרנט",
   "categories": ["books"],
   "icons": [
     {
@@ -42,7 +42,19 @@
     {
       "action": "./",
       "accept": {
-        "application/epub+zip": [".epub"]
+        "application/epub+zip": [".epub"],
+        "application/pdf": [".pdf"],
+        "application/msword": [".doc", ".dot"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.template": [".dotx"],
+        "application/vnd.ms-word.document.macroenabled.12": [".docm"],
+        "application/vnd.oasis.opendocument.text": [".odt"],
+        "application/rtf": [".rtf"],
+        "text/markdown": [".md", ".markdown", ".mdown"],
+        "text/plain": [".txt", ".text"],
+        "text/html": [".html", ".htm"],
+        "application/x-fictionbook+xml": [".fb2"],
+        "application/vnd.comicbook+zip": [".cbz"]
       }
     }
   ]

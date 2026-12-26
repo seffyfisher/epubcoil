@@ -3,6 +3,18 @@
 קורא ספרים דיגיטליים (EPUB 2 / EPUB 3) עצמאי, מתקדם וניתן להתקנה כ־PWA עבור **epub.co.il**.
 התיקייה `reader/` בנויה כתיקייה סטטית עצמאית לחלוטין (Self-contained) ללא צעד בנייה (No build step), ללא תלות ב־CDN חיצוני, ועם נתיבים יחסיים בלבד — כך שניתן להגיש אותה תחת כל נתיב בסיס (כגון `/reader/` או להעתיק אותה אל `public/reader/`).
 
+## קריאה רגילה וקריאה בתלת־ממד
+
+במסך הספרייה אפשר לבחור ״ספרים ומסמכים״ או ״קריאה בתלת־ממד״. שני המצבים פותחים EPUB, Word ‏(DOC ו־DOCX), Markdown, HTML, TXT, ODT, RTF, FB2 ו־CBZ. קובצי PDF נפתחים ישירות בקורא התלת־ממדי. אפשר גם ללחוץ על ״פתיחה בתלת־ממד״ מתחת לספר שכבר נשמר בספרייה הרגילה.
+
+המדף התלת־ממדי מעמד את המסמך במכשיר פעם אחת ושומר PDF עם עמודים קבועים לצד המקור. הגיבוי כולל את שניהם. הסימניות וההערות נשמרות בנפרד בכל מצב קריאה. בדפדפן ללא WebGL אפשר לקרוא את העמודים בתצוגה דו־ממדית.
+
+העימוד עשוי לשנות את הפריסה, הטבלאות וגודל התמונות. אין הרצה של פקודות מאקרו, סקריפטים או טעינה של תמונות חיצוניות מקובצי HTML. מסמכי Office מוגבלים ל־64 MiB וקובצי טקסט, HTML ו־Markdown ל־12 MiB. נדרש עותק ללא הגנת סיסמה או DRM.
+
+The static reader includes its document importers. To regenerate `reader/vendor/documents/` from the pinned packages on the reader source branch, run `npm ci` followed by `npm run build:documents`. The worker entry point is `tools/document-worker.js`. Both reader service workers cache the shared importers for offline use. Fonts for less common scripts are fetched on demand.
+
+Run `CHROMIUM_PATH=/usr/bin/chromium npx playwright test tests/documents.spec.mjs tests/documents-3d.spec.mjs --project=desktop --project=mobile` to test both reader modes.
+
 ## ארכיטקטורה ומבנה קבצים
 
 - `reader/index.html` — מעטפת היישום (ספרייה, תצוגת קריאה, מגירות נשלפות, באנר שגיאות והתקנה).

@@ -3,7 +3,7 @@
 // stores
 //   books  { id, title, author, pages, aspect, size, fileName, addedAt, openedAt, spread (leaves on the left), from, cut (leaves.js), bookmarks[], look{}, outline?,
 //            shelf?, shelfName? (one of your shelves), order? (your own order) }
-//   files  { id, blob }                 — the original PDF
+//   files  { id, bytes, type }          — PDF under id, converted document's original under id + "|source"
 //   covers { id, bytes, type }          — first page or a custom picture under "<id>|own"
 //   marks  { key:"<id>|<page>", bookId, page, strokes[] }
 
@@ -94,14 +94,16 @@ export function putBooks(books) {
   });
 }
 
-export async function addBook(book, fileBlob, coverBlob) {
+export async function addBook(book, fileBlob, coverBlob, source = null) {
   // Store ArrayBuffers rather than Blob objects so WebKit/Safari IndexedDB never rejects with DataClone/null errors.
+  const sourceBytes = source ? await source.arrayBuffer() : null;
   const fileBytes = fileBlob ? await fileBlob.arrayBuffer() : null;
   const coverBytes = coverBlob ? await coverBlob.arrayBuffer() : null;
   const fileType = (fileBlob && fileBlob.type) || 'application/pdf';
   const coverType = (coverBlob && coverBlob.type) || 'image/jpeg';
   return tx(['books', 'files', 'covers'], 'readwrite', (t) => {
     t.objectStore('books').put(book);
+    if (sourceBytes) t.objectStore('files').put({ id: book.id + '|source', bytes: sourceBytes, type: book.sourceType || 'application/octet-stream' });
     if (fileBytes) t.objectStore('files').put({ id: book.id, bytes: fileBytes, type: fileType });
     if (coverBytes) t.objectStore('covers').put({ id: book.id, bytes: coverBytes, type: coverType });
   });
@@ -143,6 +145,7 @@ export async function deleteBook(id, removedAt) {
       if (removedAt != null && current.result?.gone !== removedAt) return;
       books.delete(id);
       t.objectStore('files').delete(id);
+      t.objectStore('files').delete(id + '|source');
       t.objectStore('covers').delete(id);
       t.objectStore('covers').delete(`${id}|own`);
       const marks = t.objectStore('marks');
