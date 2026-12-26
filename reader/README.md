@@ -44,6 +44,18 @@
 בכל פריסה שמשנה קובץ במעטפת האפליקציה, העלו את `VERSION` ב־`reader/sw.js`. כך המשתמשים יקבלו הודעת "גרסה חדשה זמינה".
 Bump `VERSION` in `reader/sw.js` on every deploy that changes a shell file, so users get the update prompt.
 
+## קורא PDF / PDF reader
+
+הקרדיט, תנאי הרישיון וקוד המקור זמינים בהגדרות תחת ״רישיון״. פרטי הרישוי והשינויים מופיעים ב־[NOTICE.md](pdf/NOTICE.md).
+
+The adapted PDF reader uses [GPLv3](pdf/LICENSE). Keep the license, copyright and source notices in the distribution. Update the module list and version in `reader/pdf/sw.js` when changing the PDF application shell.
+
 ## בדיקות / Tests
 
-`npm i && npx playwright test` (24 tests, 390x844 + 1280x800).
+Run `npm ci` from the repository root. The following focused checks use the included PDF fixtures and a locally installed Chromium browser.
+
+```sh
+CHROMIUM_PATH=/usr/bin/chromium npm test -- --project=desktop --project=mobile tests/pdf-upgrade.spec.mjs
+```
+
+Omit `CHROMIUM_PATH` to use Google Chrome. The full `npm test` suite also uses Playwright WebKit, Tesseract with Hebrew and English, and additional reference PDFs under `/workspace/epubcoil-pdf-qa/books/`.

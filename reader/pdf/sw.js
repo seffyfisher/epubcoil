@@ -1,12 +1,37 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261225-r2';
+const VERSION = '20261226-r4';
 const CACHE = 'folio-pdf-' + VERSION;
+// The first visit loads ES modules before the worker takes control. Cache the whole
+// module graph on install so that even the next launch can be offline.
+const MODULES = `
+airleaf anim arrange backup beams bend binding block book3d booklight bookmats cover fallback-2d
+gestures he-rtl he-spine he-strings he-text icons ink jump lampshow leaf leaves library lightfield
+lighting lights loupe main markers openbook pages pagestore palette paper papermaps pdfdoc
+reader-common reader-fit reader-view reader room roomlight shelf shelfdeco sounds stage stamping
+store text textstore textures thumbs titles turning ui-book ui-common ui-ink ui-panel ui-pictures
+ui-room ui-shelf ui words years zip
+`.trim().split(/\s+/);
+const SHARED_FONTS = [
+  '../fonts/assistant-hebrew-400-normal.woff2',
+  '../fonts/assistant-hebrew-700-normal.woff2',
+  '../fonts/frank-ruhl-libre-hebrew-400-normal.woff2',
+  '../fonts/frank-ruhl-libre-hebrew-700-normal.woff2',
+];
 const CORE_FILES = [
   './',
   './manifest.webmanifest',
   './css/app.css',
-  './js/main.js',
-  './js/sounds.js',
+  './LICENSE',
+  './COPYRIGHT',
+  './NOTICE.md',
+  ...MODULES.map((name) => './js/' + name + '.js'),
+  ...SHARED_FONTS,
+  ...['caps', 'display', 'display-italic', 'serif', 'serif-italic'].map((name) => './fonts/folio-' + name + '.woff2'),
+  './assets/bindings/cloth.webp',
+  './assets/bindings/leather.webp',
+  './assets/book/edges.webp',
+  './assets/oak.webp',
+  ...['bindings', 'boards', 'lights', 'papers', 'tray'].map((name) => './assets/ui/' + name + '.webp'),
   './vendor/three/three.module.min.js',
   './vendor/pdfjs/pdf.min.mjs',
   './vendor/pdfjs/pdf.worker.min.mjs',
@@ -28,7 +53,7 @@ self.addEventListener('activate', (e) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => (k.startsWith('folio-pdf-') || k.startsWith('folio-')) && k !== CACHE)
+            .filter((k) => k.startsWith('folio-pdf-') && k !== CACHE)
             .map((k) => caches.delete(k)),
         ),
       )
@@ -41,9 +66,10 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (!url.href.startsWith(self.registration.scope)) return;
+  if (!url.href.startsWith(self.registration.scope) && !SHARED_FONTS.some((f) => new URL(f, self.registration.scope).href === url.href)) return;
 
-  if (req.mode === 'navigate') {
+  // A browser opening a notice directly must never cache it as the reader's home page.
+  if (req.mode === 'navigate' && url.pathname === new URL(self.registration.scope).pathname) {
     e.respondWith(
       fetch(req)
         .then((res) => {
@@ -53,13 +79,13 @@ self.addEventListener('fetch', (e) => {
           }
           return res;
         })
-        .catch(() => caches.match('./') || Response.error()),
+        .catch(async () => (await (await caches.open(CACHE)).match('./')) || Response.error()),
     );
     return;
   }
 
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => {
+    caches.match(req, { cacheName: CACHE, ignoreSearch: true }).then((hit) => {
       if (hit) return hit;
       return fetch(req).then((res) => {
         if (res.ok && res.type === 'basic' && !res.redirected) {

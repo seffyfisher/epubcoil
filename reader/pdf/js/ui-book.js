@@ -1,5 +1,6 @@
 // An open book's own panel: a search through its words, its contents, small pictures of its pages, and your notes in it.
 // And two small things over the page: the finds to step through, and what can be done with words picked up.
+import { FLAG_COLORS } from './markers.js';
 import { ICON, nameIt } from './icons.js';
 import { clamp } from './anim.js';
 import { MARKER_COLORS, TOOL_KIND, drawStroke, inkSettings } from './ink.js';
@@ -232,6 +233,18 @@ export class BookUI {
     for (const id of ['find-prev', 'find-next']) $(id).disabled = !s.hits.length;
   }
 
+  /** What the pages are called has been found out: the lists that name them say it. */
+  onNumbers() {
+    if (this.panelMode !== 'book') return;
+    const r = this.app.reader;
+    for (const b of this.panelBody.querySelectorAll('[data-pane="contents"] [data-page]')) if (b.dataset.page) b.lastElementChild.textContent = r.pageName(+b.dataset.page);
+    for (const b of this.panelBody.querySelectorAll('.thumbs [data-page]')) {
+      const name = r.pageName(+b.dataset.page);
+      b.lastChild.textContent = name;
+      b.setAttribute('aria-label', `עמוד ${name}`);
+    }
+  }
+
   // ------------------------------------------------------------------ pages, by their looks
   fillPages(box) {
     const r = this.app.reader;
@@ -280,6 +293,12 @@ export class BookUI {
       for (const o of outline) if (o.page && o.page <= p + 1) t = o.title;
       return t;
     };
+    const colorPicker = (spread) => {
+      const color = meta.flagColors?.[spread];
+      const options = [...FLAG_COLORS].map(([value, label]) =>
+        `<option value="${value}"${color === value ? ' selected' : ''}>${label}</option>`).join('');
+      return `<select aria-label="צבע הסימנייה" data-flag-color="${spread}" style="--flag:${FLAG_COLORS.has(color) ? color : '#d3252e'}">${options}</select>`;
+    };
     const rows = [];
     for (const s of meta.bookmarks || []) rows.push({ page: pageOf(r.d.from, meta.pages, s), flag: s });
     for (const page of ink.pagesWithMarks()) for (const g of notesOn(ink.marks.get(page), ink.aspect)) rows.push({ page, ...g });
@@ -292,7 +311,7 @@ export class BookUI {
       <ul class="rows notes">${rows
         .map((x, i) =>
           x.flag != null
-            ? `<li class="flag"><i></i><input data-flag="${x.flag}" value="${esc((meta.flagNames || {})[x.flag] || '')}" dir="auto" placeholder="${esc(chapter(x.page) || 'שם לסימנייה')}" aria-label="שם הסימנייה" autocomplete="off" enterkeyhint="done"><button type="button" class="n" data-page="${x.page}" aria-label="מעבר לעמוד ${esc(r.pageName(x.page))}">${esc(r.pageName(x.page))}</button></li>`
+            ? `<li class="flag">${colorPicker(x.flag)}<input data-flag="${x.flag}" value="${esc((meta.flagNames || {})[x.flag] || '')}" dir="auto" placeholder="${esc(chapter(x.page) || 'שם לסימנייה')}" aria-label="שם הסימנייה" autocomplete="off" enterkeyhint="done"><button type="button" class="n" data-page="${x.page}" aria-label="מעבר לעמוד ${esc(r.pageName(x.page))}">${esc(r.pageName(x.page))}</button></li>`
             : `<li><button type="button" data-page="${x.page}" data-note="${i}"${x.color ? ` style="--c:rgb(${x.color.join(',')})"` : ''}>${x.color ? '<span class="w lit"></span>' : '<canvas></canvas>'}<span class="n">${esc(r.pageName(x.page))}</span></button></li>`,
         )
         .join('')}</ul>`;
@@ -351,6 +370,15 @@ export class BookUI {
         ).then(build, build),
       );
     });
+    for (const picker of box.querySelectorAll('[data-flag-color]')) {
+      picker.addEventListener('change', () => {
+        if (!FLAG_COLORS.has(picker.value)) return;
+        picker.style.setProperty('--flag', picker.value);
+        (meta.flagColors ??= {})[picker.dataset.flagColor] = picker.value;
+        store.putBook(meta).catch(() => this.toast('שמירת הצבע נכשלה'));
+        r.syncFlags();
+      });
+    }
     for (const f of box.querySelectorAll('[data-flag]')) {
       typing(f);
       f.addEventListener('change', () => {

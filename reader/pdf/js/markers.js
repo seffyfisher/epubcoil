@@ -11,6 +11,9 @@ import { Numbers } from './text.js';
 export const FLAG = { W: 0.95, H: 1.5, STUCK: 0.5, LIFT: 0.55 };
 // one red, but no two strips of paper beside each other catch the light alike
 const TONES = ['#d3252e', '#bd1d27', '#e03a36'];
+export const FLAG_COLORS = new Map([
+  ['#d3252e', 'אדום'], ['#086fbd', 'כחול'], ['#148356', 'ירוק'], ['#c17c0a', 'זהב'], ['#8148aa', 'סגול'],
+]);
 const PHI = 0.6180339887;
 
 // ------------------------------------------------------------------ which flags a book has
@@ -32,9 +35,11 @@ export function flagsOf(meta) {
     const phys = rtl ? leaves - ls : ls;
     const k = phys < leaves ? phys : leaves - 1;
     const page = pageOf(from, pages, ls);
-    out.push({ key: 'b' + ls, kind: 'bookmark', k, page, label: nums.name(page), name: names[ls] || '', spread: phys, tone: TONES[0], front: phys < leaves, u: slot(k, 0.5) });
+    out.push({ key: 'b' + ls, kind: 'bookmark', k, page, label: nums.name(page), name: names[ls] || '', spread: phys, tone: meta.flagColors?.[ls], front: phys < leaves, u: slot(k, 0.5) });
   }
-  [...out].sort((a, b) => a.u - b.u).forEach((f, i) => (f.tone = TONES[i % TONES.length]));
+  [...out].sort((a, b) => a.u - b.u).forEach((f, i) => {
+    if (!FLAG_COLORS.has(f.tone)) f.tone = TONES[i % TONES.length];
+  });
   return out.sort((a, b) => a.k - b.k);
 }
 

@@ -4,6 +4,7 @@ import { openPdf, readMeta, readOutline, renderPageToCanvas, canvasToBlob } from
 import { chooseLook } from './textures.js';
 import { bookDims } from './book3d.js';
 import { strokePolygons, strokeLook } from './ink.js';
+import { NUMS, pdfNames } from './text.js';
 import { fromFor } from './leaves.js';
 import * as store from './store.js';
 import { COVER_V, coverCut, judgeCover } from './cover.js';
@@ -54,6 +55,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
       const m = await readMeta(doc, file.name);
       const dirInfo = await detectPdfDirection(doc, { ...m, fileName: file.name });
       const outline = await readOutline(doc);
+      const labels = await pdfNames(doc);
       const coverW = 1024;
       const cover = await renderPageToCanvas(doc, 1, coverW, Math.round(coverW / m.coverAspect));
       const analysis = await judgeCover(cover, doc);
@@ -78,6 +80,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         spread: 0,
         bookmarks: [],
         outline: outline.slice(0, 400),
+        ...(labels && { nums: { v: NUMS, labels } }),
         fingerprint: fp,
         look,
         coverV: COVER_V,
