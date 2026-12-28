@@ -95,7 +95,11 @@ export class BookUI {
        <div id="f-rest">
          <div class="seg" role="tablist">${outline.length ? t('contents', 'index', 'תוכן עניינים') : ''}${t('pages', 'pages', 'עמודים')}${t('notes', 'mark', 'הערות וסימניות')}<button type="button" data-act="all" aria-label="כל הספרים" title="כל הספרים">${ICON.shelf}</button></div>
          <div data-pane="contents"><ul class="rows">${outline.map((o, i) => `<li><button type="button" class="d${Math.min(3, o.depth)}${i === here ? ' here' : ''}" data-page="${o.page || ''}"><span>${esc(o.title)}</span><span class="n">${o.page ? r.pageName(o.page) : ''}</span></button></li>`).join('')}</ul></div>
-         <div data-pane="pages"><div class="thumbs" style="--shape:${(r.d.Wp / r.d.Hp).toFixed(4)}"></div></div>
+         <div data-pane="pages">
+           <div class="map-tip"><strong>מפת הספר</strong><button type="button" class="btn" data-marked aria-pressed="false" hidden>רק כפולות מסומנות</button></div>
+           <p class="quiet">לחצו על סיכה כדי לנעוץ עמוד להצצה</p>
+           <div class="thumbs" style="--shape:${(r.d.Wp / r.d.Hp).toFixed(4)}"></div>
+         </div>
          <div data-pane="notes"></div>
        </div>`,
       field('f-q', 'חיפוש בספר', finding && r.search ? r.search.q : ''),
@@ -240,21 +244,89 @@ export class BookUI {
     for (const b of this.panelBody.querySelectorAll('[data-pane="contents"] [data-page]')) if (b.dataset.page) b.lastElementChild.textContent = r.pageName(+b.dataset.page);
     for (const b of this.panelBody.querySelectorAll('.thumbs [data-page]')) {
       const name = r.pageName(+b.dataset.page);
-      b.lastChild.textContent = name;
-      b.setAttribute('aria-label', `עמוד ${name}`);
+      b.querySelector('bdi').textContent = name;
+      this.nameThumbnail(b, name);
+      this.reference.namePin(b.nextElementSibling);
     }
   }
 
   // ------------------------------------------------------------------ pages, by their looks
+  openMap() {
+    if (!this.reading) return;
+    this.openBook('pages');
+    this.panelBody.querySelector('.thumbs .here')?.focus({ preventScroll: true });
+  }
+
+  nameThumbnail(button, name) {
+    const flag = button.querySelector('.flagged') ? ', סימנייה' : '';
+    const ink = button.querySelector('.marked') ? ', עם הערות או הדגשות' : '';
+    nameIt(button, `עמוד ${name}${flag}${ink}`);
+  }
+
   fillPages(box) {
     const r = this.app.reader;
     const { visit } = r;
     const { from, pages } = r.d;
     const now = new Set(r.solo ? [r.pageHere()] : Object.values(r.spreadPages()));
     const parts = [];
-    const flags = new Set((r.meta.bookmarks || []).map((s) => pageOf(from, pages, s)));
-    for (let n = firstInside(from); n <= pages; n++) parts.push(`<button type="button" data-page="${n}"${now.has(n) ? ' class="here"' : ''} aria-label="עמוד ${esc(r.pageName(n))}"><i${flags.has(n) ? ' class="flagged"' : ''}></i>${esc(r.pageName(n))}</button>`);
+    const flags = new Map((r.meta.bookmarks || []).map((s) => [pageOf(from, pages, s), r.meta.flagColors?.[s]]));
+    const ink = new Set(r.ink.pagesWithMarks());
+    box.dir = r.rtl ? 'rtl' : 'ltr';
+    // Use the actual binding, including books with a cover outside the page sequence.
+    let spread;
+    for (let n = firstInside(from); n <= pages; n++) {
+      const s = r.spreadWith(n);
+      if (s !== spread) {
+        if (spread != null) parts.push('</div>');
+        parts.push('<div class="map-spread">');
+        spread = s;
+      }
+      const right = r.sideWith(n) === 1;
+      const slot = right === r.rtl ? 1 : 2;
+      const color = flags.get(n);
+      const flag = flags.has(n) ? ` class="flagged"${FLAG_COLORS.has(color) ? ` style="--flag:${color}"` : ''}` : '';
+      parts.push(`<div class="map-page" style="grid-column:${slot}">
+        <button type="button" data-page="${n}"${now.has(n) ? ' class="here" aria-current="page"' : ''}>
+          <i${flag}>${ink.has(n) ? `<span class="marked">${ICON.mark}</span>` : ''}</i><bdi>${esc(r.pageName(n))}</bdi>
+        </button>
+        <button type="button" data-pin="${n}">${ICON.pin}</button>
+      </div>`);
+    }
+    parts.push('</div>');
     box.innerHTML = parts.join('');
+    const marked = box.parentElement.querySelector('[data-marked]');
+    marked.hidden = !flags.size && !ink.size;
+    marked.onclick = () => {
+      const filter = marked.getAttribute('aria-pressed') !== 'true';
+      marked.setAttribute('aria-pressed', String(filter));
+      for (const pair of box.children) pair.hidden = filter && !pair.querySelector('.flagged, .marked');
+    };
+    box.addEventListener('click', (e) => {
+      const pin = e.target.closest('[data-pin]');
+      if (!pin || r.visit !== visit) return;
+      const n = +pin.dataset.pin;
+      this.reference.pin(n === this.reference.page ? null : n);
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const b = e.target.closest('[data-page], [data-pin]');
+      if (!b) return;
+      if (e.key === 'Enter' || e.key === ' ') return e.stopPropagation();
+      const attr = b.dataset.pin ? 'pin' : 'page';
+      const buttons = [...box.querySelectorAll(`.map-spread:not([hidden]) [data-${attr}]`)];
+      const n = buttons.indexOf(b);
+      const step = box.dir === 'rtl' ? -1 : 1;
+      const target = {
+        ArrowLeft: n - step, ArrowRight: n + step, ArrowUp: n - 2, ArrowDown: n + 2,
+        PageUp: n - 10, PageDown: n + 10, Home: 0, End: buttons.length - 1,
+      }[e.key];
+      if (!Number.isInteger(target)) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const next = buttons[clamp(target, 0, buttons.length - 1)];
+      next.focus({ preventScroll: true });
+      next.scrollIntoView({ block: 'center' });
+    });
     const seen = new Set();
     const eye = new IntersectionObserver(
       (all) => {
@@ -279,7 +351,11 @@ export class BookUI {
       },
       { root: this.panelBody, rootMargin: '250px' },
     );
-    for (const b of box.children) eye.observe(b);
+    for (const b of box.querySelectorAll('[data-page]')) {
+      this.nameThumbnail(b, r.pageName(+b.dataset.page));
+      this.reference.namePin(b.nextElementSibling);
+      eye.observe(b);
+    }
   }
 
   // ------------------------------------------------------------------ what you marked and wrote

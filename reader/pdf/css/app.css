@@ -1164,20 +1164,80 @@ input[type='range']::-moz-range-thumb {
   margin: 4px 0 8px;
 }
 /* pages, by their looks */
-.thumbs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px 14px;
-  margin-top: 16px;
+.map-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  position: sticky;
+  top: 48px;
+  z-index: 1;
+  background: var(--panel);
+  box-shadow: 0 0 0 5px var(--panel);
 }
-.thumbs button {
+.map-tip button {
+  font-size: 14px;
+  height: 40px;
+}
+.map-tip button[aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--panel);
+}
+.map-spread {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 8px 4px 16px;
+}
+.map-page {
+  position: relative;
+}
+.thumbs [data-page] {
   position: relative;
   display: grid;
-  gap: 6px;
+  width: 100%;
   justify-items: center;
   font-size: 14px;
   color: var(--text2);
   font-variant-numeric: tabular-nums;
+}
+.thumbs bdi {
+  line-height: 40px;
+  max-width: calc(100% - 76px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.thumbs [data-pin] {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--text2);
+}
+.thumbs [data-pin] svg {
+  width: 19px;
+}
+.thumbs [data-pin][aria-pressed='true'] {
+  background: var(--fg);
+  color: var(--panel);
+}
+.thumbs .marked {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  background: #ffda77;
+  color: #342411;
+  border-radius: 50%;
+  padding: 3px;
+}
+.thumbs .marked svg {
+  width: 16px;
+  height: 16px;
 }
 .thumbs i {
   position: relative;
@@ -1202,8 +1262,133 @@ input[type='range']::-moz-range-thumb {
   font-weight: 600;
 }
 .thumbs .here i {
-  outline: 2.5px solid var(--fg);
-  outline-offset: 2.5px;
+  outline: 2px solid var(--fg);
+}
+.thumbs button:focus-visible {
+  outline-color: #b98529;
+  outline-offset: 1px;
+}
+
+/* A temporary look at a page, on a scroll surface independent of the 3D camera. */
+#rb-pin {
+  position: relative;
+}
+#rb-pin bdi {
+  position: absolute;
+  bottom: 2px;
+  right: 1px;
+  max-width: 38px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-radius: 14px;
+  background: var(--fg);
+  color: var(--panel);
+  padding: 1px 5px;
+  font-size: 12px;
+  font-weight: 700;
+}
+#reference[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(790px, 96vw);
+  height: 94dvh;
+  max-width: none;
+  max-height: calc(100dvh - var(--t) - var(--b) - 12px);
+  padding: 0;
+  border: none;
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--fg);
+  box-shadow: var(--lift);
+}
+#reference::backdrop {
+  background: rgb(18 16 12 / 56%);
+}
+#reference header, #reference footer {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 5px 10px;
+}
+#reference-title {
+  flex: 1;
+  margin-inline-start: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#reference-fit {
+  min-width: 50px;
+  height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+#reference-out {
+  font-size: 24px;
+}
+#reference-paper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--fill2);
+  text-align: center;
+}
+#reference-paper canvas {
+  display: block;
+  flex: none;
+  width: calc(min(100cqw, 100cqh * var(--ratio)) * var(--zoom));
+  margin: auto;
+  box-shadow: var(--lift);
+}
+#reference-paper.dark canvas {
+  filter: invert(1) hue-rotate(180deg);
+}
+#reference footer {
+  justify-content: space-evenly;
+  gap: 4px;
+}
+#reference footer button {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 13px;
+  font-weight: 600;
+}
+#reference-go {
+  background: var(--fg);
+  color: var(--panel);
+}
+@media (max-width: 480px) {
+  body[data-mode='reading'] #bar {
+    grid-template-columns: auto 1fr auto;
+    padding-inline: 5px;
+  }
+  body[data-mode='reading'] #bar .ib {
+    width: min(42px, (100vw - 14px) / 9);
+    min-width: 0;
+    padding-inline: 0;
+  }
+  body[data-mode='reading'] #light-time {
+    display: none;
+  }
+  #reference footer button {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+  #goto {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .goto-track, .goto-track input {
+    min-width: 0;
+  }
+}
+@media (min-width: 641px) {
+  body[data-mode='reading'] #bar-name {
+    max-width: min(40vw, 520px, 100vw - 550px);
+  }
 }
 /* what you marked and wrote */
 .none {

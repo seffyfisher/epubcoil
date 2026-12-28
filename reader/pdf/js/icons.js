@@ -31,6 +31,7 @@ export const ICON = {
   reset: svg('<path d="M4.6 4.8v4.9h4.9M5 9.6a7.6 7.6 0 1 1-.5 4.6"/>'),
   clock: svg('<circle cx="12" cy="12" r="8.6"/><path d="M12 7.2V12l3.2 2"/>'),
   // a book
+  pin: svg('<path d="m14 3 7 7-2.5.5-4.2 4.2-.6 4.1-8.5-8.5 4.1-.6 4.2-4.2zM9.5 14.5 3 21"/>'),
   left: svg('<path d="M14.8 4.8 7.6 12l7.2 7.2"/>'),
   right: svg('<path d="M9.2 4.8l7.2 7.2-7.2 7.2"/>'),
   flag: svg('<path d="M7 3.8h10v16.4l-5-4.1-5 4.1z"/>'),
