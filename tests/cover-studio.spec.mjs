@@ -52,3 +52,21 @@ test('portable studio renders offline and exports the selected cover at print si
   expect(requested).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('studio opens offline at both the reader link and the public URL after a 308 redirect', async ({ page, context }) => {
+  await page.goto('/reader/pdf/cover-studio.html');
+  await expect(page).toHaveURL(/\/cover-studio$/);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('./sw.js');
+    await navigator.serviceWorker.ready;
+  });
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  for (const path of ['cover-studio.html', 'cover-studio']) {
+    await page.goto('/reader/pdf/' + path + '#style=bird&font=solitreo');
+    await expect(page.locator('#download')).toBeEnabled({ timeout: 20000 });
+    await expect(page.locator('#font')).toHaveValue('solitreo');
+    await expect(page.locator('#name')).toHaveText('טוקן');
+    await expect(page.locator('#message')).toBeEmpty();
+  }
+});

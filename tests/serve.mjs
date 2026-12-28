@@ -36,6 +36,12 @@ const server = http.createServer(async (req, res) => {
       res.end();
       return;
     }
+    if (reqPath === '/reader/pdf/cover-studio.html') {
+      res.writeHead(308, { Location: '/reader/pdf/cover-studio' + parsedUrl.search });
+      res.end();
+      return;
+    }
+    if (reqPath === '/reader/pdf/cover-studio') reqPath += '.html';
     if (reqPath.endsWith('/')) {
       reqPath += 'index.html';
     }
