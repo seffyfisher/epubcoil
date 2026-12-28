@@ -101,7 +101,7 @@ export function chooseLook(id, title, analysis) {
     spineStyle: 'serif', // every book in the same type (see makeSpineCanvas); Details offers mono and sans
     type: 2,
     motif: motifs[Math.floor(r() * motifs.length)],
-    coverMode: analysis && analysis.designed ? 'image' : 'cloth',
+    coverMode: analysis && analysis.designed ? 'image' : 'modern',
     material: defaultBinding(),
   };
 }

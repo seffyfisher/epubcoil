@@ -1,5 +1,5 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261228-r9';
+const VERSION = '20261228-r10-covers';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
@@ -25,6 +25,30 @@ const SHARED_FILES = [
   '../vendor/foliate-js/fb2.js',
   '../vendor/foliate-js/vendor/zip.js',
   '../js/format-router.js',
+  '../js/random.js',
+  '../js/modern-cover.js',
+  '../js/cover-fonts.js',
+  '../js/cover-illustrations.js',
+  '../fonts/suezone.woff2',
+  '../fonts/karantina.woff2',
+  '../fonts/gveretlevin.woff2',
+  '../fonts/secularone.woff2',
+  '../fonts/fredoka.woff2',
+  '../fonts/bellefair.woff2',
+  '../fonts/solitreo.woff2',
+  '../fonts/miriamlibre.woff2',
+  '../fonts/amaticsc.woff2',
+  '../fonts/rubiklines.woff2',
+  '../fonts/rubikbubbles.woff2',
+  '../fonts/david-libre-latin-700-normal.woff2',
+  '../fonts/david-libre-hebrew-700-normal.woff2',
+  '../fonts/noto-serif-hebrew-latin-700-normal.woff2',
+  '../fonts/noto-serif-hebrew-hebrew-700-normal.woff2',
+  '../fonts/heebo-latin-700-normal.woff2',
+  '../fonts/heebo-hebrew-700-normal.woff2',
+  '../fonts/assistant-latin-400-normal.woff2',
+  '../fonts/assistant-latin-700-normal.woff2',
+  '../fonts/frank-ruhl-libre-latin-700-normal.woff2',
   '../fonts/assistant-hebrew-400-normal.woff2',
   '../fonts/assistant-hebrew-700-normal.woff2',
   '../fonts/frank-ruhl-libre-hebrew-400-normal.woff2',
@@ -36,6 +60,8 @@ const CORE_FILES = [
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './cover-studio.html',
+  './js/cover-studio.js',
   './css/app.css',
   './LICENSE',
   './assets/type/LICENSES.txt',

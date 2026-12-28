@@ -13,6 +13,7 @@ import { GATES } from './roomlight.js';
 import { PAGE_EDGE } from './bookmats.js';
 import { seedOf } from './years.js';
 import { coverPicture, printedTexture } from './textures.js';
+import { drawModernCover } from '../../js/modern-cover.js';
 import { coverArt, spineArt } from './stamping.js';
 import { makeLabel, makePlank, labelText, PLANK_T } from './shelfdeco.js';
 import { fromOf, leavesOf } from './leaves.js';
@@ -469,16 +470,24 @@ export class Shelf {
     if (e.coverState !== 'none') return;
     this.buildModel(e);
     e.coverState = 'loading';
+    const mode = e.look.coverMode;
     const finish = (tex) => {
-      if (e.coverState !== 'loading' || !e.mats) return tex.dispose();
+      if (e.coverState !== 'loading' || !e.mats || e.look.coverMode !== mode) return tex.dispose();
       e.coverTex = tex;
       setBindingArt(e.mats.cover, e.coverTex);
       e.mats.cover.color.set(0xffffff);
       e.coverState = 'ready';
       this.app.invalidate();
     };
-    // a typeset cover is stamped into the binding; a PDF's own cover, or a picture of yours, is printed on it
-    const typeset = () => finish(coverArt(e.meta, e.look, e.d.Wc, e.d.Hc, this.app.maxAniso));
+    // Keep page one inside the book. The generated art uses the same print shader as a photograph.
+    const generated = () => {
+      if (e.look.coverMode === 'cloth') return finish(coverArt(e.meta, e.look, e.d.Wc, e.d.Hc, this.app.maxAniso));
+      const canvas = document.createElement('canvas');
+      const scale = Math.min(72, 1024 / e.d.Wc);
+      canvas.width = Math.round(e.d.Wc * scale);
+      canvas.height = Math.round(e.d.Hc * scale);
+      finish(printedTexture(drawModernCover(canvas, e.meta, e.look), this.app.maxAniso));
+    };
     if (e.look.coverMode === 'image' || e.look.coverMode === 'own') {
       const own = e.look.coverMode === 'own';
       (own ? store.getOwnCover(e.meta.id) : store.getCover(e.meta.id))
@@ -487,10 +496,10 @@ export class Shelf {
           if (img) {
             finish(printedTexture(coverPicture(img, e.d.Wc / e.d.Hc), this.app.maxAniso));
             img.close && img.close();
-          } else typeset();
+          } else generated();
         })
-        .catch(typeset);
-    } else typeset();
+        .catch(generated);
+    } else generated();
   }
 
   releaseCover(e) {
