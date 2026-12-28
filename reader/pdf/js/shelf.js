@@ -13,7 +13,7 @@ import { GATES } from './roomlight.js';
 import { PAGE_EDGE } from './bookmats.js';
 import { seedOf } from './years.js';
 import { coverPicture, printedTexture } from './textures.js';
-import { drawModernCover } from '../../js/modern-cover.js';
+import { drawModernCover, drawModernBack, drawModernSpine } from '../../js/modern-cover.js';
 import { coverArt, spineArt } from './stamping.js';
 import { makeLabel, makePlank, labelText, PLANK_T } from './shelfdeco.js';
 import { fromOf, leavesOf } from './leaves.js';
@@ -45,6 +45,18 @@ const BLACK = new THREE.Color(0);
 
 function newRow(src = {}) {
   return { key: 'all', label: '', shelfId: null, entries: [], sections: null, editableSections: false, p: 0, pTarget: 0, pv: { v: 0 }, selected: -1, deco: null, ...src };
+}
+
+function printSide(meta, look, width, height, res, aniso, draw, faceRatio) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(width * res);
+  canvas.height = Math.round(height * res);
+  return printedTexture(draw(canvas, meta, look, faceRatio), aniso);
+}
+
+function bookSpine({ meta, look, d }, aniso) {
+  if (look.coverMode !== 'modern') return spineArt(meta, look, d.arc, d.Hc, d.T + 0.35, aniso);
+  return printSide(meta, look, d.arc, d.Hc, Math.min(66, 1536 / d.Hc), aniso, drawModernSpine, (d.T + 0.35) / d.arc);
 }
 
 export class Shelf {
@@ -216,7 +228,7 @@ export class Shelf {
     if (e.model) return;
     const app = this.app;
     const pr = app.paperFor(e.meta);
-    e.tex = { spine: spineArt(e.meta, e.look, e.d.arc, e.d.Hc, e.d.T + 0.35, app.maxAniso) };
+    e.tex = { spine: bookSpine(e, app.maxAniso) };
     e.mats = makeBookMaterials(e.look, e.tex, app.shared, e.d, pr);
     e.model = new BookModel(e.d, e.mats);
     e.model.group.position.copy(e.d.center).multiplyScalar(-1);
@@ -237,8 +249,9 @@ export class Shelf {
     e.model.dispose();
     for (const k of ['cover', 'back', 'cloth', 'endpaper', 'spine', 'headband', 'edge']) e.mats[k].dispose(); // (the headband's texture is shared, cached by colour)
     e.tex.spine.dispose();
-    if (e.coverTex) e.coverTex.dispose();
-    e.coverTex = null;
+    e.coverTex?.dispose();
+    e.backTex?.dispose();
+    e.coverTex = e.backTex = null;
     e.coverState = 'none';
     e.model = e.mats = e.tex = null;
   }
@@ -331,7 +344,7 @@ export class Shelf {
     e.look = meta.look;
     if (!e.model) return; // (built with the new look when it comes near)
     e.tex.spine.dispose();
-    e.tex.spine = spineArt(meta, meta.look, e.d.arc, e.d.Hc, e.d.T + 0.35, this.app.maxAniso);
+    e.tex.spine = bookSpine(e, this.app.maxAniso);
     setBindingArt(e.mats.spine, e.tex.spine);
     restyleBookMaterials(e.mats, meta.look, true);
     this.releaseCover(e);
@@ -471,8 +484,17 @@ export class Shelf {
     this.buildModel(e);
     e.coverState = 'loading';
     const mode = e.look.coverMode;
-    const finish = (tex) => {
-      if (e.coverState !== 'loading' || !e.mats || e.look.coverMode !== mode) return tex.dispose();
+    const finish = (tex, back = null) => {
+      if (e.coverState !== 'loading' || !e.mats || e.look.coverMode !== mode) {
+        tex.dispose();
+        back?.dispose();
+        return;
+      }
+      if (back) {
+        e.backTex = back;
+        setBindingArt(e.mats.back, back);
+        e.mats.back.color.set(0xffffff);
+      }
       e.coverTex = tex;
       setBindingArt(e.mats.cover, e.coverTex);
       e.mats.cover.color.set(0xffffff);
@@ -481,12 +503,14 @@ export class Shelf {
     };
     // Keep page one inside the book. The generated art uses the same print shader as a photograph.
     const generated = () => {
-      if (e.look.coverMode === 'cloth') return finish(coverArt(e.meta, e.look, e.d.Wc, e.d.Hc, this.app.maxAniso));
-      const canvas = document.createElement('canvas');
-      const scale = Math.min(72, 1024 / e.d.Wc);
-      canvas.width = Math.round(e.d.Wc * scale);
-      canvas.height = Math.round(e.d.Hc * scale);
-      finish(printedTexture(drawModernCover(canvas, e.meta, e.look), this.app.maxAniso));
+      const { meta, look, d: { Wc, Hc } } = e;
+      const aniso = this.app.maxAniso;
+      if (look.coverMode === 'cloth') {
+        return finish(coverArt(meta, look, Wc, Hc, aniso), coverArt(meta, look, Wc, Hc, aniso, 38, true));
+      }
+      const front = printSide(meta, look, Wc, Hc, Math.min(72, 1024 / Wc), aniso, drawModernCover);
+      const back = mode === 'modern' ? printSide(meta, look, Wc, Hc, Math.min(38, 512 / Wc), aniso, drawModernBack) : null;
+      finish(front, back);
     };
     if (e.look.coverMode === 'image' || e.look.coverMode === 'own') {
       const own = e.look.coverMode === 'own';
@@ -503,9 +527,12 @@ export class Shelf {
   }
 
   releaseCover(e) {
-    if (e.coverTex) e.coverTex.dispose();
-    e.coverTex = null;
+    e.coverTex?.dispose();
+    e.backTex?.dispose();
+    e.coverTex = e.backTex = null;
     if (e.mats) {
+      setBindingArt(e.mats.back, null);
+      e.mats.back.color.set(e.look.cloth);
       setBindingArt(e.mats.cover, null);
       e.mats.cover.color.set(e.look.cloth);
     }
@@ -739,6 +766,15 @@ export class Shelf {
     };
   }
 
+  // Only the selected book turns for inspection. Leave the other books and their
+  // saved settings alone, and return to the front when the details panel closes.
+  inspectJacket(meta, side) {
+    if (!this.preview && (!meta || side === 'front')) return;
+    this.preview = meta && side !== 'front' ? { id: meta.id, angle: side === 'back' ? Math.PI * 0.94 : Math.PI * 0.47 } : null;
+    if (this.app.reducedMotion) this.update(0, true);
+    this.app.invalidate();
+  }
+
   // ------------------------------------------------------------------ frame
   update(dt, force = false) {
     let moving = force;
@@ -893,7 +929,8 @@ export class Shelf {
     for (let i = 0; i < n; i++) {
       const e = row.entries[i];
       const f = faceAllowed ? smoothstep(0, 1, clamp(1 - Math.abs(i - pc), 0, 1)) : 0;
-      const target = (Math.PI / 2) * (1 - f);
+      const inspection = this.preview?.id === e.meta.id ? this.preview.angle : 0;
+      const target = (Math.PI / 2) * (1 - f) + inspection * f;
       const prev = e.yaw;
       e.yaw = dt > 0 ? smoothDamp(e.yaw, target, e.yawV, smoothT, dt) : target;
       if (Math.abs(e.yaw - prev) > 1e-5) moving = true;
@@ -914,7 +951,7 @@ export class Shelf {
       if (startsSection.has(i)) x += SECTION_GAP;
       const c = Math.cos(e.yaw);
       const s = Math.sin(e.yaw);
-      const face = c; // 1 when face-out
+      const face = Math.abs(c); // 1 with either board facing the camera
       const w = (Math.abs(c) * e.d.closedW + Math.abs(s) * e.d.T) * S + SPINE_GAP + (FACE_GAP - SPINE_GAP) * face;
       centers[i] = x + w / 2;
       x += w;
@@ -931,7 +968,7 @@ export class Shelf {
       e.row = ri;
       let xi = centers[i] - cx;
       if (gap > 0 && i !== sel) xi += i < sel ? -gap : gap;
-      const face = Math.cos(e.yaw);
+      const face = Math.abs(Math.cos(e.yaw));
       // the front-most face of every book sits on the shelf line (spines, or the cover when face-out);
       // the slot pivots at the book's centre, so step back by the rotated half-depth
       const halfDepth = (Math.abs(Math.sin(e.yaw)) * e.d.closedW + Math.abs(face) * e.d.T) * 0.5 * S;

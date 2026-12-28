@@ -1694,6 +1694,39 @@ input[type='range']::-moz-range-thumb {
   font-size: 15px;
   text-underline-offset: 3px;
 }
+#d-view {
+  margin-bottom: 14px;
+}
+#panel:has(#d-display[open]) {
+  visibility: hidden;
+}
+#d-display {
+  visibility: visible;
+  position: fixed;
+  inset: auto 0 calc(var(--b) + 16px);
+  margin: auto;
+  border: 0;
+  padding: 7px;
+  max-width: calc(100vw - 16px);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--fg);
+  box-shadow: 0 3px 24px #0002;
+}
+#d-display[open] {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#d-display::backdrop {
+  background: transparent;
+}
+#d-display #d-view {
+  margin: 0;
+}
+#d-display #d-view button {
+  min-width: clamp(48px, 15vw, 88px);
+}
 .cover-controls {
   display: grid;
   grid-template-columns: 1fr 1fr;

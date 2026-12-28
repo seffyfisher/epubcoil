@@ -2,7 +2,7 @@
 // tools/blender/tray.py, and inked here), lights, papers and boards (photographs of this app: tools/ui), and a book's
 // own cover and spine, stamped by the same dies as the real ones (stamping.js).
 
-import { drawModernCover } from '../../js/modern-cover.js';
+import { drawModernCover, drawModernBack, drawModernSpine } from '../../js/modern-cover.js';
 import { bindingKind } from './binding.js';
 import { bookDims } from './book3d.js';
 import { coverArt, spineArt } from './stamping.js';
@@ -113,7 +113,7 @@ function blank(h, aspect, minScale = 1) {
 const dimsOf = (app, meta) => bookDims(meta.pages, meta.aspect, app.paperFor(meta).calRel);
 
 /** A book's front cover as `look` binds it. */
-export async function coverPic(app, meta, look, h) {
+export async function coverPic(app, meta, look, h, back = false) {
   const d = dimsOf(app, meta);
   if (look.coverMode === 'image' || look.coverMode === 'own') {
     const blob = await (look.coverMode === 'own' ? store.getOwnCover(meta.id) : store.getCover(meta.id)).catch(() => null);
@@ -128,13 +128,16 @@ export async function coverPic(app, meta, look, h) {
       return c;
     }
   }
-  if (look.coverMode !== 'cloth') return drawModernCover(blank(h, d.Wc / d.Hc, 2), meta, look);
-  return bound(coverArt(meta, look, d.Wc, d.Hc, 1, 26), look, h, d.Wc, d.Hc);
+  if (look.coverMode !== 'cloth') return (back ? drawModernBack : drawModernCover)(blank(h, d.Wc / d.Hc, 2), meta, look);
+  return bound(coverArt(meta, look, d.Wc, d.Hc, 1, 26, back), look, h, d.Wc, d.Hc);
 }
 
 /** Its spine. */
 export async function spinePic(app, meta, look, h) {
   const d = dimsOf(app, meta);
+  if (look.coverMode === 'modern') {
+    return drawModernSpine(blank(h, d.arc / d.Hc, 2), meta, look, (d.T + 0.35) / d.arc);
+  }
   return bound(spineArt(meta, look, d.arc, d.Hc, d.T + 0.35, 1, 26), look, h, d.arc, d.Hc);
 }
 

@@ -93,6 +93,15 @@ test('the shelf keeps page one, cover preferences and offline artwork across a r
     await page.locator('#d-next').click();
     await modern.locator('[data-style="profile"]').click();
     await expect(modern.locator('[data-style="profile"]')).toHaveAttribute('aria-pressed', 'true');
+    for (const [side, angle] of [['spine', 0.47], ['back', 0.94], ['front', 0]]) {
+      await page.locator('#d-view [data-view="' + side + '"]').click();
+      await expect.poll(() => page.evaluate(() => Math.abs(window.__folioApp.shelf.entries[0].slot.rotation.y)))
+        .toBeCloseTo(angle * Math.PI, 1);
+    }
+    await page.locator('#d-display .btn').click();
+    await page.locator('[data-spine="sans"]').click();
+    await page.locator('#d-backs [data-back="foot"]').click();
+    await expect(page.locator('#d-backs [data-back="foot"]')).toHaveAttribute('aria-pressed', 'true');
     const opened = context.waitForEvent('page');
     await page.locator('#d-studio').click();
     const studio = await opened;
@@ -102,11 +111,48 @@ test('the shelf keeps page one, cover preferences and offline artwork across a r
     await expect(studio.locator('#palette-name')).toHaveText('דפוס');
     await expect(studio.locator('#name')).toHaveText('דיוקן קוביסטי');
     await expect(studio.locator('#version')).toHaveText('גרסה 2');
+    await expect(studio.locator('#back')).toHaveValue('foot');
+    await expect(studio.locator('#spine')).toHaveValue('sans');
+    await studio.locator('#back').selectOption('full');
+    await studio.locator('#spine').selectOption('mono');
+    await studio.locator('#apply').click();
+    await expect(studio.locator('#status')).toHaveText('העיצוב נשמר בספר בקורא', { timeout: 10000 });
     await studio.close();
     await page.reload();
     await page.waitForFunction(() => window.__folioApp?.shelf?.entries[0]?.coverState === 'ready');
     expect(await look()).toMatchObject({ coverMode: 'modern', coverStyle: 'profile', coverFont: 'solitreo', coverAuthorFont: 'bellefair', coverPalette: 0, coverVariant: 1 });
+    expect(await look()).toMatchObject({ backStyle: 'full', spineStyle: 'mono' });
+    const surfaces = () => page.evaluate(() => {
+      const e = window.__folioApp.shelf.entries[0];
+      return [e.coverTex, e.tex.spine, e.backTex].map((tex, i) => {
+        const mat = e.mats[['cover', 'spine', 'back'][i]];
+        return [mat.uniforms.art.value === tex, tex.image.data.some((n, i) => i % 4 === 3 && n > 0)];
+      });
+    });
+    expect(await surfaces()).toEqual(Array(3).fill([true, false]));
     expect(await page.evaluate(() => window.__folioApp.shelf.entries[0].d.from)).toBe(1);
+    await page.locator('#details-btn').click();
+    await page.locator('[data-tab="book"]').click();
+    await page.locator('#d-family').selectOption({ label: 'הטבעה קלאסית' });
+    await expect(modern.locator('canvas')).toHaveCount(5);
+    await page.locator('#d-foil').selectOption('#e2c48a');
+    await modern.locator('[data-style="classic-grid"]').click();
+    await expect(modern.locator('[data-style="classic-grid"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(surfaces).toEqual(Array(3).fill([true, true]));
+    const reopened = context.waitForEvent('page');
+    await page.locator('#d-studio').click();
+    const classic = await reopened;
+    await expect(classic.locator('#name')).toHaveText('מפתח יווני');
+    await expect(classic.locator('#foil')).toHaveValue('#e2c48a');
+    await classic.locator('[data-style="classic-orbit"]').click();
+    await classic.locator('#material').selectOption('leather');
+    await classic.locator('#apply').click();
+    await expect(classic.locator('#status')).toHaveText('העיצוב נשמר בספר בקורא', { timeout: 10000 });
+    await classic.close();
+    await page.reload();
+    await page.waitForFunction(() => window.__folioApp?.shelf?.entries[0]?.coverState === 'ready');
+    expect(await look()).toMatchObject({ coverMode: 'cloth', motif: 'orbit', material: 'leather', coverPicked: true });
+    expect(await surfaces()).toEqual(Array(3).fill([true, true]));
   } finally {
     await context.setOffline(false);
   }

@@ -8,7 +8,7 @@
  */
 
 // Bump VERSION on every deploy that changes any shell file (triggers the update prompt).
-const VERSION = 'reader-v2-20261228-r19-atlas';
+const VERSION = 'reader-v2-20261228-r20-jacket';
 // Only ever delete this app's own caches: other apps on the origin (e.g. /writer/) keep theirs.
 const OWN_CACHE = key => key.startsWith('reader-') || key.startsWith('epubcoil-reader-');
 
@@ -24,6 +24,8 @@ const SHELL_ASSETS = [
   './js/format-router.js',
   './js/random.js',
   './js/modern-cover.js',
+  './js/dies.js',
+  './js/binding-colors.js',
   './js/cover-fonts.js',
   './js/cover-illustrations.js',
   './js/cover-atelier.js',

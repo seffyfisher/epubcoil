@@ -1,4 +1,5 @@
 import { loadCoverFonts } from './cover-fonts.js';
+import { coverStamp, emboss } from './dies.js';
 import { drawModernCover } from './modern-cover.js';
 import { STRINGS, escapeHTML } from './he.js';
 import {
@@ -168,7 +169,7 @@ async function renderSavedPdfList() {
     return;
   }
 
-  if (books.some(b => b.look?.coverMode === 'modern')) {
+  if (books.some(b => ['modern', 'cloth'].includes(b.look?.coverMode))) {
     await loadCoverFonts();
   }
   container.innerHTML = '';
@@ -184,7 +185,7 @@ async function renderSavedPdfList() {
     const coverEl = document.createElement('div');
     // same classes as the EPUB cards, so the cover keeps the 2:3 frame instead of its natural pixel size
     coverEl.className = 'book-cover-wrap';
-    if (b.look?.coverMode === 'modern') {
+    if (['modern', 'cloth'].includes(b.look?.coverMode)) {
       const canvas = document.createElement('canvas');
       canvas.width = 240;
       canvas.height = 360;
@@ -192,7 +193,9 @@ async function renderSavedPdfList() {
       canvas.setAttribute('aria-hidden', 'true');
       const frame = document.createElement('div');
       frame.className = 'cover';
-      frame.appendChild(drawModernCover(canvas, b));
+      if (b.look.coverMode === 'cloth') emboss(canvas, coverStamp(b, b.look, 15, 22.5, 16), b.look.material);
+      else drawModernCover(canvas, b);
+      frame.appendChild(canvas);
       coverEl.appendChild(frame);
     } else if (b.coverBlob) {
       const url = URL.createObjectURL(b.coverBlob);

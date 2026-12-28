@@ -6,14 +6,37 @@ import { fromOf, pageOf, readTo } from './leaves.js';
 import { BINDINGS, bindingKind, defaultBinding, setDefaultBinding } from './binding.js';
 import { GSM_RANGE, PAPER_ORDER, PAPER_TYPES, fullSettings } from './paper.js';
 import { COVER_FONTS } from '../../js/cover-fonts.js';
-import { COVER_GROUPS, PALETTES, modernStyle } from '../../js/modern-cover.js';
-import { SPINES } from './stamping.js';
+import { COVER_GROUPS, MODERN_STYLES, PALETTES, modernStyle } from '../../js/modern-cover.js';
+import { CLASSIC_STYLES, classicMotif, SPINES } from '../../js/dies.js';
+import { BACK_STYLES, FOILS } from '../../js/binding-colors.js';
+
 import * as store from './store.js';
 import { CLOTHS, CLOTH_NAMES } from './textures.js';
 import { flagsOf } from './markers.js';
 import { Numbers, fold } from './text.js';
 import { $, books, choose, esc, field, fill, fullscreenButton, slider, typing } from './ui-common.js';
 import { coverPic, spinePic, spineSize, tile } from './ui-pictures.js';
+
+const families = [...COVER_GROUPS, ['הטבעה קלאסית', CLASSIC_STYLES]];
+
+// Only accept design fields. A studio tab cannot change metadata or choose a different book.
+function studioDesign(d) {
+  const font = value => COVER_FONTS.some(([id]) => id === value) ? value : '';
+  const common = {
+    coverFont: font(d.coverFont), coverAuthorFont: font(d.coverAuthorFont),
+    spineStyle: SPINES.find(s => s.key === d.spineStyle)?.key || 'serif',
+    backStyle: BACK_STYLES.find(([id]) => id === d.backStyle)?.[0] || 'seal',
+  };
+  if (d.coverMode === 'cloth' && classicMotif('classic-' + d.motif) && /^#[0-9a-f]{6}$/i.test(d.cloth)) {
+    return { ...common, coverMode: 'cloth', motif: d.motif, cloth: d.cloth,
+      material: bindingKind(d), coverFoil: FOILS.find(([color]) => color === d.coverFoil)?.[0] || '' };
+  }
+  if (d.coverMode === 'modern' && MODERN_STYLES.some(([id]) => id === d.coverStyle)) {
+    return { ...common, coverMode: 'modern', coverStyle: d.coverStyle,
+      coverPalette: Number.isInteger(d.coverPalette) && PALETTES[d.coverPalette] ? d.coverPalette : -1,
+      coverVariant: Number.isSafeInteger(d.coverVariant) && d.coverVariant > 0 ? d.coverVariant : 0 };
+  }
+}
 
 const bytes = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round((n || 0) / 1e3))} KB`);
 const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '', undefined, { sensitivity: 'base', numeric: true });
@@ -56,6 +79,10 @@ export class PanelUI {
     if (!this.panel.contains(document.activeElement)) this.opener = this.app.tabbing ? document.activeElement : null;
     const inside = this.app.tabbing;
     this.closePopovers();
+    this.panelBody.querySelector('#d-display[open]')?.close();
+    this.app.shelf?.inspectJacket();
+    this.studioLink?.close();
+    this.studioLink = null;
     this.panelMode = mode;
     this.panel.dataset.side = mode === 'index' || mode === 'book' ? 'left' : 'right';
     this.panel.setAttribute('aria-label', name || 'פרטי הספר');
@@ -73,6 +100,10 @@ export class PanelUI {
   }
 
   closePanel() {
+    this.panelBody.querySelector('#d-display[open]')?.close();
+    this.app.shelf?.inspectJacket();
+    this.studioLink?.close();
+    this.studioLink = null;
     const was = this.panelMode;
     if (this.panel.contains(document.activeElement)) document.activeElement.blur(); // (a name being typed is kept)
     this.panel.hidden = true;
@@ -398,9 +429,18 @@ export class PanelUI {
            <div class="line cover-heading"><h3>כריכות מעוצבות</h3>
              <a id="d-studio" href="./cover-studio.html" target="_blank" rel="noopener">עיצוב והורדה ↗</a>
            </div>
+           <div id="d-view" class="seg" role="radiogroup" aria-label="תצוגה על המדף"${reading ? ' hidden' : ''}>
+             <button type="button" role="radio" data-view="front" aria-checked="true">חזית</button>
+             <button type="button" role="radio" data-view="spine" aria-checked="false">שדרה</button>
+             <button type="button" role="radio" data-view="back" aria-checked="false">גב הספר</button>
+           </div>
+           <dialog id="d-display" aria-label="תצוגת הספר על המדף">
+             <button type="button" class="btn">חזרה לעיצוב</button>
+           </dialog>
            <div class="cover-controls">
-             <label>סגנון<select id="d-family">${COVER_GROUPS.map(([name], i) => `<option value="${i}">${name}</option>`).join('')}</select></label>
+             <label>סגנון<select id="d-family">${families.map(([name], i) => `<option value="${i}">${name}</option>`).join('')}</select></label>
              <label>צבעים<select id="d-palette"><option value="-1">אוטומטי</option>${PALETTES.map(({ name }, i) => `<option value="${i}">${name}</option>`).join('')}</select></label>
+             <label hidden>הטבעה<select id="d-foil">${FOILS.map(([c, name]) => `<option value="${c}">${name}</option>`).join('')}</select></label>
              <label>גופן הכותרת<select id="d-font"><option value="">לפי הסגנון</option></select></label>
              <label>גופן שם המחבר<select id="d-byline"><option value="">ברירת מחדל</option></select></label>
            </div>
@@ -416,7 +456,8 @@ export class PanelUI {
          </section>
          <section><div class="cloths" role="radiogroup" aria-label="צבע כריכה">${this.clothTiles(look)}</div></section>
          <section><div class="kinds" role="radiogroup" aria-label="סוג כריכה">${this.kinds(bindingKind(look), look.cloth)}<button type="button" class="btn" data-act="material-all">החל על כל הספרים</button></div></section>
-         <section><div class="covers" id="d-covers"></div></section>
+         <section><h3>כריכה ושדרה</h3><div class="covers" id="d-covers"></div></section>
+         <section id="d-back-options" hidden><h3>גב הספר</h3><div class="covers modern" id="d-backs"></div></section>
          <section><h3>סוג נייר</h3><div id="pe-book"></div><button type="button" class="btn" data-act="paper-lib"${meta.paper ? '' : ' hidden'}>כמו שאר הספרים</button></section>
          <section><p class="quiet">${esc(meta.fileName || '')}<br>${bytes(meta.size)}, ${meta.pages} עמודים</p>
            <div class="confirm" style="margin-top:12px"><button type="button" class="btn" data-act="export" aria-label="ייצוא ה־PDF עם ההדגשות" title="ייצוא ה־PDF עם ההדגשות" style="flex:1">${ICON.share}</button><div style="flex:1">${binRow('remove', 'מחיקת הספר', 'מחיקת הספר וכל ההערות')}</div></div></section>
@@ -435,6 +476,10 @@ export class PanelUI {
     this.tabs(body, reading ? 'book' : this.detailsTab || 'reading', (t) => {
       if (!reading) this.detailsTab = t;
       if (t === 'book') refreshLooks ??= this.bookLooks(meta, body, showCover);
+      else if (refreshLooks) {
+        app.shelf.inspectJacket();
+        choose(q('#d-view'), 'view', 'front');
+      }
     });
 
     if (!reading)
@@ -539,7 +584,34 @@ export class PanelUI {
     const app = this.app;
     const q = (sel) => body.querySelector(sel);
     const box = q('#d-covers');
+    const view = q('#d-view');
+    // The settings panel can cover the entire book on a narrow screen. Move
+    // these controls below the model for inspection and keep the scroll position.
+    const display = q('#d-display');
+    display.addEventListener('keydown', event => event.stopPropagation());
+    display.querySelector('button').onclick = () => display.close();
+    display.onclose = () => {
+      if (!display.isConnected) return;
+      display.before(view);
+      choose(view, 'view', 'front');
+      app.shelf.inspectJacket();
+      view.firstElementChild.focus({ preventScroll: true });
+    };
+    view.addEventListener('click', e => {
+      const side = e.target.closest('[data-view]')?.dataset.view;
+      if (!side) return;
+      choose(view, 'view', side);
+      if (!display.open) {
+        display.prepend(view);
+        display.showModal();
+        e.target.focus({ preventScroll: true });
+      }
+      app.shelf.inspectJacket(meta, side);
+    });
     const modern = q('#d-modern');
+    const token = window.BroadcastChannel && crypto.randomUUID ? crypto.randomUUID() : '';
+    const channel = token && new BroadcastChannel('cover-studio-' + token);
+    this.studioLink = channel || null;
     const family = q('#d-family'), font = q('#d-font'), palette = q('#d-palette');
     const prev = q('#d-prev'), saved = q('#d-saved'), byline = q('#d-byline');
     for (const [key, name] of COVER_FONTS) {
@@ -547,9 +619,13 @@ export class PanelUI {
       byline.add(new Option(name, key));
     }
     let variant, batch = 0;
-    const savedGroup = () => COVER_GROUPS.findIndex(([, styles]) => styles.some(([k]) => k === modernStyle(meta)));
+    const foil = q('#d-foil');
+    const classic = () => families[family.value][1] === CLASSIC_STYLES;
+    const savedKey = () => meta.look.coverMode === 'cloth' ? 'classic-' + (meta.look.motif || 'rings') : modernStyle(meta);
+    const savedGroup = () => Math.max(0, families.findIndex(([, styles]) => styles.some(([k]) => k === savedKey())));
     const restore = () => {
       family.value = savedGroup();
+      foil.value = meta.look.coverFoil || '';
       font.value = meta.look.coverFont || '';
       byline.value = meta.look.coverAuthorFont || '';
       if (byline.selectedIndex < 0) byline.selectedIndex = 0;
@@ -558,19 +634,33 @@ export class PanelUI {
       if (palette.selectedIndex < 0) palette.selectedIndex = 0;
       variant = Number.isSafeInteger(meta.look.coverVariant) && meta.look.coverVariant > 0 ? meta.look.coverVariant : 0;
     };
-    const options = () => ({ coverMode: 'modern', coverFont: font.value, coverAuthorFont: byline.value, coverPalette: Number(palette.value), coverVariant: variant });
+    const options = () => ({
+      coverFont: font.value, coverAuthorFont: byline.value,
+      ...(classic() ? { coverMode: 'cloth', coverFoil: foil.value }
+        : { coverMode: 'modern', coverPalette: Number(palette.value), coverVariant: variant }),
+    });
+    const design = key => classic() ? { motif: classicMotif(key) } : { coverStyle: key };
     // Browse locally. Only choosing a thumbnail updates this book's persisted look.
     const previews = async () => {
       const t = ++batch, { look } = meta, draft = options();
-      const current = modernStyle(meta);
+      const current = savedKey();
+      palette.parentElement.hidden = classic();
+      foil.parentElement.hidden = !classic();
+      prev.parentElement.hidden = classic();
       const same = Number(family.value) === savedGroup() && draft.coverFont === (look.coverFont || '')
-        && draft.coverAuthorFont === (look.coverAuthorFont || '') && draft.coverPalette === (look.coverPalette ?? -1) && variant === (look.coverVariant || 0);
-      const styles = COVER_GROUPS[family.value][1];
+        && draft.coverAuthorFont === (look.coverAuthorFont || '') && (classic()
+          ? draft.coverFoil === (look.coverFoil || '')
+          : draft.coverPalette === (look.coverPalette ?? -1) && variant === (look.coverVariant || 0));
+      const styles = families[family.value][1];
       const params = new URLSearchParams({
         title: meta.title || '', author: meta.author || '', pages: meta.pages, cloth: look.cloth,
         style: styles.some(([key]) => key === current) ? current : styles[0][0],
-        palette: draft.coverPalette, font: font.value, byline: byline.value, variant,
+        palette: palette.value, font: font.value, byline: byline.value, variant,
+        foil: foil.value, accent: look.accent, material: bindingKind(look), spine: look.spineStyle || 'serif',
+        back: look.backStyle || 'seal', direction: meta.rtl ? 'rtl' : 'ltr',
+        aspect: meta.aspect || 0.7, paper: app.paperFor(meta).calRel || 1,
       });
+      if (token) params.set('session', token);
       q('#d-studio').href = './cover-studio.html#' + params;
       saved.hidden = same;
       prev.disabled = !variant;
@@ -579,9 +669,9 @@ export class PanelUI {
         const b = document.createElement('button');
         b.type = 'button';
         b.dataset.style = key;
-        b.setAttribute('aria-pressed', same && look.coverMode === 'modern' && key === current);
+        b.setAttribute('aria-pressed', same && look.coverMode === draft.coverMode && key === current);
         nameIt(b, label);
-        const art = await coverPic(app, meta, { ...look, ...draft, coverStyle: key }, 118);
+        const art = await coverPic(app, meta, { ...look, ...draft, ...design(key) }, 118);
         art.removeAttribute('style');
         b.append(art);
         return b;
@@ -592,7 +682,7 @@ export class PanelUI {
       if (focused) choices.find(b => b.dataset.style === focused)?.focus({ preventScroll: true });
     };
     restore();
-    for (const field of [family, font, byline, palette]) field.addEventListener('change', previews);
+    for (const field of [family, font, byline, palette, foil]) field.addEventListener('change', previews);
     prev.addEventListener('click', () => { variant--; previews(); });
     q('#d-next').addEventListener('click', () => { variant++; previews(); });
     saved.addEventListener('click', () => { restore(); previews(); });
@@ -612,7 +702,21 @@ export class PanelUI {
       place.insertAdjacentHTML('beforeend', ICON.picture);
       pics.push([`data-cover="own" class="own${own ? '' : ' empty'}"`, 'תמונה אישית לכריכה', look.coverMode === 'own', place]);
       for (const s of SPINES) pics.push([`data-spine="${s.key}"`, s.label, look.spineStyle === s.key, await spinePic(app, meta, { ...look, spineStyle: s.key }, 104)]);
+      const generated = look.coverMode === 'modern' || look.coverMode === 'cloth';
+      const backs = generated ? await Promise.all(BACK_STYLES.map(async ([key, name]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.back = key;
+        b.setAttribute('aria-pressed', key === (look.backStyle || 'seal'));
+        nameIt(b, name);
+        const pic = await coverPic(app, meta, { ...look, backStyle: key }, 104, true);
+        pic.removeAttribute('style');
+        b.append(pic);
+        return b;
+      })) : [];
       if (t !== turn || this.panelMode !== 'details' || !document.contains(box)) return;
+      q('#d-back-options').hidden = !generated;
+      q('#d-backs').replaceChildren(...backs);
       box.replaceChildren(
         ...pics.flatMap(([attr, name, on, pic], i) => {
           const b = document.createElement('div');
@@ -633,15 +737,44 @@ export class PanelUI {
       covers();
       showCover();
     };
+    if (channel) channel.onmessage = async ({ data }) => {
+      if (channel !== this.studioLink || !box.isConnected || !data?.design) return;
+      const patch = studioDesign(data.design);
+      if (!patch) return;
+      try {
+        await app.setLook(meta, patch);
+      } catch {
+        if (channel === this.studioLink) channel.postMessage({ request: data.request, saved: false });
+        return;
+      }
+      if (channel !== this.studioLink) return;
+      channel.postMessage({ request: data.request, saved: true });
+      restore();
+      this.cloths(q('.cloths'), meta.look);
+      choose(q('.kinds'), 'material', bindingKind(meta.look));
+      q('.kinds').querySelectorAll('.pic').forEach(x => x.style.setProperty('--c', meta.look.cloth));
+      covers();
+      showCover();
+    };
+    q('#d-backs').addEventListener('click', e => {
+      const b = e.target.closest('[data-back]');
+      if (b) change({ backStyle: b.dataset.back });
+    });
+    q('#d-rtl-toggle')?.addEventListener('click', previews);
     modern.addEventListener('click', (e) => {
       const b = e.target.closest('button');
-      if (b) change({ ...options(), coverStyle: b.dataset.style });
+      if (b) change({ ...options(), ...design(b.dataset.style) });
     });
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       // (yours, for the first time or once more: which picture?)
       if (b && b.dataset.cover === 'own' && (b.classList.contains('empty') || b.getAttribute('aria-pressed') === 'true')) return $('cover-input').click();
-      if (b) change(b.dataset.cover ? { coverMode: b.dataset.cover } : { spineStyle: b.dataset.spine });
+      if (b?.dataset.cover === 'cloth') {
+        family.value = families.length - 1;
+        change({ coverMode: 'cloth' });
+        restore();
+        previews();
+      } else if (b) change(b.dataset.cover ? { coverMode: b.dataset.cover } : { spineStyle: b.dataset.spine });
     });
     $('cover-input').onchange = async (e) => {
       const file = e.target.files[0];

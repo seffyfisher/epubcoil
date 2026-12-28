@@ -1,10 +1,10 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261228-r13-atlas';
+const VERSION = '20261228-r14-jacket';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
 const MODULES = `
-airleaf anim arrange backup beams bend binding block book3d booklight bookmats cover fallback-2d
+airleaf anim arrange backup beams bend binding binding-dims jacket block book3d booklight bookmats cover fallback-2d
 gestures he-rtl he-spine he-strings he-text icons ink jump lampshow leaf leaves library lightfield
 lighting lights loupe main markers openbook pages pagestore palette paper papermaps pdfdoc
 reader-common reader-fit reader-view reader room roomlight shelf shelfdeco sounds stage stamping
@@ -27,6 +27,8 @@ const SHARED_FILES = [
   '../js/format-router.js',
   '../js/random.js',
   '../js/modern-cover.js',
+  '../js/dies.js',
+  '../js/binding-colors.js',
   '../js/cover-fonts.js',
   '../js/cover-illustrations.js',
   '../js/cover-atelier.js',
