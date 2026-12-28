@@ -4,14 +4,15 @@ import { fileURLToPath } from 'node:url';
 test.use({ reducedMotion: 'reduce' });
 test.setTimeout(150000);
 
-test('coverless books have 32 repeatable styles with an author series and readable RTL lines', async ({ page }) => {
+test('coverless books have 72 repeatable styles with an author series and readable RTL lines', async ({ page }) => {
   await page.goto('/reader/?format=epub');
   const result = await page.evaluate(async () => {
+    const { hash01 } = await import('./js/random.js');
     const { drawModernCover, modernStyle, MODERN_STYLES } = await import('./js/modern-cover.js');
     const { loadCoverFonts } = await import('./js/cover-fonts.js');
     const faces = await loadCoverFonts();
     const canvas = document.createElement('canvas');
-    const x = canvas.getContext('2d');
+    const x = canvas.getContext('2d', { willReadFrequently: true });
     const labels = [];
     const write = x.fillText.bind(x);
     x.fillText = (text, ...args) => {
@@ -21,11 +22,13 @@ test('coverless books have 32 repeatable styles with an author series and readab
     const meta = { title: 'סיפור פשוט 1945', author: 'מיכל לוי', pages: 72 };
     const render = (id, coverStyle, coverVariant = 0) => {
       drawModernCover(canvas, { ...meta, id, look: { coverStyle, coverVariant, coverPalette: 0 } });
-      return canvas.toDataURL();
+      const pixels = x.getImageData(0, 0, canvas.width, canvas.height);
+      return new Uint32Array(pixels.data.buffer).reduce((sum, n) => Math.imul(sum ^ n, 16777619), 0);
     };
-    let stable = true, varies = true;
+    const legacy = modernStyle({ title: 'legacy', look: { coverMode: 'modern' } });
+    let stable = legacy === MODERN_STYLES[Math.floor(hash01('legacy', 31) * 32)][0], varies = true;
     const counts = [];
-    for (const [w, h] of [[200, 300], [150, 356], [360, 180]]) {
+    for (const [w, h] of [[80, 120], [56, 135], [130, 65]]) {
       canvas.width = w;
       canvas.height = h;
       counts.push(new Set(MODERN_STYLES.map(([style]) => {
@@ -42,7 +45,7 @@ test('coverless books have 32 repeatable styles with an author series and readab
       numerals: labels.some(([s]) => s.includes('1945')),
     };
   });
-  expect(result).toEqual({ stable: true, varies: true, loaded: true, counts: [32, 32, 32], sameSeries: true, hebrew: true, numerals: true });
+  expect(result).toEqual({ stable: true, varies: true, loaded: true, counts: [72, 72, 72], sameSeries: true, hebrew: true, numerals: true });
 });
 
 test('the shelf keeps page one, cover preferences and offline artwork across a reload', async ({ page, context }) => {
@@ -83,13 +86,13 @@ test('the shelf keeps page one, cover preferences and offline artwork across a r
     expect((await look()).coverMode).toBe('cloth');
     await page.locator('#d-saved').click();
     await expect(page.locator('#d-palette')).toHaveValue('-1');
-    await page.locator('#d-family').selectOption('0');
+    await page.locator('#d-family').selectOption('4');
     await page.locator('#d-font').selectOption('solitreo');
     await page.locator('#d-byline').selectOption('bellefair');
     await page.locator('#d-palette').selectOption('0');
     await page.locator('#d-next').click();
-    await modern.locator('[data-style="waves"]').click();
-    await expect(modern.locator('[data-style="waves"]')).toHaveAttribute('aria-pressed', 'true');
+    await modern.locator('[data-style="profile"]').click();
+    await expect(modern.locator('[data-style="profile"]')).toHaveAttribute('aria-pressed', 'true');
     const opened = context.waitForEvent('page');
     await page.locator('#d-studio').click();
     const studio = await opened;
@@ -97,12 +100,12 @@ test('the shelf keeps page one, cover preferences and offline artwork across a r
     await expect(studio.locator('#font')).toHaveValue('solitreo');
     await expect(studio.locator('#byline')).toHaveValue('bellefair');
     await expect(studio.locator('#palette-name')).toHaveText('דפוס');
-    await expect(studio.locator('#name')).toHaveText('גלים');
+    await expect(studio.locator('#name')).toHaveText('דיוקן קוביסטי');
     await expect(studio.locator('#version')).toHaveText('גרסה 2');
     await studio.close();
     await page.reload();
     await page.waitForFunction(() => window.__folioApp?.shelf?.entries[0]?.coverState === 'ready');
-    expect(await look()).toMatchObject({ coverMode: 'modern', coverStyle: 'waves', coverFont: 'solitreo', coverAuthorFont: 'bellefair', coverPalette: 0, coverVariant: 1 });
+    expect(await look()).toMatchObject({ coverMode: 'modern', coverStyle: 'profile', coverFont: 'solitreo', coverAuthorFont: 'bellefair', coverPalette: 0, coverVariant: 1 });
     expect(await page.evaluate(() => window.__folioApp.shelf.entries[0].d.from)).toBe(1);
   } finally {
     await context.setOffline(false);

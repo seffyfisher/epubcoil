@@ -15,7 +15,10 @@ test('portable studio renders offline and exports the selected cover at print si
   const output = page.locator('#download');
   await expect(output).toBeEnabled();
   await expect(page.locator('#message')).toBeEmpty();
-  await expect(page.locator('#styles button:visible')).toHaveCount(32);
+  await expect(page.locator('#styles button:visible')).toHaveCount(72);
+  await page.locator('#groups').getByText('חדשים').click();
+  await expect(page.locator('#styles button:visible')).toHaveCount(40);
+  await expect(page.locator('#styles')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('#inks button')).toHaveCount(25);
   await expect(page.locator('#font option')).toHaveCount(17);
   await expect(page.locator('#byline option')).toHaveCount(17);
