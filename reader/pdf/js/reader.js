@@ -205,7 +205,7 @@ export class Reader {
 
     this.ink = new InkLayer(this.meta.id, d.Wp / d.Hp, (page) => this.onInkChanged(page), () => app.invalidate());
     this.ink.onLost = () => app.ui.toast('אין מספיק מקום פנוי לשמירת ההערות האחרונות', 6000);
-    this.ink.load().then(() => this.refreshAllLeafTextures());
+    const inkReady = this.ink.load().then(() => this.refreshAllLeafTextures());
     this.placeLightFrame();
     this.measureView();
     this.computeTexHeight();
@@ -224,7 +224,7 @@ export class Reader {
       }
       for (const n of [...this.pages.keys()]) if (kept.has(n)) this.requestPage(n, 3);
     });
-    store
+    const fileReady = store
       .getFile(this.meta.id)
       .then((blob) => {
         if (!blob) throw new Error('קובץ ה־PDF של ספר זה חסר.');
@@ -255,6 +255,8 @@ export class Reader {
         app.ui.toast(err?.name === 'PasswordException' ? 'קובץ ה־PDF מוגן בסיסמה ולא ניתן לפתוח אותו כאן.' : err?.message || 'לא ניתן לפתוח את קובץ ה־PDF.');
       });
 
+    // Cached textures can be visible before the source PDF or saved ink is ready for a separate preview.
+    this.referenceReady = Promise.allSettled([fileReady, inkReady]);
     this.meta.openedAt = Date.now();
     store.putBook(this.meta).catch(() => {});
     app.ui.setReading(true, this);

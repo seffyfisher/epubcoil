@@ -29,6 +29,9 @@
     <button type="button" class="ib r" id="rb-close" data-i="left" data-n="חזרה למדף"></button>
     <button type="button" class="ib" id="now-btn" data-i="index" data-n="כל הספרים"></button>
     <button type="button" class="ib" id="find-btn" data-i="loupe" data-n="חיפוש"></button>
+    <button type="button" class="ib r" id="rb-pin" aria-label="נעיצת העמוד הנוכחי" aria-keyshortcuts="Shift+B Q">
+      <span data-i="pin"></span><bdi hidden></bdi>
+    </button>
     <button type="button" class="ib s" id="sort-btn" data-i="arrange" data-n="סידור המדף" aria-haspopup="true" aria-expanded="false"></button>
   </div>
   <button type="button" id="bar-name" dir="auto" hidden></button>
@@ -102,6 +105,7 @@
 <div class="pop" id="goto" aria-label="מעבר לעמוד" hidden tabindex="-1">
   <div class="goto-track"><input type="range" id="goto-range" min="1" max="2" value="1" aria-label="עמוד"><div id="goto-flags" aria-hidden="true"></div></div>
   <div class="goto-num"><input type="text" id="goto-num" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="עמוד"><span id="goto-of"></span></div>
+  <button type="button" class="ib" id="goto-map" data-i="pages" data-n="מפת הספר" aria-keyshortcuts="Shift+M"></button>
   <label class="goto-own"><span>מספר מודפס בעמוד</span><input type="text" id="goto-own" inputmode="numeric" enterkeyhint="done" autocomplete="off"></label>
 </div>
 
@@ -119,13 +123,31 @@
   <div class="panel-body" id="panel-body"></div>
 </aside>
 
+<dialog id="reference" aria-labelledby="reference-title">
+  <header>
+    <strong id="reference-title"></strong>
+    <button type="button" class="ib" id="reference-out" aria-label="הקטנה">−</button>
+    <button type="button" id="reference-fit" aria-label="התאמה לחלון" dir="ltr"></button>
+    <button type="button" class="ib" id="reference-in" data-i="plus" data-n="הגדלה"></button>
+    <button type="button" class="ib" id="reference-close" data-i="close" data-n="חזרה לקריאה" autofocus></button>
+  </header>
+  <div id="reference-paper" tabindex="0" aria-label="תצוגה מקדימה של העמוד הנעוץ">
+    <p role="status"></p>
+  </div>
+  <footer>
+    <button type="button" class="btn" id="reference-go">מעבר לעמוד</button>
+    <button type="button" id="reference-replace">נעיצה כאן</button>
+    <button type="button" id="reference-clear">ביטול נעיצה</button>
+  </footer>
+</dialog>
+
 <button type="button" id="flag-tip" hidden></button>
 <template id="pdf-license">
   <section class="pdf-license">
     <h3>אודות קורא ה־PDF</h3>
     <p>הקורא מבוסס על <a href="https://github.com/proclus381/folio" target="_blank" rel="noopener noreferrer" lang="en">Folio</a>.<br>
       <bdi dir="ltr" lang="en">Copyright © 2026 proclus381</bdi></p>
-    <p>צוות <bdi>epub.co.il</bdi> התאים את הקורא לעברית, כולל דפדוף מימין לשמאל, חיפוש עם ניקוד, העתקת טקסט ועימוד של ספרים ומסמכים בתלת־ממד. הגרסה עודכנה ב־26 בדצמבר 2026.</p>
+    <p>צוות <bdi>epub.co.il</bdi> התאים את הקורא לעברית, כולל דפדוף מימין לשמאל, חיפוש עם ניקוד, העתקת טקסט ועימוד של ספרים ומסמכים בתלת־ממד. הגרסה עודכנה ב־28 בדצמבר 2026.</p>
     <p>אפשר להשתמש בקורא, לשנות אותו ולהפיץ אותו לפי תנאי <bdi>GNU GPL</bdi> גרסה 3 בלבד. הקורא מסופק ללא אחריות.</p>
     <ul>
       <li><a href="./LICENSE" download="Folio-GPLv3.txt">הורדת הרישיון המלא (באנגלית)</a></li>

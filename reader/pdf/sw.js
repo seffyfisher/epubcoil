@@ -1,5 +1,5 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261226-r7';
+const VERSION = '20261228-r8';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
@@ -9,7 +9,7 @@ gestures he-rtl he-spine he-strings he-text icons ink jump lampshow leaf leaves 
 lighting lights loupe main markers openbook pages pagestore palette paper papermaps pdfdoc
 reader-common reader-fit reader-view reader room roomlight shelf shelfdeco sounds stage stamping
 store text textstore textures thumbs titles turning ui-book ui-common ui-ink ui-panel ui-pictures
-ui-room ui-shelf ui words years zip typeset document-worker
+ui-room ui-shelf ui reference words years zip typeset document-worker
 `.trim().split(/\s+/);
 const TYPE_MODULES = `
 casts compose dta epub era faces gather greeknames grounds hyphen letters letterset lines load markup md ornaments pdf plays prose rtl scenes styles tei txt worker
@@ -33,6 +33,9 @@ const SHARED_FILES = [
 const CORE_FILES = [
   './',
   './manifest.webmanifest',
+  './icons/icon-180.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
   './css/app.css',
   './LICENSE',
   './assets/type/LICENSES.txt',
