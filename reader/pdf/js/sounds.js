@@ -1,9 +1,9 @@
 // Background sound while a book is open: chosen in Settings, like the room's light is chosen in its popover.
-// Every sound is made here, in the browser, from filtered noise and a few steady tones: no recordings, no downloads.
+// Noise and tones are synthesised locally. Only the selected recording is loaded, from the reader itself.
 // It plays only while a book is open and the page is in front, starts only after a touch or a key, and fades in and out.
 
 const KEY = 'folio.pdf.sound.v1';
-export const SOUNDS = [
+const AMBIENCE = [
   { id: 'off', label: 'כבוי' },
   { id: 'rain', label: 'גשם' },
   { id: 'waves', label: 'גלים' },
@@ -11,10 +11,21 @@ export const SOUNDS = [
   { id: 'brown', label: 'רעש חום' },
   { id: 'hum', label: 'צליל רך' },
 ];
+const MUSIC = [
+  { id: 'east', label: 'מזרח' },
+  { id: 'night', label: 'לילה' },
+  { id: 'window', label: 'חלון' },
+  { id: 'sea', label: 'ים' },
+  { id: 'hall', label: 'אולם' },
+  { id: 'desert', label: 'מדבר' },
+  { id: 'mind', label: 'מחשבות' },
+  { id: 'forest', label: 'יער' },
+];
+export const SOUNDS = [...AMBIENCE, ...MUSIC];
 const DEFAULT_VOLUME = 0.35;
 const LOOP_N = 1 << 19; // samples in one loop (a power of two, for the FFT): about 11–12 s
 const FADE = 0.7; // seconds, in and out
-const TARGET_RMS = 0.1; // every sound is brought to the same level
+const TARGET_RMS = 0.1; // common level for the synthesised loops
 const PEAK_MAX = 0.8;
 
 // ---------------------------------------------------------------- making the sounds
@@ -204,7 +215,9 @@ export class BackgroundSound {
     this.pref = load();
     this.ctx = null;
     this.buffers = new Map();
-    this.voice = null; // { id, src, gain }
+    this.voice = null; // { id, src, gain, media? }
+    this.musicError = false;
+    this.resumeAt = 0;
     this.unlocked = false; // a touch or key has happened since the page loaded
     this.failed = false;
     this.master = null;
@@ -224,7 +237,7 @@ export class BackgroundSound {
 
   /** Should sound be heard right now? */
   get wanted() {
-    return this.pref.id !== 'off' && this.reading && !document.hidden && this.unlocked && !this.failed;
+    return this.pref.id !== 'off' && this.reading && !document.hidden && this.unlocked && !this.failed && !this.musicError;
   }
 
   init() {
@@ -236,6 +249,12 @@ export class BackgroundSound {
     new MutationObserver(() => this.sync()).observe(document.body, { attributes: true, attributeFilter: ['data-mode'] });
     document.addEventListener('visibilitychange', () => this.sync());
     window.addEventListener('pageshow', () => this.sync());
+    window.addEventListener('online', () => {
+      if (this.musicError) {
+        this.musicError = false;
+        this.sync();
+      }
+    });
     window.__folioSound = this;
   }
 
@@ -276,10 +295,51 @@ export class BackgroundSound {
     return b;
   }
 
+  fadeIn(voice) {
+    const now = this.ctx.currentTime;
+    voice.gain.gain.setValueAtTime(0, now);
+    voice.gain.gain.linearRampToValueAtTime(1, now + FADE);
+  }
+
+  // Stream through the same volume control without retaining 200 s of decoded stereo PCM per track.
+  startMusic(id) {
+    const media = new Audio();
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    const src = this.ctx.createMediaElementSource(media);
+    src.connect(gain).connect(this.master);
+    const voice = { id, src, gain, media };
+    this.voice = voice;
+    const onError = (err) => {
+      if (this.voice !== voice) return; // the user already switched or closed the book
+      if (err.name === 'NotAllowedError') this.unlocked = false; // try again on the next gesture
+      else this.musicError = true;
+      this.sync();
+    };
+    media.onerror = onError;
+    media.loop = true;
+    media.src = new URL(`../assets/music/${id}.m4a`, import.meta.url).href;
+    if (this.resumeAt) media.currentTime = this.resumeAt;
+    media.play().then(() => {
+      if (this.voice === voice) this.fadeIn(voice);
+    }, onError);
+  }
+
   start(id) {
     const ctx = this.context();
     if (!ctx) return;
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (MUSIC.some((track) => track.id === id)) {
+      try {
+        this.startMusic(id);
+      } catch {
+        // A media decoder or element failure must not disable the generated sounds.
+        this.musicError = true;
+        this.stop(this.voice);
+        this.voice = null;
+      }
+      return;
+    }
     let buf;
     try {
       buf = this.buffer(id);
@@ -292,23 +352,37 @@ export class BackgroundSound {
     src.buffer = buf;
     src.loop = true;
     const gain = ctx.createGain();
-    const now = ctx.currentTime;
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(1, now + FADE);
     src.connect(gain).connect(this.master);
-    src.start(now);
     this.voice = { id, src, gain };
+    this.fadeIn(this.voice);
+    src.start();
   }
 
   stop(voice, fade = FADE) {
     if (!voice) return;
+    const { media, src, gain } = voice;
+    if (media) {
+      media.onerror = null;
+      if (document.hidden && this.reading && voice.id === this.pref.id) this.resumeAt = media.currentTime;
+      const release = () => {
+        media.pause();
+        media.removeAttribute('src');
+        media.load();
+        src.disconnect();
+        gain.disconnect();
+      };
+      // Do not rely on a timer to silence a hidden page, or let a pending play() start later.
+      if (document.hidden || media.paused || media.readyState < 2 || !gain.gain.value) return release();
+      setTimeout(release, fade * 1000 + 50);
+    }
     const ctx = this.ctx;
     const now = ctx.currentTime;
     try {
-      voice.gain.gain.cancelScheduledValues(now);
-      voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
-      voice.gain.gain.linearRampToValueAtTime(0, now + fade);
-      voice.src.stop(now + fade + 0.05);
+      const level = gain.gain.value;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(level, now);
+      gain.gain.linearRampToValueAtTime(0, now + fade);
+      if (!media) src.stop(now + fade + 0.05);
     } catch {
       /* already stopped */
     }
@@ -317,12 +391,15 @@ export class BackgroundSound {
   /** Match what plays to what is wanted. */
   sync() {
     try {
+      if (!this.reading) this.resumeAt = 0;
       const want = this.wanted ? this.pref.id : null;
       if (this.voice && this.voice.id !== want) {
         this.stop(this.voice, this.reading ? FADE : 0.4);
         this.voice = null;
       }
       if (want && !this.voice) this.start(want);
+      const error = document.getElementById('st-sound-error');
+      if (error) error.hidden = !this.musicError;
       if (!want && this.ctx && this.ctx.state === 'running' && document.hidden) {
         // let the fade finish, then rest
         setTimeout(() => {
@@ -336,6 +413,8 @@ export class BackgroundSound {
 
   setSound(id) {
     if (!SOUNDS.some((x) => x.id === id)) return;
+    if (id !== this.pref.id) this.resumeAt = 0;
+    this.musicError = false;
     this.pref.id = id;
     this.save();
     this.unlocked = true;
@@ -359,12 +438,18 @@ export class BackgroundSound {
 
   /** The Settings section. */
   sectionHTML() {
-    const chips = SOUNDS.map(
+    const chips = (items) => items.map(
       (s) => `<button type="button" role="radio" data-sound="${s.id}" aria-checked="${s.id === this.pref.id}">${s.label}</button>`,
     ).join('');
     const v = this.pref.volume;
-    return `<section id="st-sound-sec"><h3>סאונד רקע</h3>
-      <div class="sounds" id="st-sound" role="radiogroup" aria-label="סאונד רקע">${chips}</div>
+    return `<section id="st-sound-sec">
+      <div id="st-sound" role="radiogroup" aria-label="סאונד רקע">
+        <h3>צלילי רקע</h3>
+        <div class="sounds">${chips(AMBIENCE)}</div>
+        <h3>מוזיקת רקע</h3>
+        <div class="sounds music">${chips(MUSIC)}</div>
+      </div>
+      <p class="quiet" role="status" id="st-sound-error" ${this.musicError ? '' : 'hidden'}>לא ניתן להשמיע את הקטע. אפשר לבחור בו שוב כדי לנסות מחדש.</p>
       <div class="sl" id="st-sound-vol"><span>עוצמה</span><span class="tk"><input type="range" data-k="sound-volume" min="0" max="1" step="0.01" value="${v}" aria-label="עוצמת סאונד הרקע" title="עוצמת סאונד הרקע" style="--v:${v.toFixed(4)}"></span></div>
     </section>`;
   }
