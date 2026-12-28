@@ -3,6 +3,7 @@
 import { hash01, rng } from './random.js';
 
 import { displayFont } from './cover-fonts.js';
+import { ATELIER, paintPlate } from './cover-atelier.js';
 import { illustrate } from './cover-illustrations.js';
 
 // Each row describes a plate, its label, title placement and default typeface.
@@ -47,6 +48,7 @@ export const COVER_GROUPS = [
     ['record', 'תקליט', 'bottom', 'miriamlibre'],
     ['signal', 'תדר', 'frame', 'rubiklines'],
   ]],
+  ...ATELIER,
 ];
 export const MODERN_STYLES = COVER_GROUPS.flatMap(([, styles]) => styles);
 
@@ -85,7 +87,9 @@ export function modernStyle(meta, look = meta.look) {
   if (MODERN_STYLES.some(([key]) => look?.coverStyle === key)) return look.coverStyle;
   const author = clean(meta.author).split(',')[0].split(' ').at(-1);
   const series = (author || clean(meta.title)).toLowerCase();
-  return MODERN_STYLES[Math.floor(hash01(series, 31) * MODERN_STYLES.length)][0];
+  // Automatic looks saved before the catalog grew had no explicit style key.
+  const size = look?.coverMode === 'modern' && !look.coverCatalog ? 32 : MODERN_STYLES.length;
+  return MODERN_STYLES[Math.floor(hash01(series, 31) * size)][0];
 }
 
 function disk(x, cx, cy, radius, colour) {
@@ -264,7 +268,7 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   const title = clean(meta.title) || clean(meta.fileName) || 'Untitled';
   const author = clean(meta.author);
   const style = modernStyle(meta, look);
-  const [, , layout, defaultFont] = MODERN_STYLES.find(([key]) => key === style);
+  const [, , layout, defaultFont, draw, mode] = MODERN_STYLES.find(([key]) => key === style);
   const font = displayFont(look?.coverFont || defaultFont);
   const version = Number.isSafeInteger(look?.coverVariant) && look.coverVariant > 0 ? look.coverVariant : 0;
   const seed = title + '|' + author + (version ? '|' + version : '');
@@ -273,8 +277,8 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   const binding = !version && designs[style] && PALETTES.find(p => p.cloth?.includes(look?.cloth));
   const { inks } = manual || binding || PALETTES[Math.floor(hash01(seed + style) * PALETTES.length)];
   const [paper, ink] = inks;
-  const dark = layout === 'frame' || layout === 'night';
-  const band = layout === 'band' || layout === 'label';
+  const dark = ['frame', 'night', 'poster', 'plaque'].includes(layout);
+  const band = ['band', 'label', 'plaque'].includes(layout);
   const above = ['top', 'sky', 'night'].includes(layout) || (layout === 'center' && version % 2);
   const centered = dark || ['sky', 'center', 'label'].includes(layout) || version % 3 === 1;
   const x = canvas.getContext('2d', { willReadFrequently: true });
@@ -282,7 +286,7 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   const wide = w > h * 1.05;
   const unit = wide ? Math.min(w * 0.55, h) : w;
   const margin = unit * (dark ? 0.1 : 0.077);
-  const label = !wide && layout === 'label';
+  const label = !wide && ['label', 'plaque'].includes(layout);
   const panelW = wide ? w * 0.54 : label ? w * 0.8 : w;
   const room = panelW - 2 * margin;
   const reverse = rtl(title);
@@ -297,7 +301,7 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   const textH = main.size * main.lines.length * 1.12 + byH;
   const panelH = wide ? h : Math.max(textH + 2 * margin, Math.min(0.38 * h, 0.57 * w));
   const left = wide && reverse ? w - panelW : label ? (w - panelW) / 2 : 0;
-  const top = wide || above ? 0 : band ? (h - panelH) / 2 : h - panelH;
+  const top = wide || above ? 0 : band ? (h - panelH) * (layout === 'plaque' ? 0.68 : 0.5) : h - panelH;
   const artH = wide || band ? h : h - panelH;
   const artW = wide ? w - panelW : w;
   x.save();
@@ -306,6 +310,7 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   x.rect(0, 0, artW, artH);
   x.clip();
   if (designs[style]) designs[style](x, artW, artH, inks, random, title, meta.pages || 0, font);
+  else if (draw) paintPlate(x, artW, artH, inks, random, draw, mode);
   else illustrate(x, artW, artH, inks, random, style);
   x.restore();
 
@@ -314,7 +319,7 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   x.fillStyle = dark ? paper : ink;
   if (label) {
     const d = unit * 0.017;
-    x.strokeStyle = ink;
+    x.strokeStyle = dark ? paper : ink;
     x.lineWidth = unit * 0.004;
     x.strokeRect(left + d, top + d, panelW - 2 * d, panelH - 2 * d);
   }

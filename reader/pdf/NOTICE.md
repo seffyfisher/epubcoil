@@ -41,6 +41,9 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
   No code, fonts or artwork from those projects are bundled.
   Additional original illustrations in [cover-illustrations.js](../js/cover-illustrations.js)
   use the same generator as the standalone designer in [cover-studio.html](cover-studio.html).
+  [The atelier](../js/cover-atelier.js) adds 40 original Canvas plates across
+  [print and travel](../js/cover-posters.js), [depth and maps](../js/cover-space.js)
+  and [craft](../js/cover-crafts.js). See the [visual research notes](https://github.com/seffyfisher/epubcoil/blob/feature/reader-v2/docs/cover-visual-research.md).
   The 16 display fonts listed in [cover-fonts.js](../js/cover-fonts.js) are
   served locally under the SIL Open Font License. The individual licenses and
   copyright notices are included alongside the fonts in [reader/fonts](../fonts/).

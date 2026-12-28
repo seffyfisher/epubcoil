@@ -68,7 +68,7 @@ canvas { display: block; width: 100%; height: auto }
 .catalog { display: flex; flex-direction: column; padding-bottom: 0; padding-inline: 0; overflow: hidden }
 .catalog .row,#groups { margin-inline: var(--pad) }
 #total { font-size: 15px; color: var(--muted) }
-#groups { display: flex; align-items: center; justify-content: space-between; padding: 13px 0 16px; gap: 2px }
+#groups { display: flex; flex-wrap: wrap; align-items: center; padding: 13px 0 16px; gap: 2px }
 #groups button { padding: 7px 9px; color: var(--muted); font-size: 15px; border-radius: 7px }
 #groups [aria-pressed=true] { color: var(--ink); background: #eae9e0 }
 #styles { display: grid; grid-template-columns: repeat(3,1fr); gap: 21px clamp(12px,1.3vw,25px); padding: 6px var(--pad) 28px; overflow: auto; scrollbar-width: thin; scrollbar-color: #cac9bf transparent }
@@ -118,7 +118,7 @@ canvas { display: block; width: 100%; height: auto }
   .paints { margin-top: 16px; padding-top: 12px }
   #inks { gap: 12px; margin-top: 12px }
   #inks button { height: 32px }
-  #groups { gap: 2px; justify-content: space-between }
+  #groups { gap: 2px; justify-content: flex-start }
   #groups button { padding: 10px 7px }
   #styles { grid-template-columns: repeat(3,1fr); gap: 16px }
 }

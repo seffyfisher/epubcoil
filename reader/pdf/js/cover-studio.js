@@ -27,7 +27,7 @@ for (const [key, name, weight] of COVER_FONTS) {
 for (const field of [title, author, pages, font, byline]) {
   if (params.has(field.id)) field.value = params.get(field.id);
 }
-let style = MODERN_STYLES.find(([key]) => key === params.get('style'))?.[0] || 'summits';
+let style = MODERN_STYLES.find(([key]) => key === params.get('style'))?.[0] || 'profile';
 let palette = params.has('palette') && PALETTES[Number(params.get('palette'))] ? Number(params.get('palette')) : -1;
 const requestedVariant = Number(params.get('variant'));
 let variant = Number.isSafeInteger(requestedVariant) && requestedVariant > 0 ? requestedVariant : 0;
@@ -59,11 +59,14 @@ function render(refreshGallery = true) {
   if (!refreshGallery) return;
   // Coalesce typing so the large preview always responds before the grid.
   cancelAnimationFrame(pending);
-  pending = requestAnimationFrame(() => {
-    for (const b of gallery.children) {
-      if (!b.hidden) drawModernCover(b.firstChild, book, look(b.dataset.style));
-    }
-  });
+  const queue = Array.from(gallery.children).filter(b => !b.hidden);
+  gallery.setAttribute('aria-busy', 'true');
+  function batch() {
+    for (const b of queue.splice(0, 6)) drawModernCover(b.firstChild, book, look(b.dataset.style));
+    if (queue.length) pending = requestAnimationFrame(batch);
+    else gallery.setAttribute('aria-busy', 'false');
+  }
+  pending = requestAnimationFrame(batch);
 }
 
 for (const [i, p] of [null, ...PALETTES].entries()) {
@@ -78,7 +81,10 @@ for (const [i, p] of [null, ...PALETTES].entries()) {
     swatch.append(tile);
   }
 }
-for (const [key, label] of MODERN_STYLES) {
+const additions = MODERN_STYLES.slice(32);
+const catalog = [...additions, ...MODERN_STYLES.slice(0, 32)];
+const groups = [['הכול', catalog], ['חדשים', additions], ...COVER_GROUPS];
+for (const [key, label] of catalog) {
   const b = button(gallery, label, () => {
     style = key;
     render(false);
@@ -93,14 +99,14 @@ for (const [key, label] of MODERN_STYLES) {
 
 let shown;
 function filter(i) {
-  shown = i ? COVER_GROUPS[i - 1][1] : MODERN_STYLES;
+  shown = groups[i][1];
   Array.from(el('groups').children).forEach((b, j) => b.setAttribute('aria-pressed', i === j));
   for (const b of gallery.children) b.hidden = !shown.some(([key]) => b.dataset.style === key);
   gallery.scrollTop = 0;
   el('total').textContent = shown.length + ' הצעות';
   render();
 }
-['הכול', ...COVER_GROUPS.map(([name]) => name)].forEach((name, i) => {
+groups.forEach(([name], i) => {
   button(el('groups'), name, () => filter(i)).textContent = name;
 });
 for (const field of [title, author, pages, font, byline]) field.oninput = () => render();
