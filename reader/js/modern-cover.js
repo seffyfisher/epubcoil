@@ -264,7 +264,7 @@ function fit(x, text, font, width, height, maxSize, limit) {
 }
 
 const designs = { mosaic, letter, waves, orbit };
-export function drawModernCover(canvas, meta, look = meta.look) {
+function jacket(meta, look) {
   const title = clean(meta.title) || clean(meta.fileName) || 'Untitled';
   const author = clean(meta.author);
   const style = modernStyle(meta, look);
@@ -278,6 +278,21 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   const { inks } = manual || binding || PALETTES[Math.floor(hash01(seed + style) * PALETTES.length)];
   const [paper, ink] = inks;
   const dark = ['frame', 'night', 'poster', 'plaque'].includes(layout);
+  const plate = (x, artW, artH) => {
+    x.save();
+    x.beginPath();
+    x.rect(0, 0, artW, artH);
+    x.clip();
+    if (designs[style]) designs[style](x, artW, artH, inks, random, title, meta.pages || 0, font);
+    else if (draw) paintPlate(x, artW, artH, inks, random, draw, mode);
+    else illustrate(x, artW, artH, inks, random, style);
+    x.restore();
+  };
+  return { title, author, font, version, layout, dark, plate, inks, base: dark ? ink : paper, text: dark ? paper : ink };
+}
+
+export function drawModernCover(canvas, meta, look = meta.look) {
+  const { title, author, font, version, layout, dark, plate, inks: [paper, ink] } = jacket(meta, look);
   const band = ['band', 'label', 'plaque'].includes(layout);
   const above = ['top', 'sky', 'night'].includes(layout) || (layout === 'center' && version % 2);
   const centered = dark || ['sky', 'center', 'label'].includes(layout) || version % 3 === 1;
@@ -306,12 +321,7 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   const artW = wide ? w - panelW : w;
   x.save();
   x.translate(wide && !reverse ? panelW : 0, !wide && above ? panelH : 0);
-  x.beginPath();
-  x.rect(0, 0, artW, artH);
-  x.clip();
-  if (designs[style]) designs[style](x, artW, artH, inks, random, title, meta.pages || 0, font);
-  else if (draw) paintPlate(x, artW, artH, inks, random, draw, mode);
-  else illustrate(x, artW, artH, inks, random, style);
+  plate(x, artW, artH);
   x.restore();
 
   x.fillStyle = dark ? ink : paper;
@@ -351,6 +361,118 @@ export function drawModernCover(canvas, meta, look = meta.look) {
     y += unit * 0.068;
     put(by, author);
   }
+  x.restore();
+  return canvas;
+}
+
+// Paint a separate back plate with the same seed, printing inks and proportions.
+// The central device and smaller tailpiece leave the rest of the board quiet.
+export function drawModernBack(canvas, meta, look = meta.look) {
+  const { plate, base, text, inks, layout } = jacket(meta, look);
+  const x = canvas.getContext('2d', { willReadFrequently: true });
+  const w = 600, h = w * canvas.height / canvas.width, u = Math.min(w, h);
+  x.save();
+  x.scale(canvas.width / w, canvas.height / h);
+  x.fillStyle = base;
+  x.fillRect(0, 0, w, h);
+  if (look?.backStyle === 'full') {
+    // Extend the crop instead of stretching portraits and other square artwork.
+    if (['frame', 'label', 'plaque', 'band'].includes(layout)) plate(x, w, h);
+    else {
+      const size = Math.max(w, h);
+      x.translate((w - size) / 2, (h - size) / 2);
+      plate(x, size, size);
+    }
+  } else {
+    const low = look?.backStyle === 'foot';
+    const framed = ['frame', 'label', 'plaque', 'band'].includes(layout);
+    const r = u * (low ? 0.123 : 0.294);
+    const cy = h * (low ? 0.75 : 0.5);
+    x.strokeStyle = text;
+    x.lineWidth = u * 0.003;
+    if (framed) {
+      const d = u * 0.045;
+      x.strokeRect(d, d, w - 2 * d, h - 2 * d);
+    }
+    x.translate(w / 2, cy);
+    x.beginPath();
+    if (framed) x.rect(-r, -r, 2 * r, 2 * r);
+    else x.arc(0, 0, r, 0, TAU);
+    x.save();
+    x.clip();
+    x.translate(-r, -r);
+    plate(x, 2 * r, 2 * r);
+    x.restore();
+    x.beginPath();
+    if (framed) x.rect(-r, -r, 2 * r, 2 * r);
+    else x.arc(0, 0, r, 0, TAU);
+    x.stroke();
+    if (!low) {
+      for (const side of [-1, 1]) {
+        const y = side * (r + u * 0.099);
+        disk(x, 0, y, u * 0.012, inks[2]);
+        x.fillStyle = text;
+        for (const sign of [-1, 1]) x.fillRect(sign * u * 0.04, y, sign * u * 0.085, u * 0.0025);
+      }
+    }
+  }
+  x.restore();
+  return canvas;
+}
+
+// Work along the arc of the case. Keep lettering on the flat part between the hinges.
+export function drawModernSpine(canvas, meta, look = meta.look, faceRatio = 0.76) {
+  const { title, author, font, base, text, inks, plate } = jacket(meta, look);
+  const x = canvas.getContext('2d', { willReadFrequently: true });
+  const h = 1000, w = h * canvas.width / canvas.height;
+  const flat = Math.min(170, w * Math.min(1, faceRatio));
+  const label = look?.spineStyle === 'mono', divided = look?.spineStyle === 'sans';
+  x.save();
+  x.scale(canvas.width / w, canvas.height / h);
+  x.fillStyle = base;
+  x.fillRect(0, 0, w, h);
+  const height = Math.min(145, Math.max(83, w));
+  x.save();
+  x.beginPath();
+  x.rect(0, 0, w, height);
+  x.clip();
+  const size = Math.max(w, height);
+  x.translate((w - size) / 2, (height - size) / 2);
+  plate(x, size, size);
+  x.restore();
+  x.fillStyle = inks[2];
+  x.fillRect(0, height, w, 7);
+  x.fillRect(0, h - 24, w, 24);
+  x.fillStyle = inks[3];
+  x.fillRect(0, h - 36, w, 12);
+  const start = height + 40, end = h - 70;
+  const split = start + (end - start) * (author ? 0.66 : 1);
+  if (label) {
+    x.fillStyle = text;
+    x.fillRect(0, start, w, split - start);
+  }
+  if (divided) {
+    x.fillStyle = text;
+    for (const y of author ? [start, split, end] : [start, end]) {
+      x.fillRect(0, y, w, 2);
+      x.fillRect(0, y + 6, w, 2);
+    }
+  } else if (author && !label) disk(x, w / 2, split, Math.min(flat * 0.075, 8), inks[2]);
+  x.translate(w / 2, 0);
+  x.rotate(Math.PI / 2);
+  const run = (value, type, a, b, max, color) => {
+    const { lines, size } = fit(x, value, type, b - a - 38, flat * 0.93, max, flat > 85 ? 2 : 1);
+    x.save();
+    x.translate((a + b) / 2, 0);
+    x.scale(size / 100, size / 100);
+    x.fillStyle = color;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    for (const [i, line] of lines.entries()) x.fillText(line, 0, (i - (lines.length - 1) / 2) * 112);
+    x.restore();
+  };
+  run(title, font, start, split, Math.min(72, flat * 0.72), label ? base : text);
+  if (author) run(author, displayFont(look?.coverAuthorFont), split, end, Math.min(37, flat * 0.48), text);
   x.restore();
   return canvas;
 }

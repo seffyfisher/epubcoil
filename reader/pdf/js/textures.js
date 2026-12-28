@@ -5,47 +5,11 @@ import * as THREE from 'three';
 import { hash01, rng, clamp } from './anim.js';
 import { defaultBinding } from './binding.js';
 
-export const FONTS = {
-  caps: '"Folio Caps", "Folio Serif", Georgia, serif',
-  serif: '"Folio Serif", "Iowan Old Style", Georgia, serif',
-};
+import { FONTS, CLOTHS, hexToRgb, luminance } from '../../js/binding-colors.js';
+export { FONTS, CLOTHS, CLOTH_NAMES, hexToRgb, luminance } from '../../js/binding-colors.js';
 
-// Binding cloths, sampled from the kinds of colours seen on the reference shelf.
-export const CLOTH_NAMES = {
-  '#7c1d25': 'אדום מרוקו',
-  '#b23a2e': 'אדום ורמיליון',
-  '#571f30': 'בורדו',
-  '#4a3560': 'חציל',
-  '#1d2f52': 'כחול נייבי',
-  '#2d5a8a': 'כחול קובלט',
-  '#567a8c': 'כחול צפחה',
-  '#1f4a3d': 'ירוק בקבוק',
-  '#5f6b3a': 'ירוק טחב',
-  '#93a08c': 'ירוק מרווה',
-  '#c79b3b': 'אוכרה',
-  '#b68a5c': 'חום בהיר',
-  '#6a4530': 'חום ערמונים',
-  '#d8cfbc': 'פשתן',
-  '#8b8780': 'אפור',
-  '#29292c': 'שחור',
-};
-export const CLOTHS = Object.keys(CLOTH_NAMES);
-
-// ---------------------------------------------------------------- colour helpers
-export function hexToRgb(hex) {
-  const h = hex.replace('#', '');
-  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
 export function rgbToHex([r, g, b]) {
   return '#' + [r, g, b].map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
-}
-export function luminance(hex) {
-  const [r, g, b] = hexToRgb(hex).map((v) => {
-    v /= 255;
-    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 function hexToHsl(hex) {
   let [r, g, b] = hexToRgb(hex).map((v) => v / 255);
@@ -223,7 +187,11 @@ export function printedTexture(canvas, aniso = 8) {
   const out = new Uint8Array(from.length);
   for (let y = 0; y < H; y++) out.set(from.subarray(y * W * 4, (y + 1) * W * 4), (H - 1 - y) * W * 4); // (rows from the bottom up)
   for (let i = 3; i < out.length; i += 4) out[i] = 0;
-  const t = new THREE.DataTexture(out, W, H, THREE.RGBAFormat);
+  return bindingTexture({ data: out, width: W, height: H }, aniso);
+}
+
+export function bindingTexture({ data, width, height }, aniso) {
+  const t = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
   t.colorSpace = THREE.SRGBColorSpace;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;

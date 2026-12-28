@@ -44,6 +44,12 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
   [The atelier](../js/cover-atelier.js) adds 40 original Canvas plates across
   [print and travel](../js/cover-posters.js), [depth and maps](../js/cover-space.js)
   and [craft](../js/cover-crafts.js). See the [visual research notes](https://github.com/seffyfisher/epubcoil/blob/feature/reader-v2/docs/cover-visual-research.md).
+- The classic designer and the 3D reader share Folio’s original ornaments,
+  lettering and spine layouts in [dies.js](../js/dies.js), extracted from
+  stamping.js and adapted for selectable typefaces, inks and back boards.
+  [jacket.js](js/jacket.js) uses [the same board and spine measurements](js/binding-dims.js)
+  for flat PNG exports. The portable edition embeds the binding swatches,
+  Folio Serif, Folio Caps and their [license](fonts/LICENSE-FolioSerif.txt).
   The 16 display fonts listed in [cover-fonts.js](../js/cover-fonts.js) are
   served locally under the SIL Open Font License. The individual licenses and
   copyright notices are included alongside the fonts in [reader/fonts](../fonts/).

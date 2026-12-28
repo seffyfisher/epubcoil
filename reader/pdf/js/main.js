@@ -910,8 +910,9 @@ class App {
       meta.coverV = COVER_V;
       this.recover(meta);
     }
-    this.updateMeta(meta, { retexture: true });
+    const stored = this.updateMeta(meta, { retexture: true });
     if (this.theme === 'color') this.setTheme(look);
+    return stored;
   }
 
   /** A picture of yours on the front board; the binding takes its colour, as it does from a printed cover. */

@@ -12,10 +12,18 @@ const fonts = {};
 const notices = ['pdf/COPYRIGHT', 'pdf/LICENSE', 'pdf/NOTICE.md'];
 for (const file of (await readdir(new URL('fonts/', root))).sort()) {
   if (file.startsWith('LICENSE-')) notices.push('fonts/' + file);
-  if (!file.endsWith('.woff2') || (file.includes('-400-normal') && !file.startsWith('assistant-'))) continue;
+  if (!file.endsWith('.woff2') || (file.includes('-400-normal') && !file.startsWith('assistant-') && !file.startsWith('frank-ruhl-libre-hebrew-'))) continue;
   const data = await readFile(new URL('fonts/' + file, root));
   fonts[file.slice(0, -6)] = 'data:font/woff2;base64,' + data.toString('base64');
 }
+
+notices.push('pdf/fonts/LICENSE-FolioSerif.txt');
+for (const name of ['folio-caps', 'folio-serif', 'folio-serif-italic']) {
+  const data = await readFile(new URL('pdf/fonts/' + name + '.woff2', root));
+  fonts[name] = 'data:font/woff2;base64,' + data.toString('base64');
+}
+const grain = await readFile(new URL('pdf/assets/ui/bindings.webp', root));
+fonts.bindings = 'data:image/webp;base64,' + grain.toString('base64');
 
 const { outputFiles } = await build({
   entryPoints: [fileURLToPath(new URL('pdf/js/cover-studio.js', root))],
