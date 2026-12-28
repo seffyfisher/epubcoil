@@ -31,6 +31,18 @@
   src: url('../../fonts/assistant-hebrew-700-normal.woff2') format('woff2');
   unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
 }
+@font-face {
+  font-family: 'Assistant';
+  font-weight: 700;
+  src: url('../../fonts/assistant-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+@font-face {
+  font-family: 'Frank Ruhl Libre';
+  font-weight: 700;
+  src: url('../../fonts/frank-ruhl-libre-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
 /* Folio's interface. The room is the page: a wall, a shelf, the book you are reading. Controls stand at its edges and step
    aside while you read. They are set in the system's own type; the serif is for the titles of books. Choices are shown
    as what they are (a lamp, a sheet of paper, a piece of cloth), so there is little to read. */
@@ -1485,6 +1497,20 @@ input[type='range']::-moz-range-thumb {
 }
 .covers button {
   border-radius: 3px;
+}
+.covers.modern {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  min-height: 0;
+  padding-block: 6px;
+}
+.covers.modern button {
+  min-width: 0;
+}
+.covers.modern canvas {
+  width: 100%;
+  height: auto;
 }
 .covers .own,
 .covers .own span {

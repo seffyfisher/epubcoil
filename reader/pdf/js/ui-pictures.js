@@ -2,6 +2,7 @@
 // tools/blender/tray.py, and inked here), lights, papers and boards (photographs of this app: tools/ui), and a book's
 // own cover and spine, stamped by the same dies as the real ones (stamping.js).
 
+import { drawModernCover } from '../../js/modern-cover.js';
 import { bindingKind } from './binding.js';
 import { bookDims } from './book3d.js';
 import { coverArt, spineArt } from './stamping.js';
@@ -99,8 +100,8 @@ async function bound(tex, look, h, cmW, cmH) {
   return c;
 }
 
-function blank(h, aspect) {
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
+function blank(h, aspect, minScale = 1) {
+  const dpr = Math.min(3, Math.max(minScale, window.devicePixelRatio || 1));
   const c = document.createElement('canvas');
   c.height = Math.round(h * dpr);
   c.width = Math.max(1, Math.round(h * aspect * dpr));
@@ -127,6 +128,7 @@ export async function coverPic(app, meta, look, h) {
       return c;
     }
   }
+  if (look.coverMode !== 'cloth') return drawModernCover(blank(h, d.Wc / d.Hc, 2), meta, look);
   return bound(coverArt(meta, look, d.Wc, d.Hc, 1, 26), look, h, d.Wc, d.Hc);
 }
 

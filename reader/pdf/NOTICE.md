@@ -2,7 +2,7 @@
 
 **Folio — Copyright (C) 2026 proclus381**
 
-**Modified by epub.co.il on 24–26 December 2026.** This adapted PDF reader is
+**Modified by epub.co.il on 24–28 December 2026.** This adapted PDF reader is
 free software. You may use, modify and redistribute it under version 3 only of
 the GNU General Public License (SPDX identifier `GPL-3.0-only`). It is supplied
 without warranty, including any implied warranty of merchantability or fitness
@@ -30,6 +30,15 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
   file with the PDF in local storage and backups. The 2D fallback uses the same
   conversion. The [font packs](https://github.com/proclus381/folio/tree/f87dc45aae83b6013b78d2ec3d72425b798b291f/assets/type)
   are the upstream binaries, with each typeface's separate license preserved.
+- On 28 December 2026 we added locally generated cover designs, the shelf and
+  book details previews, and support for embedded EPUB cover images. The original
+  Canvas renderer in [modern-cover.js](../js/modern-cover.js) takes design cues
+  from [Saramago](https://nicksinclair.github.io/saramago/) by Nick Sinclair
+  (geometric tiles), [iaco — tools](https://github.com/antonioiaconesso/iaco-tools)
+  by Antonio Iaconesso (layered print), [Generative Covers](https://github.com/variablestudio/var-17006-generative-covers)
+  by Marcin Ignac and Vladimir Kuchinov (a title band across a generated pattern)
+  and [Pereplet](https://github.com/gurov/pereplet) (author series and guilloché).
+  No code, fonts or artwork from those projects are bundled.
 - The [deployed source](https://github.com/seffyfisher/epubcoil/tree/main/reader/pdf)
   includes this directory and the shared modules in [reader](../). The
   [reader source branch](https://github.com/seffyfisher/epubcoil/tree/feature/reader-v2)

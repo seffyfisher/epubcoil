@@ -5,6 +5,7 @@ import { sectionsOf } from './arrange.js';
 import { fromOf, pageOf, readTo } from './leaves.js';
 import { BINDINGS, bindingKind, defaultBinding, setDefaultBinding } from './binding.js';
 import { GSM_RANGE, PAPER_ORDER, PAPER_TYPES, fullSettings } from './paper.js';
+import { MODERN_STYLES, modernStyle } from '../../js/modern-cover.js';
 import { SPINES } from './stamping.js';
 import * as store from './store.js';
 import { CLOTHS, CLOTH_NAMES } from './textures.js';
@@ -376,7 +377,7 @@ export class PanelUI {
     const body = this.openPanel(
       'details',
       '',
-      `<div class="this-book"><div id="d-cover"></div><div><h1>${esc(meta.title)}</h1>${meta.author ? `<p>${esc(meta.author)}</p>` : ''}</div></div>
+      `<div class="this-book"><div id="d-cover"></div><div><h1>${esc(meta.title)}</h1><p${meta.author ? '' : ' hidden'}>${esc(meta.author)}</p></div></div>
        <div class="goon">${reading ? '' : `<button type="button" class="btn main" data-act="open" aria-label="${go}" title="${go}">${ICON.open}${spread ? nums.name(page) : ''}</button>`}<div class="meter"><i style="width:${read({ ...meta, spread })}%"></i></div><span class="quiet">${reading ? `${nums.name(page)} / ` : ''}${reading ? nums.name(meta.pages) : meta.pages}</span></div>
        <div class="seg" role="tablist" style="margin-top:22px"${reading ? ' hidden' : ''}><button type="button" role="tab" data-tab="reading" aria-label="תוכן עניינים והדגשות" title="תוכן עניינים והדגשות">${ICON.index}</button><button type="button" role="tab" data-tab="book" aria-label="פרטי הספר ועיצוב" title="פרטי הספר ועיצוב">${ICON.book}</button></div>
        <div data-pane="reading">
@@ -392,6 +393,7 @@ export class PanelUI {
            <input id="f-section" value="${esc(meta.section || '')}" dir="auto" placeholder="מדור" aria-label="מדור" autocomplete="off" enterkeyhint="done" list="f-sections"${meta.shelf ? '' : ' hidden'}>
            <datalist id="f-sections">${sectionsOf(app.metas, meta.shelf).map((x) => `<option value="${esc(x)}">`).join('')}</datalist></div></section>
          <section><div class="line"><span>כיוון דפדוף</span><button type="button" class="btn" id="d-rtl-toggle" aria-pressed="${Boolean(meta.rtl)}">${meta.rtl ? 'מימין לשמאל (עברית)' : 'משמאל לימין (LTR)'}</button></div></section>
+         <section><h3>כריכות מעוצבות</h3><div class="covers modern" id="d-modern"></div></section>
          <section><div class="cloths" role="radiogroup" aria-label="צבע כריכה">${this.clothTiles(look)}</div></section>
          <section><div class="kinds" role="radiogroup" aria-label="סוג כריכה">${this.kinds(bindingKind(look), look.cloth)}<button type="button" class="btn" data-act="material-all">החל על כל הספרים</button></div></section>
          <section><div class="covers" id="d-covers"></div></section>
@@ -409,13 +411,10 @@ export class PanelUI {
       if (still()) cover.replaceChildren(c);
     };
     showCover();
-    let made = false;
+    let refreshLooks;
     this.tabs(body, reading ? 'book' : this.detailsTab || 'reading', (t) => {
       if (!reading) this.detailsTab = t;
-      if (t === 'book' && !made) {
-        made = true;
-        this.bookLooks(meta, body, showCover);
-      }
+      if (t === 'book') refreshLooks ??= this.bookLooks(meta, body, showCover);
     });
 
     if (!reading)
@@ -460,6 +459,9 @@ export class PanelUI {
       meta.author = a;
       app.updateMeta(meta, { retexture: true });
       q('h1').textContent = meta.title;
+      q('.this-book p').textContent = a;
+      q('.this-book p').hidden = !a;
+      refreshLooks?.();
       showCover();
       this.syncName();
     };
@@ -516,13 +518,27 @@ export class PanelUI {
     const app = this.app;
     const q = (sel) => body.querySelector(sel);
     const box = q('#d-covers');
+    const modern = q('#d-modern');
     let turn = 0;
     // its covers (the PDF's first page, a stamped one, a picture of yours), and its spine in the three ways there are
     const covers = async () => {
       const t = ++turn;
       const { look } = meta;
+      const current = modernStyle(meta, look);
+      const choices = await Promise.all(MODERN_STYLES.map(async ([key, label]) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.style = key;
+        b.setAttribute('aria-pressed', look.coverMode === 'modern' && key === current);
+        nameIt(b, label);
+        const art = await coverPic(app, meta, { ...look, coverMode: 'modern', coverStyle: key }, 104);
+        art.removeAttribute('style'); // the grid fits the preview to the current panel width
+        b.append(art);
+        return b;
+      }));
       const pics = [];
-      for (const [mode, name] of [['image', 'העמוד הראשון של ה־PDF'], ['cloth', 'הטבעה']]) pics.push([`data-cover="${mode}"`, name, look.coverMode === mode, await coverPic(app, meta, { ...look, coverMode: mode }, 104)]);
+      const imageName = meta.embeddedCover ? 'הכריכה המקורית' : 'העמוד הראשון של ה־PDF';
+      for (const [mode, name] of [['image', imageName], ['cloth', 'הטבעה']]) pics.push([`data-cover="${mode}"`, name, look.coverMode === mode, await coverPic(app, meta, { ...look, coverMode: mode }, 104)]);
       const own = await store.getOwnCover(meta.id).catch(() => null);
       const place = document.createElement('span');
       if (own) place.append(await coverPic(app, meta, { ...look, coverMode: 'own' }, 104));
@@ -531,6 +547,9 @@ export class PanelUI {
       pics.push([`data-cover="own" class="own${own ? '' : ' empty'}"`, 'תמונה אישית לכריכה', look.coverMode === 'own', place]);
       for (const s of SPINES) pics.push([`data-spine="${s.key}"`, s.label, look.spineStyle === s.key, await spinePic(app, meta, { ...look, spineStyle: s.key }, 104)]);
       if (t !== turn || this.panelMode !== 'details' || !document.contains(box)) return;
+      const focused = modern.contains(document.activeElement) && document.activeElement.dataset.style;
+      modern.replaceChildren(...choices);
+      if (focused) choices.find(b => b.dataset.style === focused)?.focus({ preventScroll: true });
       box.replaceChildren(
         ...pics.flatMap(([attr, name, on, pic], i) => {
           const b = document.createElement('div');
@@ -551,6 +570,10 @@ export class PanelUI {
       covers();
       showCover();
     };
+    modern.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b) change({ coverMode: 'modern', coverStyle: b.dataset.style });
+    });
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       // (yours, for the first time or once more: which picture?)
@@ -601,6 +624,7 @@ export class PanelUI {
       this.mountPaperEditor(q('#pe-book'), app.libraryPaper, own);
       back.hidden = true;
     });
+    return covers;
   }
 
   onOutline() {

@@ -126,7 +126,8 @@ class App {
       document.fonts.load('400 40px "Folio Display"'),
       document.fonts.load('italic 400 40px "Folio Display"'),
       document.fonts.load('400 40px "Frank Ruhl Libre"'),
-      document.fonts.load('700 40px "Frank Ruhl Libre"'),
+      document.fonts.load('700 40px "Frank Ruhl Libre"', 'Aaאב'),
+      document.fonts.load('700 40px "Assistant"', 'Aaאב'),
       document.fonts.load('400 20px "Assistant"'),
     ]).catch(() => {});
     await retryFailedFonts();
@@ -313,7 +314,18 @@ class App {
     if (retype.length) store.putBooks(retype).catch((e) => console.warn('retype', e));
     this.marks = await store.countMarks().catch(() => new Map());
     const laid = [];
-    for (const m of this.metas) if (await this.lay(m)) laid.push(m);
+    for (const m of this.metas) {
+      // Legacy records did not distinguish an automatic stamp from a manual one.
+      // Upgrade only a match for the old defaults, keeping edited bindings and all pictures.
+      const look = m.look;
+      let upgraded = false;
+      if (look?.coverMode === 'cloth' && !look.coverPicked && !(m.cut > 1)) {
+        const initial = chooseLook(m.id, m.title);
+        upgraded = ['cloth', 'material', 'motif', 'spineStyle', 'accent', 'ink'].every(k => initial[k] === look[k]);
+        if (upgraded) look.coverMode = 'modern';
+      }
+      if (await this.lay(m) || upgraded) laid.push(m);
+    }
     if (laid.length) store.putBooks(laid).catch((e) => console.warn('lay', e));
     if (reconcileShelves(this.shelves, this.metas)) saveShelves(this.shelves);
     if (!selectId) {
@@ -891,6 +903,7 @@ class App {
     const e = this.shelf.all.get(meta.id);
     if (e) e.look = look;
     if (patch.coverMode) {
+      if (patch.coverMode === 'cloth') look.coverPicked = true;
       if (meta.coverV !== COVER_V && meta.cut !== 1) delete meta.cut; // (a page of print, perhaps: to be looked at)
       meta.coverV = COVER_V;
       this.recover(meta);
