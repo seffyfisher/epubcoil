@@ -1,3 +1,4 @@
+import { loadCoverFonts } from './cover-fonts.js';
 import { drawModernCover } from './modern-cover.js';
 import { STRINGS, escapeHTML } from './he.js';
 import {
@@ -168,8 +169,7 @@ async function renderSavedPdfList() {
   }
 
   if (books.some(b => b.look?.coverMode === 'modern')) {
-    await Promise.all(['Assistant', 'Frank Ruhl Libre'].map(face =>
-      document.fonts.load(`700 40px "${face}"`, 'Aaאב').catch(() => {})));
+    await loadCoverFonts();
   }
   container.innerHTML = '';
   for (const b of books) {

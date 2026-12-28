@@ -1,5 +1,6 @@
 // Folio — app bootstrap: renderer, scene, lights, camera framing, input routing, library state.
 
+import { loadCoverFonts } from '../../js/cover-fonts.js';
 import * as THREE from 'three';
 import { Shelf, SHELF_Z } from './shelf.js';
 import { Reader } from './reader.js';
@@ -120,6 +121,7 @@ class App {
   async init() {
     // canvas text needs the faces loaded before any spine / cover is drawn
     await Promise.all([
+      loadCoverFonts(),
       document.fonts.load('400 40px "Folio Serif"'),
       document.fonts.load('italic 400 40px "Folio Serif"'),
       document.fonts.load('400 40px "Folio Caps"'),

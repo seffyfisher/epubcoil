@@ -4,10 +4,12 @@ import { fileURLToPath } from 'node:url';
 test.use({ reducedMotion: 'reduce' });
 test.setTimeout(150000);
 
-test('coverless books have four repeatable styles with an author series and readable RTL lines', async ({ page }) => {
+test('coverless books have 32 repeatable styles with an author series and readable RTL lines', async ({ page }) => {
   await page.goto('/reader/');
   const result = await page.evaluate(async () => {
     const { drawModernCover, modernStyle, MODERN_STYLES } = await import('./js/modern-cover.js');
+    const { loadCoverFonts } = await import('./js/cover-fonts.js');
+    const faces = await loadCoverFonts();
     const canvas = document.createElement('canvas');
     const x = canvas.getContext('2d');
     const labels = [];
@@ -17,11 +19,11 @@ test('coverless books have four repeatable styles with an author series and read
       write(text, ...args);
     };
     const meta = { title: 'סיפור פשוט 1945', author: 'מיכל לוי', pages: 72 };
-    const render = (id, coverStyle) => {
-      drawModernCover(canvas, { ...meta, id, look: { coverStyle } });
+    const render = (id, coverStyle, coverVariant = 0) => {
+      drawModernCover(canvas, { ...meta, id, look: { coverStyle, coverVariant, coverPalette: 0 } });
       return canvas.toDataURL();
     };
-    let stable = true;
+    let stable = true, varies = true;
     const counts = [];
     for (const [w, h] of [[200, 300], [150, 356], [360, 180]]) {
       canvas.width = w;
@@ -29,17 +31,18 @@ test('coverless books have four repeatable styles with an author series and read
       counts.push(new Set(MODERN_STYLES.map(([style]) => {
         const image = render('old', style);
         stable &&= image === render('new', style);
+        varies &&= image !== render('old', style, 1);
         return image;
       })).size);
     }
     return {
-      stable, counts,
+      stable, varies, counts, loaded: faces.every(f => f.status === 'fulfilled'),
       sameSeries: modernStyle(meta) === modernStyle({ title: 'Another volume', author: 'לוי, מיכל' }),
       hebrew: labels.some(([s, dir]) => s.includes('סיפור') && dir === 'rtl'),
       numerals: labels.some(([s]) => s.includes('1945')),
     };
   });
-  expect(result).toEqual({ stable: true, counts: [4, 4, 4], sameSeries: true, hebrew: true, numerals: true });
+  expect(result).toEqual({ stable: true, varies: true, loaded: true, counts: [32, 32, 32], sameSeries: true, hebrew: true, numerals: true });
 });
 
 test('the shelf keeps page one, cover preferences and offline artwork across a reload', async ({ page, context }) => {
@@ -64,7 +67,7 @@ test('the shelf keeps page one, cover preferences and offline artwork across a r
     await page.locator('[data-tab="book"]').click();
     const modern = page.locator('#d-modern');
     await expect(modern.locator('button[aria-pressed="true"]')).toHaveCount(1);
-    await expect(modern.locator('button canvas')).toHaveCount(4);
+    await expect(modern.locator('button canvas')).toHaveCount(8);
     await page.locator('[data-cover="cloth"]').click();
     await expect(page.locator('[data-cover="cloth"]')).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
@@ -72,11 +75,34 @@ test('the shelf keeps page one, cover preferences and offline artwork across a r
     expect((await look()).coverMode).toBe('cloth');
     await page.locator('#details-btn').click();
     await page.locator('[data-tab="book"]').click();
+    await page.locator('#d-family').selectOption('2');
+    await expect(modern.locator('[data-style="cat"]')).toBeVisible();
+    await page.locator('#d-font').selectOption('karantina');
+    await page.locator('#d-palette').selectOption('17');
+    await page.locator('#d-next').click();
+    expect((await look()).coverMode).toBe('cloth');
+    await page.locator('#d-saved').click();
+    await expect(page.locator('#d-palette')).toHaveValue('-1');
+    await page.locator('#d-family').selectOption('0');
+    await page.locator('#d-font').selectOption('solitreo');
+    await page.locator('#d-byline').selectOption('bellefair');
+    await page.locator('#d-palette').selectOption('0');
+    await page.locator('#d-next').click();
     await modern.locator('[data-style="waves"]').click();
     await expect(modern.locator('[data-style="waves"]')).toHaveAttribute('aria-pressed', 'true');
+    const opened = context.waitForEvent('page');
+    await page.locator('#d-studio').click();
+    const studio = await opened;
+    await expect(studio.locator('#download')).toBeEnabled({ timeout: 15000 });
+    await expect(studio.locator('#font')).toHaveValue('solitreo');
+    await expect(studio.locator('#byline')).toHaveValue('bellefair');
+    await expect(studio.locator('#palette-name')).toHaveText('דפוס');
+    await expect(studio.locator('#name')).toHaveText('גלים');
+    await expect(studio.locator('#version')).toHaveText('גרסה 2');
+    await studio.close();
     await page.reload();
     await page.waitForFunction(() => window.__folioApp?.shelf?.entries[0]?.coverState === 'ready');
-    expect(await look()).toMatchObject({ coverMode: 'modern', coverStyle: 'waves' });
+    expect(await look()).toMatchObject({ coverMode: 'modern', coverStyle: 'waves', coverFont: 'solitreo', coverAuthorFont: 'bellefair', coverPalette: 0, coverVariant: 1 });
     expect(await page.evaluate(() => window.__folioApp.shelf.entries[0].d.from)).toBe(1);
   } finally {
     await context.setOffline(false);

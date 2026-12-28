@@ -39,6 +39,11 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
   by Marcin Ignac and Vladimir Kuchinov (a title band across a generated pattern)
   and [Pereplet](https://github.com/gurov/pereplet) (author series and guilloché).
   No code, fonts or artwork from those projects are bundled.
+  Additional original illustrations in [cover-illustrations.js](../js/cover-illustrations.js)
+  use the same generator as the standalone designer in [cover-studio.html](cover-studio.html).
+  The 16 display fonts listed in [cover-fonts.js](../js/cover-fonts.js) are
+  served locally under the SIL Open Font License. The individual licenses and
+  copyright notices are included alongside the fonts in [reader/fonts](../fonts/).
 - The [deployed source](https://github.com/seffyfisher/epubcoil/tree/main/reader/pdf)
   includes this directory and the shared modules in [reader](../). The
   [reader source branch](https://github.com/seffyfisher/epubcoil/tree/feature/reader-v2)

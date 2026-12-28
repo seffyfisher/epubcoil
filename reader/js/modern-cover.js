@@ -2,29 +2,84 @@
 // Work in print coordinates so even a thumbnail gets the same line breaks and pattern.
 import { hash01, rng } from './random.js';
 
-export const MODERN_STYLES = [
-  ['mosaic', 'פסיפס'],
-  ['letter', 'אותיות דפוס'],
-  ['waves', 'גלים'],
-  ['orbit', 'מסלולים'],
-];
+import { displayFont } from './cover-fonts.js';
+import { illustrate } from './cover-illustrations.js';
 
-// Paper, dark ink, spot colour and second ink. Each row pairs with two of the shelf's bindings.
-const PALETTES = [
-  { cloth: ['#7c1d25', '#b23a2e'], inks: ['#fff1d6', '#201c26', '#ef4026', '#2d51bd'] },
-  { cloth: ['#571f30', '#4a3560'], inks: ['#f8dfcf', '#38172c', '#cf2355', '#f39732'] },
-  { cloth: ['#1d2f52', '#2d5a8a'], inks: ['#f4edda', '#112448', '#224dc3', '#ff5937'] },
-  { cloth: ['#567a8c', '#1f4a3d'], inks: ['#f4f4da', '#102f34', '#018579', '#ff6243'] },
-  { cloth: ['#5f6b3a', '#93a08c'], inks: ['#f3edcf', '#192d24', '#49804a', '#f5aa29'] },
-  { cloth: ['#c79b3b', '#b68a5c'], inks: ['#fff3d5', '#30203a', '#ec6028', '#ffbd24'] },
-  { cloth: ['#6a4530', '#d8cfbc'], inks: ['#f7e9d6', '#342127', '#bd402f', '#26948b'] },
-  { cloth: ['#8b8780', '#29292c'], inks: ['#fcf4dd', '#181a23', '#3633a7', '#fb635a'] },
+// Each row describes a plate, its label, title placement and default typeface.
+export const COVER_GROUPS = [
+  ['גרפיקה', [
+    ['mosaic', 'פסיפס', 'bottom', 'assistant'],
+    ['letter', 'אות דפוס', 'top', 'heebo'],
+    ['waves', 'גלים', 'band', 'assistant'],
+    ['orbit', 'מסלולים', 'frame', 'frank-ruhl-libre'],
+    ['balance', 'שיווי משקל', 'bottom', 'secularone'],
+    ['dots', 'רשת נקודות', 'label', 'miriamlibre'],
+    ['shards', 'רסיסים', 'top', 'karantina'],
+    ['weave', 'שתי וערב', 'label', 'suezone'],
+  ]],
+  ['נופים', [
+    ['summits', 'פסגות', 'sky', 'suezone'],
+    ['tide', 'שעת שקיעה', 'sky', 'david-libre'],
+    ['forest', 'יער', 'sky', 'secularone'],
+    ['dunes', 'דיונות', 'night', 'bellefair'],
+    ['city', 'עיר בלילה', 'night', 'karantina'],
+    ['sunrise', 'זריחה', 'bottom', 'heebo'],
+    ['saturn', 'שבתאי', 'frame', 'rubiklines'],
+    ['beacon', 'מגדלור', 'night', 'frank-ruhl-libre'],
+  ]],
+  ['טבע', [
+    ['sprig', 'ענף', 'center', 'gveretlevin'],
+    ['blossom', 'פריחה', 'night', 'fredoka'],
+    ['citrus', 'הדרים', 'top', 'solitreo'],
+    ['bird', 'טוקן', 'center', 'fredoka'],
+    ['seeds', 'חמנייה', 'frame', 'noto-serif-hebrew'],
+    ['cat', 'חתול', 'center', 'rubikbubbles'],
+    ['butterfly', 'פרפר', 'center', 'amaticsc'],
+    ['fish', 'להקה', 'night', 'miriamlibre'],
+  ]],
+  ['דפוסים', [
+    ['fan', 'מניפות', 'label', 'noto-serif-hebrew'],
+    ['maze', 'מבוך', 'band', 'secularone'],
+    ['op', 'אשליה', 'label', 'karantina'],
+    ['arcade', 'קשתות', 'sky', 'bellefair'],
+    ['contour', 'קווי גובה', 'label', 'heebo'],
+    ['marble', 'שיש', 'label', 'david-libre'],
+    ['record', 'תקליט', 'bottom', 'miriamlibre'],
+    ['signal', 'תדר', 'frame', 'rubiklines'],
+  ]],
+];
+export const MODERN_STYLES = COVER_GROUPS.flatMap(([, styles]) => styles);
+
+// Paper, dark ink and two spot colours. The original eight also pair with bindings.
+export const PALETTES = [
+  { name: 'דפוס', cloth: ['#7c1d25', '#b23a2e'], inks: ['#fff1d6', '#201c26', '#ef4026', '#2d51bd'] },
+  { name: 'פטל', cloth: ['#571f30', '#4a3560'], inks: ['#f8dfcf', '#38172c', '#cf2355', '#f39732'] },
+  { name: 'אוקיינוס', cloth: ['#1d2f52', '#2d5a8a'], inks: ['#f4edda', '#112448', '#224dc3', '#ff5937'] },
+  { name: 'טורקיז', cloth: ['#567a8c', '#1f4a3d'], inks: ['#f4f4da', '#102f34', '#018579', '#ff6243'] },
+  { name: 'חורש', cloth: ['#5f6b3a', '#93a08c'], inks: ['#f3edcf', '#192d24', '#49804a', '#f5aa29'] },
+  { name: 'מנגו', cloth: ['#c79b3b', '#b68a5c'], inks: ['#fff3d5', '#30203a', '#ec6028', '#ffbd24'] },
+  { name: 'חמרה', cloth: ['#6a4530', '#d8cfbc'], inks: ['#f7e9d6', '#342127', '#bd402f', '#26948b'] },
+  { name: 'אינדיגו', cloth: ['#8b8780', '#29292c'], inks: ['#fcf4dd', '#181a23', '#3633a7', '#fb635a'] },
+  { name: 'סחלב', inks: ['#fceaff', '#301646', '#a849cc', '#f881a9'] },
+  { name: 'מנטה', inks: ['#defbe8', '#0a3939', '#11ad8b', '#f29332'] },
+  { name: 'קפה', inks: ['#f8e6ca', '#331d13', '#965437', '#d69957'] },
+  { name: 'לימון', inks: ['#fffbd6', '#101d20', '#f5be00', '#16a59f'] },
+  { name: 'שזיף', inks: ['#f4e5f6', '#401631', '#883568', '#f49c69'] },
+  { name: 'דובדבן', inks: ['#ffdfdd', '#3a0d1f', '#e52240', '#eb8964'] },
+  { name: 'קרחון', inks: ['#e4f4ff', '#112433', '#3382db', '#7dd7e2'] },
+  { name: 'דיו', inks: ['#faf8f4', '#151515', '#686868', '#b8b7b0'] },
+  { name: 'אגם', inks: ['#e1f4f3', '#122042', '#20747f', '#e59c58'] },
+  { name: 'ניאון', inks: ['#faf4ff', '#211536', '#f23587', '#bbe727'] },
+  { name: 'מנדרינה', inks: ['#fff0df', '#1e2029', '#ff6320', '#7871e0'] },
+  { name: 'אזוב', inks: ['#eeefd2', '#29331b', '#789c34', '#b77538'] },
+  { name: 'לוונדר', inks: ['#ede9ff', '#2c1f5b', '#6652ca', '#f2a940'] },
+  { name: 'ורד', inks: ['#ffe7ec', '#4a1929', '#bf2543', '#419579'] },
+  { name: 'אלמוג', inks: ['#fff2e2', '#192745', '#ef5850', '#26bec4'] },
+  { name: 'חצות', inks: ['#fff9e7', '#131f36', '#3466a4', '#d7a856'] },
 ];
 const clean = value => String(value || '').slice(0, 1024).replace(/[_\s]+/g, ' ').trim().normalize();
 const rtl = text => /[\p{Script=Hebrew}\p{Script=Arabic}]/u.test(text.match(/\p{L}/u)?.[0] || '');
 const TAU = Math.PI * 2;
-const SANS = '700 100px "Assistant", Arial, sans-serif';
-const SERIF = '700 100px "Frank Ruhl Libre", Georgia, serif';
 
 export function modernStyle(meta, look = meta.look) {
   if (MODERN_STYLES.some(([key]) => look?.coverStyle === key)) return look.coverStyle;
@@ -79,12 +134,12 @@ function mosaic(x, w, h, inks, random) {
 }
 
 // A large initial printed in two passes with a displaced, screened second plate.
-function letter(x, w, h, [paper, ink, spot, second], random, title) {
+function letter(x, w, h, [paper, ink, spot, second], random, title, pages, font) {
   const glyph = (title.match(/[\p{L}\p{N}]/u)?.[0] || '✳').toUpperCase();
   x.fillStyle = spot;
   x.fillRect(0, 0, w, h);
   x.save();
-  x.font = SANS;
+  x.font = font;
   x.textAlign = 'left';
   const m = x.measureText(glyph);
   const scale = Math.min(w * 0.77 / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight || 70),
@@ -209,46 +264,61 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   const title = clean(meta.title) || clean(meta.fileName) || 'Untitled';
   const author = clean(meta.author);
   const style = modernStyle(meta, look);
-  const random = rng(hash01(title + '|' + author, meta.pages || 0));
-  const palette = PALETTES.find(p => p.cloth.includes(look?.cloth)) || PALETTES[Math.floor(hash01(title) * PALETTES.length)];
-  const inks = palette.inks;
+  const [, , layout, defaultFont] = MODERN_STYLES.find(([key]) => key === style);
+  const font = displayFont(look?.coverFont || defaultFont);
+  const version = Number.isSafeInteger(look?.coverVariant) && look.coverVariant > 0 ? look.coverVariant : 0;
+  const seed = title + '|' + author + (version ? '|' + version : '');
+  const random = rng(hash01(seed, meta.pages || 0));
+  const manual = Number.isInteger(look?.coverPalette) && PALETTES[look.coverPalette];
+  const binding = !version && designs[style] && PALETTES.find(p => p.cloth?.includes(look?.cloth));
+  const { inks } = manual || binding || PALETTES[Math.floor(hash01(seed + style) * PALETTES.length)];
   const [paper, ink] = inks;
-  const dark = style === 'orbit';
-  const band = style === 'waves';
+  const dark = layout === 'frame' || layout === 'night';
+  const band = layout === 'band' || layout === 'label';
+  const above = ['top', 'sky', 'night'].includes(layout) || (layout === 'center' && version % 2);
+  const centered = dark || ['sky', 'center', 'label'].includes(layout) || version % 3 === 1;
   const x = canvas.getContext('2d', { willReadFrequently: true });
   const w = 600, h = w * canvas.height / canvas.width;
   const wide = w > h * 1.05;
   const unit = wide ? Math.min(w * 0.55, h) : w;
   const margin = unit * (dark ? 0.1 : 0.077);
-  const panelW = wide ? w * 0.54 : w;
+  const label = !wide && layout === 'label';
+  const panelW = wide ? w * 0.54 : label ? w * 0.8 : w;
   const room = panelW - 2 * margin;
   const reverse = rtl(title);
   x.save();
   x.scale(canvas.width / w, canvas.height / h);
   x.fillStyle = dark ? ink : paper;
   x.fillRect(0, 0, w, h);
-  const by = author && fit(x, author, SANS, room, unit * 0.14, unit * 0.056, 2);
+  const by = author && fit(x, author, displayFont(look?.coverAuthorFont), room, unit * 0.14, unit * 0.056, 2);
   const byH = by ? (by.lines.length * by.size * 1.12 + unit * 0.068) : 0;
-  const main = fit(x, title, dark ? SERIF : SANS, room,
+  const main = fit(x, title, font, room,
     (wide ? h : h * 0.61) - margin * 2 - byH, unit * (dark ? 0.121 : 0.145), 5);
   const textH = main.size * main.lines.length * 1.12 + byH;
   const panelH = wide ? h : Math.max(textH + 2 * margin, Math.min(0.38 * h, 0.57 * w));
-  const left = wide && reverse ? w - panelW : 0;
-  const top = wide || style === 'letter' ? 0 : band ? (h - panelH) / 2 : h - panelH;
+  const left = wide && reverse ? w - panelW : label ? (w - panelW) / 2 : 0;
+  const top = wide || above ? 0 : band ? (h - panelH) / 2 : h - panelH;
   const artH = wide || band ? h : h - panelH;
   const artW = wide ? w - panelW : w;
   x.save();
-  x.translate(wide && !reverse ? panelW : 0, !wide && style === 'letter' ? panelH : 0);
+  x.translate(wide && !reverse ? panelW : 0, !wide && above ? panelH : 0);
   x.beginPath();
   x.rect(0, 0, artW, artH);
   x.clip();
-  designs[style](x, artW, artH, inks, random, title, meta.pages || 0);
+  if (designs[style]) designs[style](x, artW, artH, inks, random, title, meta.pages || 0, font);
+  else illustrate(x, artW, artH, inks, random, style);
   x.restore();
 
   x.fillStyle = dark ? ink : paper;
   x.fillRect(left, top, panelW, panelH);
   x.fillStyle = dark ? paper : ink;
-  if (dark) {
+  if (label) {
+    const d = unit * 0.017;
+    x.strokeStyle = ink;
+    x.lineWidth = unit * 0.004;
+    x.strokeRect(left + d, top + d, panelW - 2 * d, panelH - 2 * d);
+  }
+  if (layout === 'frame') {
     x.strokeStyle = paper;
     x.lineWidth = unit * 0.003;
     const d = unit * 0.045;
@@ -258,8 +328,8 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   const put = ({ lines, size, font }, text) => {
     x.font = font;
     x.direction = rtl(text) ? 'rtl' : 'ltr';
-    x.textAlign = dark ? 'center' : reverse ? 'right' : 'left';
-    const anchor = left + (dark ? panelW / 2 : reverse ? panelW - margin : margin);
+    x.textAlign = centered ? 'center' : reverse ? 'right' : 'left';
+    const anchor = left + (centered ? panelW / 2 : reverse ? panelW - margin : margin);
     for (const line of lines) {
       x.save();
       x.translate(anchor, y + size * 0.9);
@@ -271,7 +341,7 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   };
   put(main, title);
   if (by) {
-    const rule = dark ? unit * 0.12 : room;
+    const rule = centered ? unit * 0.12 : room;
     x.fillRect(left + (panelW - rule) / 2, y + unit * 0.034, rule, unit * 0.004);
     y += unit * 0.068;
     put(by, author);
