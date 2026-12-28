@@ -7,6 +7,7 @@
 <title>סטודיו לכריכות · epub.co.il</title>
 <style>
 * { box-sizing: border-box }
+[hidden] { display: none !important }
 :root {
   --ink: #25251f; --muted: #69695e; --line: #deded5; --sheet: #fdfcf8;
   --accent: #c13b22; --pad: clamp(18px, 2.25vw, 44px);
@@ -52,16 +53,33 @@ input, .fields select {
 #inks [aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 3px }
 #inks button:hover,#inks button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
 #inks button:first-child { background: #ebeae3; font-size: 14px }
-#preview { background: radial-gradient(ellipse at 52% 38%,#f1efe7 0%,#e9e6dc 85%); display: grid; grid-template-rows: auto 1fr auto; padding: 26px var(--pad) 32px; min-width: 0 }
+#preview { background: radial-gradient(ellipse at 52% 38%,#f1efe7 0%,#e9e6dc 85%); display: grid; grid-template-rows: auto auto 1fr auto; padding: 26px var(--pad) 32px; min-width: 0 }
 #name { font-size: 18px }
 #version { color: var(--muted); font-size: 15px }
-#stage { display: grid; place-items: center; padding-block: 24px 44px }
+#stage { display: grid; place-items: center; padding-block: 18px 32px }
 .jacket {
-  width: min(88%, 460px, max(265px, calc((100dvh - 300px) * .66667)));
+  --max-h: clamp(290px, calc(100dvh - 346px), 760px);
+  width: min(96%, calc(var(--max-h) * var(--ratio, .66667)));
   position: relative; box-shadow: 1px 2px 1px #24190836,0 5px 7px #31230826, -5px 24px 30px -8px #34230840;
 }
 .jacket:after { content: ""; pointer-events: none; position: absolute; inset: 0; background: linear-gradient(to left,#0003, #fff1 .6%, #0001 1.2%, transparent 2.2%, #0002 3.4%,#fff2 4%,transparent 5.5%) }
 canvas { display: block; width: 100%; height: auto }
+#stage:not([data-view=front]) .jacket:after { display: none }
+#stage[data-edge=left] .jacket:after { transform: scaleX(-1) }
+#sides { display: flex; justify-self: center; margin-top: 14px; padding: 3px; border-radius: 10px; background: #dcd9cf }
+#sides button { font-size: 15px; padding: 7px clamp(6px,.8vw,15px); border-radius: 8px; color: #545248 }
+#sides button[aria-pressed=true] { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 4px #45301723 }
+#cloths { display: grid; grid-template-columns: repeat(8,1fr); gap: 9px; margin-block: 17px }
+#cloths button { border-radius: 5px; aspect-ratio: .85 }
+#cloths [aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 3px }
+.fields.pair { grid-template-columns: 1fr 1fr }
+.fields.pair label { grid-column: auto; min-width: 0 }
+.fields.pair select { padding-inline: 7px; font-size: 16px }
+#binding { margin-top: 18px }
+#linked { margin-top: 17px }
+#apply { width: 100%; border-radius: 8px; background: var(--accent); color: white; min-height: 43px }
+#apply:hover { background: var(--ink) }
+#status { display: block; color: var(--muted); margin-top: 6px; line-height: 1.25 }
 .step { justify-content: center; gap: 10px }
 #previous { width: 44px; height: 44px; border-radius: 9px; border: 1px solid #bab8ae; display: grid; place-items: center }
 #shuffle { display: flex; align-items: center; gap: 7px; min-height: 44px; padding-inline: 7px }
@@ -93,7 +111,7 @@ canvas { display: block; width: 100%; height: auto }
   #groups { justify-content: flex-start; gap: 10px }
   #groups button { padding-inline: 10px }
   #styles { grid-template-columns: repeat(5,1fr) }
-  .jacket { width: min(85%,300px) }
+  .jacket { --max-h: 480px }
   .brand small { display: none }
 }
 @media (max-width: 650px) {
@@ -109,7 +127,7 @@ canvas { display: block; width: 100%; height: auto }
   main { display: flex; flex-direction: column }
   #preview { order: -1; padding: 13px var(--pad) 15px }
   #stage { padding-block: 9px 24px }
-  .jacket { width: min(48vw, 24dvh) }
+  .jacket { --max-h: min(72vw, 36dvh) }
   .settings { padding-block: 16px 20px; border-bottom: 1px solid var(--line) }
   .fields { grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 7px }
   .fields label { min-width: 0 }
@@ -158,17 +176,40 @@ canvas { display: block; width: 100%; height: auto }
       </div>
       <label>גופן שם המחבר<select id="byline"><option value="">ברירת מחדל</option></select></label>
     </div>
-    <div class="paints">
+    <div id="linked" hidden>
+      <button id="apply">שמירת העיצוב לספר</button>
+      <small id="status" role="status">העיצוב יישמר בספר הפתוח בקורא. פרטי הספר יישארו כפי שהם.</small>
+    </div>
+    <div class="fields pair">
+      <label>שדרה<select id="spine"></select></label>
+      <label>גב הספר<select id="back"></select></label>
+    </div>
+    <div class="fields">
+      <label>כיוון הכריכה<select id="direction"><option value="rtl">עברית · שדרה מימין</option><option value="ltr">לועזית · שדרה משמאל</option></select></label>
+    </div>
+    <div class="paints" id="binding" hidden>
+      <div class="row"><h2>הטבעה קלאסית</h2><span id="cloth-name"></span></div>
+      <div id="cloths" role="group" aria-label="צבע כריכה"></div>
+      <div class="fields pair">
+        <label>חומר<select id="material"><option value="cloth">בד</option><option value="leather">עור</option></select></label>
+        <label>צבע הטבעה<select id="foil"></select></label>
+      </div>
+    </div>
+    <div class="paints" id="modern-inks">
       <div class="row"><h2>צבעי הדפסה</h2><span id="palette-name"></span></div>
       <div id="inks" role="group" aria-label="פלטת צבעים"></div>
     </div>
   </section>
   <section id="preview" aria-label="תצוגה מקדימה">
     <div class="lead" aria-live="polite"><strong id="name"></strong><span id="version"></span></div>
+    <div id="sides" role="group" aria-label="צד לתצוגה ולהורדה">
+      <button data-side="front">חזית</button><button data-side="spine">שדרה</button>
+      <button data-side="back">גב</button><button data-side="wrap">מעטפת מלאה</button>
+    </div>
     <div id="stage"><div class="jacket"><canvas id="cover" width="800" height="1200" role="img"></canvas></div></div>
     <div class="step">
       <button id="previous" aria-label="גרסה קודמת" title="גרסה קודמת" disabled><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
-      <button id="next">עוד גרסה<svg viewBox="0 0 24 24"><path d="M5 8a8 8 0 1 1-1 6M5 3v5h5"/></svg></button>
+      <button id="next"><span>עוד גרסה</span><svg viewBox="0 0 24 24"><path d="M5 8a8 8 0 1 1-1 6M5 3v5h5"/></svg></button>
       <button id="shuffle"><svg viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-4-4 4 4-4 4M3 18h2c2 0 3-1 5-3m4-6c1-2 3-3 5-3h2m-4-4 4 4-4 4"/></svg>הפתעה</button>
     </div>
   </section>
