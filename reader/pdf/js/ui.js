@@ -2,6 +2,7 @@
 // panel with every book, one book, a shelf or the settings (ui-panel.js), an open book's search, contents and notes
 // (ui-book.js). Its pictures: ui-pictures.js.
 
+import { initReading, showProgress, syncWake } from './ui-reading.js';
 import { ICON, setIcon, nameIt } from './icons.js';
 import { clamp } from './anim.js';
 import { pageOf } from './leaves.js';
@@ -19,6 +20,7 @@ const POPS = { 'add-menu': 'add-btn', 'arrange-pop': 'sort-btn', 'light-pop': 'l
 export class UI {
   constructor(app) {
     this.app = app;
+    initReading(this);
     this.body = document.body;
     this.panel = $('panel');
     this.panelBody = $('panel-body');
@@ -220,6 +222,7 @@ export class UI {
   // tip stays in view at the foot of the page; a tap on it brings back the tray.
   setReading(on) {
     this.body.dataset.mode = on ? 'reading' : 'shelf';
+    syncWake(this);
     this.reference.setBook(on ? this.app.reader : null);
     if (!on) delete this.body.dataset.tool;
     this.closePopovers();
@@ -279,6 +282,7 @@ export class UI {
     const name = (n) => (n ? this.app.reader.pageName(n) : '');
     const firstP = s.rtl ? (right ?? left) : (left ?? right);
     const secondP = s.rtl ? (right && left ? left : null) : (left && right ? right : null);
+    showProgress(this, firstP, secondP);
     $('rb-left').textContent = name(firstP);
     $('rb-right').textContent = secondP ? name(secondP) : '';
     $('rb-pages').querySelector('i').hidden = !(firstP && secondP);

@@ -1,5 +1,7 @@
 // The panel: every book, one book, one of your shelves, the settings. What a book is made of is shown as swatches of the
 // real thing and as this very book's covers and spines.
+import { mountReading, upgradeLayout } from './ui-reading.js';
+import { canTypeset } from './reading-options.js';
 import { ICON, nameIt } from './icons.js';
 import { sectionsOf } from './arrange.js';
 import { fromOf, pageOf, readTo } from './leaves.js';
@@ -241,12 +243,12 @@ export class PanelUI {
   }
 
   // ------------------------------------------------------------------ settings
-  openSettings(tab = 'app') {
+  openSettings(tab = this.reading && canTypeset(this.app.reader.meta) ? 'reading' : 'app') {
     const app = this.app;
     const body = this.openPanel(
       'settings',
       'הגדרות',
-      `<div class="seg" role="tablist"><button type="button" role="tab" data-tab="app" aria-label="הגדרות">${ICON.settings}</button><button type="button" role="tab" data-tab="help" aria-label="עזרה">${ICON.help}</button><button type="button" role="tab" data-tab="license">רישיון</button></div>
+      `<div class="seg" role="tablist"><button type="button" role="tab" data-tab="app" aria-label="הגדרות">${ICON.settings}</button><button type="button" role="tab" data-tab="reading">קריאה</button><button type="button" role="tab" data-tab="help" aria-label="עזרה">${ICON.help}</button><button type="button" role="tab" data-tab="license">רישיון</button></div>
        <div data-pane="app">
          <section><h3>סוג נייר</h3><div id="pe-lib"></div></section>
          <section><div class="line"><span>בלאי טבעי בקריאה</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="הספרים מתיישנים בהדרגה עם הקריאה"></button></div>
@@ -257,9 +259,11 @@ export class PanelUI {
          <section><h3>כריכת ספרים חדשים</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="כריכה לספרים חדשים">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
          <section><div class="line"><span>אחסון במכשיר</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>גיבוי</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="שמירת גיבוי בקובץ אחד" title="שמירת גיבוי בקובץ אחד"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="שחזור מגיבוי" title="שחזור מגיבוי">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>הוסיפו את האתר למסך הבית כדי לשמור על הספרים במכשיר.</p></section>
        </div>
+       <div data-pane="reading" role="tabpanel" aria-label="הגדרות קריאה"></div>
        <div data-pane="help">${HOW}</div>
        <div data-pane="license" role="tabpanel" aria-label="רישיון">${$('pdf-license').innerHTML}</div>`,
     );
+    mountReading(this, body.querySelector('[data-pane="reading"]'));
     this.tabs(body, tab);
     body.querySelector('[data-pane="app"]').prepend(fullscreenButton);
     const safePages = body.querySelector('#st-safe-pages');
@@ -696,6 +700,7 @@ export class PanelUI {
 
   onOpened() {
     this.pokeChrome();
+    upgradeLayout(this);
   }
 }
 

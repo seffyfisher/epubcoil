@@ -338,7 +338,10 @@ export class Pdf {
     for (const e of this.images.values()) {
       const { im } = e;
       const size = `/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /BitsPerComponent 8`;
-      if (im.jpeg) e.ref = add(await stream(im.jpeg, `${size} /ColorSpace /Device${im.comps === 1 ? 'Gray' : im.comps === 4 ? 'CMYK' : 'RGB'} /Filter /DCTDecode${im.comps === 4 ? ' /Decode [1 0 1 0 1 0 1 0]' : ''}`, true));
+      // The HTML printer compresses monochrome leaves one at a time, so a
+      // long book never needs a full-resolution bitmap of every page in RAM.
+      if (im.flateGrey) e.ref = add(await stream(im.flateGrey, `${size} /ColorSpace /DeviceGray /Filter /FlateDecode`, true));
+      else if (im.jpeg) e.ref = add(await stream(im.jpeg, `${size} /ColorSpace /Device${im.comps === 1 ? 'Gray' : im.comps === 4 ? 'CMYK' : 'RGB'} /Filter /DCTDecode${im.comps === 4 ? ' /Decode [1 0 1 0 1 0 1 0]' : ''}`, true));
       else {
         const mask = im.mask ? add(await stream(im.mask, `${size} /ColorSpace /DeviceGray`)) : 0;
         e.ref = add(await stream(im.grey || im.rgb, `${size} /ColorSpace /Device${im.grey ? 'Gray' : 'RGB'}${mask ? ` /SMask ${mask} 0 R` : ''}`));

@@ -36,7 +36,7 @@ function convert(file, format, workerURL) {
   });
 }
 
-function cleanContent({ html, text }, format) {
+export function cleanContent({ html, text }, format, print = false) {
   const template = document.createElement('template');
   if (text != null) {
     for (const block of text.split(/\n[ \t]*\n+/)) {
@@ -50,9 +50,17 @@ function cleanContent({ html, text }, format) {
   }
 
   // Parse in an inert template so remote images cannot load before sanitization.
-  template.innerHTML = html;
+  // Parsing as a template drops <body> and its attributes. Retain the
+  // original body as a regular block inside the isolated print frame.
+  template.innerHTML = print ? html.replace(/<body(?=\s|>)/i, '<div data-print-body=""').replace(/<\/body\s*>/i, '</div>') : html;
+  const body = template.content.querySelector('[data-print-body]');
+  const dir = body?.getAttribute('dir') || html.match(/<html\b[^>]*\bdir=["'](rtl|ltr)["']/i)?.[1];
+  const language = body?.getAttribute('lang') || html.match(/<html\b[^>]*\blang=["']([\w-]+)["']/i)?.[1];
   const title = format === 'html' ? template.content.querySelector('title')?.textContent.trim() : '';
   template.content.querySelector('title')?.remove();
+  // The 3D printer only uses this fragment in a sandbox, with a restrictive CSP.
+  const styles = print ? Array.from(template.content.querySelectorAll('style'), s => s.textContent) : [];
+  for (const style of template.content.querySelectorAll('style')) style.remove();
   const fragment = DOMPurify.sanitize(template.content, {
     RETURN_DOM_FRAGMENT: true,
     ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false,
@@ -61,9 +69,11 @@ function cleanContent({ html, text }, format) {
       'article', 'main', 'header', 'footer', 'aside', 'mark', 'q', 'abbr', 'time', 'kbd', 'samp',
       'strong', 'em', 'b', 'i', 'u', 's', 'del', 'sub', 'sup', 'a', 'img', 'figure',
       'figcaption', 'blockquote', 'code', 'pre', 'ol', 'ul', 'li', 'dl', 'dt', 'dd',
+      ...(print ? ['center', 'small', 'big', 'ins', 'cite', 'bdi', 'bdo', 'ruby', 'rt', 'rp', 'address', 'wbr', 'font', 'col', 'colgroup'] : []),
       'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'caption',
     ],
-    ALLOWED_ATTR: ['dir', 'lang', 'href', 'id', 'src', 'alt', 'colspan', 'rowspan', 'start'],
+    ALLOWED_ATTR: ['dir', 'lang', 'href', 'id', 'src', 'alt', 'colspan', 'rowspan', 'start',
+      ...(print ? ['data-print-body', 'class', 'style', 'align', 'width', 'height', 'color', 'size', 'type', 'hidden', 'value'] : [])],
   });
   for (const image of fragment.querySelectorAll('img')) {
     if (!/^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(image.getAttribute('src') || '')) {
@@ -73,7 +83,7 @@ function cleanContent({ html, text }, format) {
   for (const link of fragment.querySelectorAll('a[href]')) {
     if (!/^(?:https?:\/\/|mailto:|#)/i.test(link.getAttribute('href'))) link.removeAttribute('href');
   }
-  return { fragment, title };
+  return { fragment, title, styles, dir, language };
 }
 
 const style = `
@@ -161,12 +171,14 @@ function makeBook(fragment, title) {
   };
 }
 
-export async function openDocument(file, format, workerURL = new URL('../vendor/documents/worker.js', import.meta.url)) {
+export async function openDocument(file, format, workerURL = new URL('../vendor/documents/worker.js', import.meta.url), print = false) {
   try {
     if (!file.size) throw new ReaderError('empty-document');
     if (file.size > (office.has(format) ? 64 : 12) * MiB) throw new ReaderError('large-document');
     if (format === 'docx' || format === 'odt') await checkArchive(file, format);
-    const { fragment, title } = cleanContent(await convert(file, format, workerURL), format);
+    const content = cleanContent(await convert(file, format, workerURL), format, print);
+    if (print) return content;
+    const { fragment, title } = content;
     const fallback = file.name.replace(/\.[^.]+$/, '').trim() || file.name;
     return makeBook(fragment, title || fallback);
   } catch (error) {

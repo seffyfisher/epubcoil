@@ -94,8 +94,9 @@ export function putBooks(books) {
   });
 }
 
-export async function addBook(book, fileBlob, coverBlob, source = null) {
+export async function addBook(book, fileBlob, coverBlob, source = null, ownCover = null) {
   // Store ArrayBuffers rather than Blob objects so WebKit/Safari IndexedDB never rejects with DataClone/null errors.
+  const ownBytes = ownCover ? await ownCover.arrayBuffer() : null;
   const sourceBytes = source ? await source.arrayBuffer() : null;
   const fileBytes = fileBlob ? await fileBlob.arrayBuffer() : null;
   const coverBytes = coverBlob ? await coverBlob.arrayBuffer() : null;
@@ -105,6 +106,7 @@ export async function addBook(book, fileBlob, coverBlob, source = null) {
     t.objectStore('books').put(book);
     if (sourceBytes) t.objectStore('files').put({ id: book.id + '|source', bytes: sourceBytes, type: book.sourceType || 'application/octet-stream' });
     if (fileBytes) t.objectStore('files').put({ id: book.id, bytes: fileBytes, type: fileType });
+    if (ownBytes) t.objectStore('covers').put({ id: book.id + '|own', bytes: ownBytes, type: ownCover.type });
     if (coverBytes) t.objectStore('covers').put({ id: book.id, bytes: coverBytes, type: coverType });
   });
 }
@@ -189,4 +191,3 @@ export async function countMarks() {
   }
   return out;
 }
-

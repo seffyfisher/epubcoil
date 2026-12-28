@@ -2164,3 +2164,79 @@ html[dir='rtl'] .tk.wedge::before {
 #st-sound-vol > span:first-child {
   width: auto;
 }
+
+/* Reflowable books use the same Hebrew typefaces as the classic reader. */
+[data-pane="reading"] .type-preview {
+  border: 1px solid var(--fill2);
+  border-radius: 14px;
+  padding-block: 13px;
+  margin: 0 0 12px;
+  max-height: 7em;
+  overflow: auto;
+}
+[data-pane="reading"] .line select {
+  color: var(--fg);
+  background: var(--fill);
+  border: 1px solid var(--fill2);
+  padding: 7px 10px;
+  max-width: 66%;
+  min-height: 38px;
+  border-radius: 10px;
+  font: inherit;
+}
+[data-pane="reading"] .line input[role="switch"] {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  accent-color: var(--fg);
+}
+.type-range { margin-top: 10px; }
+.type-range > div:first-child { display: flex; justify-content: space-between; align-items: baseline; }
+.type-range .sl { min-height: 36px; }
+.type-range output { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--text2); }
+.type-actions {
+  display: flex;
+  gap: 10px;
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  padding: 10px 0 16px;
+  background: var(--panel);
+  border-block-start: 1px solid var(--fill2);
+}
+.type-actions .main { flex: 1; }
+#typesetting {
+  color: var(--fg);
+  background: var(--panel);
+  box-shadow: var(--lift);
+  border: 0;
+  padding: 26px;
+  border-radius: 24px;
+  width: min(360px, 92vw);
+  text-align: center;
+}
+#typesetting::backdrop { background: rgb(0 0 0 / 38%); }
+#typesetting h2 { margin: 0; font-size: 21px; }
+#typesetting progress { display: block; width: 100%; accent-color: var(--fg); margin: 6px 0 18px; }
+#reading-progress {
+  position: fixed;
+  bottom: calc(var(--b) + 78px);
+  z-index: 11;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--panel);
+  border-radius: 12px;
+  box-shadow: var(--lift);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 4px 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+body:not([data-mode='reading']) #reading-progress,
+body[data-chrome='hidden'] #reading-progress { display: none; }
