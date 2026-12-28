@@ -1,5 +1,5 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261228-r12-covers';
+const VERSION = '20261228-r13-atlas';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
@@ -29,6 +29,10 @@ const SHARED_FILES = [
   '../js/modern-cover.js',
   '../js/cover-fonts.js',
   '../js/cover-illustrations.js',
+  '../js/cover-atelier.js',
+  '../js/cover-posters.js',
+  '../js/cover-space.js',
+  '../js/cover-crafts.js',
   '../fonts/suezone.woff2',
   '../fonts/karantina.woff2',
   '../fonts/gveretlevin.woff2',
