@@ -16,7 +16,7 @@ const BREAK = /^\s*(?:(?:[*•·—–=~#_⁂❦❧☙✻✽◆◇-]\s*){1,99})\
 
 const dir = (p) => p.replace(/[^/]*$/, '');
 const roman = (n) => [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']].reduce((t, [v, s]) => { while (n >= v) (t += s), (n -= v); return t; }, '');
-function join(base, href) {
+export function join(base, href) {
   const [path, id = ''] = href.split('#');
   if (!path) return [base, decode(id)];
   const parts = (dir(base) + decode(path)).split('/');
@@ -46,7 +46,7 @@ export async function readEpubMeta(bytes) {
   return (await openEpub(bytes)).meta;
 }
 
-async function openEpub(bytes) {
+export async function openEpub(bytes) {
   const zip = unzip(bytes);
   const box = await zip.text('META-INF/container.xml');
   if (await zip.read('META-INF/encryption.xml').then((b) => b && /EncryptedData[\s\S]*?(?:adept|fairplay|lcp|Algorithm="http:\/\/www\.w3\.org\/2001\/04\/xmlenc#aes)/i.test(new TextDecoder().decode(b)))) throw new Error('locked');
@@ -164,7 +164,7 @@ export async function readEpub(bytes, { picture = async () => null, step = null 
   }
 
   // its contents: { title, depth, node }
-  const toc = await contents(zip, opf, opfAt, items, docs, ids);
+  const toc = await contents(zip, opf, items, (file, id) => ids.get(file + '#' + id) || ids.get(file + '#'));
   const starts = new Map();
   for (const t of toc) if (!starts.has(t.node)) starts.set(t.node, t);
   // (a file “not in the order of reading” that the contents lead to is read all the same)
@@ -317,11 +317,11 @@ function speakers({ blocks }) {
   }
 }
 
-async function contents(zip, opf, opfAt, items, docs, ids) {
+export async function contents(zip, opf, items, resolve) {
   const out = [];
   const add = (base, href, title, depth) => {
     const [file, id] = join(base, href || '');
-    const node = ids.get(file + '#' + id) || ids.get(file + '#');
+    const node = resolve(file, id);
     const t = title.replace(/\s+/g, ' ').trim();
     if (node && t && !out.some((o) => o.node === node)) out.push({ title: t, depth, node });
   };

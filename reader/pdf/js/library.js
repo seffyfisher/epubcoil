@@ -46,7 +46,8 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         already.push({ meta: byPrint.get(sourceId), file });
         continue;
       }
-      const { pdf: buf, sourceFormat, title, author, rtl, cover: embedded } = await prepareFile(file, format);
+      const { pdf: buf, sourceFormat, title, author, rtl, cover: embedded, layout, starts } = await prepareFile(file, format, undefined,
+        (stage, fraction) => onProgress?.(i, list.length, stage, fraction));
       doc = await openPdf(buf);
       const fp = sourceId || `${(doc.fingerprints && doc.fingerprints[0]) || ''}:${file.size}`;
       if (!sourceId && byPrint.has(fp)) {
@@ -90,6 +91,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         size: file.size,
         fileName: file.name,
         ...(sourceFormat && { sourceFormat, sourceType: file.type }),
+        ...(layout && { layout, starts }),
         addedAt: Date.now() + i,
         openedAt: 0,
         spread: 0,

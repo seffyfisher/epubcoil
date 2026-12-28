@@ -75,13 +75,14 @@ export class View {
     const H = app.height - ROOM.top - ROOM.bottom;
     let z = 1;
     let up = 0;
-    if (app.height > 1.05 * app.width)
+    const mode = app.ui.readingPrefs.columns;
+    if (mode === '1' || (mode === 'auto' && app.height > 1.05 * app.width))
       for (let i = 0; i < 6; i++) {
         const p = this.pageAt(1, z);
         up = this.flagsUp ? (FLAG.H - FLAG.STUCK + 0.15) * (d.Hc / 22.6) * p.cm : 0;
         z *= Math.min(W / p.w, (H - up) / p.h);
       }
-    this.alone = z > WORTH ? Math.min(z, 4) : 0;
+    this.alone = mode === '1' ? clamp(z, 1.01, 4) : z > WORTH ? Math.min(z, 4) : 0;
     this.flagRoom = up;
     if (!this.alone) this.both = false;
     this.side = this.sideOf(this.s, this.side);

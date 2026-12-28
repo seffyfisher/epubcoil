@@ -280,11 +280,12 @@ class App {
         const file = await takeHandoff('latest');
         if (file) {
           history.replaceState(null, '', './');
-          const res = await importFiles([file], this.metas, (i, n, name) => this.ui.toast(name, 60000, (i + 0.5) / n));
+          const res = await importFiles([file], this.metas, (i, n, name, fraction = 0) => this.ui.toast(name, 60000, (i + fraction) / n));
           this.metas = await store.listBooks();
           const targetId = res.added[0]?.id || res.known[0]?.meta.id || null;
           if (targetId) {
             await this.loadLibrary(targetId);
+            this.ui.hideToast();
             this.openBookById(targetId);
           } else if (res.failed.length) {
             this.ui.toast(res.failed[0], 6000);
@@ -1157,7 +1158,7 @@ class App {
         const res = await importFiles(
           g.files,
           this.metas,
-          (i, n, fname) => this.ui.toast(fname, 60000, (done + i + 0.5) / total),
+          (i, n, fname, fraction = 0) => this.ui.toast(fname, 60000, (done + i + fraction) / total),
           {
             shelf: s.id,
             shelfName: s.name,
@@ -1271,7 +1272,7 @@ class App {
     const res = await importFiles(
       files,
       this.metas,
-      (i, n, name) => this.ui.toast(name, 60000, (i + 0.5) / n),
+      (i, n, name, fraction = 0) => this.ui.toast(name, 60000, (i + fraction) / n),
       { shelf: s ? s.id : null, shelfName: s ? s.name : null, order: this.sort === 'manual' ? Math.max(0, ...this.metas.map((m) => m.order || 0)) + 1024 : null },
     );
     this.importDone({ added: res.added.length, skipped: res.skipped.length, failed: res.failed }, 2200);
@@ -1635,7 +1636,7 @@ class App {
   }
 
   onKey(e) {
-    if (this.ui.reference.dialog.open) return;
+    if (this.ui.reference.dialog.open || document.getElementById('typesetting').open) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (this.reader.phase === 'reading' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && !e.target.isContentEditable) {

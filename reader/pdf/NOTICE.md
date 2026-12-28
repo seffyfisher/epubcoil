@@ -53,6 +53,10 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
   The 16 display fonts listed in [cover-fonts.js](../js/cover-fonts.js) are
   served locally under the SIL Open Font License. The individual licenses and
   copyright notices are included alongside the fonts in [reader/fonts](../fonts/).
+- On 28 December 2026 we added reading settings and browser-based HTML
+  pagination for EPUB and text documents. The reader uses local fonts, draws
+  each new page into a searchable PDF and retains the source for later layout
+  changes. The typesetting worker now handles comic archives only.
 - The [deployed source](https://github.com/seffyfisher/epubcoil/tree/main/reader/pdf)
   includes this directory and the shared modules in [reader](../). The
   [reader source branch](https://github.com/seffyfisher/epubcoil/tree/feature/reader-v2)

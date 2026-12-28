@@ -1,6 +1,7 @@
 // The pages' images: rendered by pdf.js finer than the screen shows them (finer still when zoomed in), put on the leaves,
 // a few spreads kept either side of your place. A scan whose pages take long to unpack gets a second worker, the pages
 // ahead are got ready while you read, and what is done is kept (pagestore.js). Mixed into Reader (reader.js).
+import { themeFor } from './reading-options.js';
 import { LinearFilter } from 'three';
 import { canvasTexture } from './textures.js';
 import { clamp } from './anim.js';
@@ -187,6 +188,19 @@ export class Pages {
       canvas.width = canvas.height = 1; // (zoomed in meanwhile: the finer one was done first, and stays)
       return;
     }
+    // Apply the display theme after caching the unmodified page for export and thumbnails.
+    const theme = themeFor(this.app.ui.readingPrefs);
+    const ctx = canvas.getContext('2d');
+    const blend = (mode, color) => {
+      ctx.globalCompositeOperation = mode;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    };
+    ctx.save();
+    if (theme.scheme === 'dark') blend('difference', '#fff');
+    blend('multiply', theme.scheme === 'dark' ? theme.ink : theme.paper);
+    blend('lighten', theme.scheme === 'dark' ? theme.paper : theme.ink);
+    ctx.restore();
     const tex = canvasTexture(canvas, { aniso: this.app.maxAniso });
     // Some graphics drivers return black from the smaller texture levels.
     // Use just the original image on those devices, including for cached pages.
