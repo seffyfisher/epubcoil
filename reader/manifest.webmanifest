@@ -5,7 +5,7 @@
   "dir": "rtl",
   "display": "standalone",
   "display_override": ["standalone"],
-  "start_url": "./",
+  "start_url": "./?format=epub",
   "scope": "./",
   "id": "./",
   "theme_color": "#faf8f2",
@@ -40,7 +40,7 @@
   ],
   "file_handlers": [
     {
-      "action": "./",
+      "action": "./?format=epub",
       "accept": {
         "application/epub+zip": [".epub"],
         "application/pdf": [".pdf"],

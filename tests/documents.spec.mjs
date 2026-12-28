@@ -29,7 +29,7 @@ async function contents(page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/reader/');
+  await page.goto('/reader/?format=epub');
 });
 
 for (const ext of ['docx', 'doc', 'rtf', 'odt']) {

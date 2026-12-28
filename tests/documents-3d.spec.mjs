@@ -13,7 +13,7 @@ async function ready(page) {
 }
 
 test('Word opens as searchable 3D pages, with original file and bookmark in the backup', async ({ page }) => {
-  await page.goto('/reader/');
+  await page.goto('/reader/?format=epub');
   await page.locator('#file-input').setInputFiles(fixture('documents/demo.docx'));
   await expect(page.locator('#reader')).toBeVisible();
   await expect(page.locator('#loading')).toBeHidden();
@@ -44,7 +44,7 @@ test('Word opens as searchable 3D pages, with original file and bookmark in the 
 });
 
 test('3D EPUB opens at chapter 1 and moves forward in logical RTL order', async ({ page }) => {
-  await page.goto('/reader/');
+  await page.goto('/reader/?format=epub');
   await page.locator('#format-tab-pdf').click();
   await page.locator('#pdf-file-input').setInputFiles(fixture('fixed-layout.epub'));
   await page.waitForURL(/\/reader\/pdf\//);
