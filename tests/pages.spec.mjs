@@ -81,7 +81,7 @@ test.describe('Relative Page Numbering, Chapter Pages Left & Half-Height Setting
   test('a) settings sheet: half-height (<= 55% viewport), no opaque scrim, book text visible above sheet', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -183,7 +183,7 @@ test.describe('Relative Page Numbering, Chapter Pages Left & Half-Height Setting
   test('b) live settings update behind open sheet & reading position stability across multiple font size changes', async ({
     page,
   }) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -253,7 +253,7 @@ test.describe('Relative Page Numbering, Chapter Pages Left & Half-Height Setting
   test('c) page X/Y: increments by 1 on page turn, updates live in scroll mode, recalculates on font size & rotation, and "~" estimate becomes exact', async ({
     page,
   }) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -375,7 +375,7 @@ test.describe('Relative Page Numbering, Chapter Pages Left & Half-Height Setting
   test('d) pages-left-in-chapter: decreases by 1 per turn, shows "נותר עמוד אחד בפרק" then "עמוד אחרון בפרק", and resets on next chapter', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -444,7 +444,7 @@ test.describe('Relative Page Numbering, Chapter Pages Left & Half-Height Setting
   test('e) numbers recalc after line height and margins change — Y changes and X stays consistent with position', async ({
     page,
   }) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -505,7 +505,7 @@ test.describe('Relative Page Numbering, Chapter Pages Left & Half-Height Setting
   test('f) footer stays visible when chrome is hidden; footer toggles in settings hide/show each part and persist across reload', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));

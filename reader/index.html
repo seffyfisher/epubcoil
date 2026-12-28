@@ -2,6 +2,28 @@
 <html lang="he" dir="rtl" data-demo-book="../hebrew.epub">
 <head>
   <meta charset="utf-8">
+  <template id="library-assets">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+    <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
+    <link rel="stylesheet" href="./reader.css" blocking="render">
+  </template>
+  <script>
+    // Keep the classic library, explicit format tabs and writer previews addressable.
+    const entry = new URL(location.href);
+    const params = entry.searchParams;
+    const useLibrary = params.has('book') || params.has('preview') ||
+      ['epub', 'pdf'].includes(params.get('format'));
+    entry.pathname = entry.pathname.replace(/\/index\.html$/, '/');
+    if (!entry.pathname.endsWith('/')) entry.pathname += '/';
+    if (!useLibrary) entry.pathname += 'pdf/';
+    if (entry.href !== location.href) {
+      document.documentElement.hidden = true;
+      location.replace(entry.href);
+    } else {
+      document.head.append(document.getElementById('library-assets').content);
+    }
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf8f2">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#181715">
@@ -10,10 +32,6 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="קורא EPUB">
   <meta name="description" content="קריאת ספרים ומסמכים בפורמטים EPUB, PDF, Word, Markdown וטקסט בדפדפן, גם ללא חיבור לרשת">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
-  <link rel="stylesheet" href="./reader.css">
   <title>קורא ספרים ומסמכים — epub.co.il</title>
 </head>
 <body>
@@ -277,6 +295,13 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js"></script>
+  <script>
+    if (!document.documentElement.hidden) {
+      const app = document.createElement('script');
+      app.type = 'module';
+      app.src = './app.js';
+      document.body.append(app);
+    }
+  </script>
 </body>
 </html>

@@ -53,7 +53,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
   test('a1) ספר ההדגמה: פתיחה מהספרייה, דפדוף קדימה עד 100% ודפדוף אחורה', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await expect(page.locator('#library')).toBeVisible();
     await saveScreen(page, testInfo.project.name, 'library-home');
 
@@ -116,7 +116,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
     page,
   }, testInfo) => {
     test.setTimeout(240000); // long book paged in both flows on a slow mobile viewport
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -233,7 +233,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
   test('b) אזורי הקשה ומקלדת תלויי־כיוון (RTL: צד שמאל ו־ArrowLeft מקדמים; LTR: צד ימין ו־ArrowRight מקדמים)', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -308,7 +308,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
   test('c) תוכן עניינים (TOC): פתיחת המגירה וקפיצה לפרק 3', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page.locator('#open-demo').click();
     await waitForReaderReady(page);
 
@@ -338,7 +338,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
   test('d) הגדרות תצוגה ושמירת מיקום: שינוי ערכת נושא (ספיה), גודל גופן וגופן ושחזור מלא לאחר רענון', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -397,7 +397,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
   test('e) פתיחת alice-ltr.epub מקובץ, שמירה ב־IndexedDB עם תמונת כריכה אמיתית, ושחזור מיקום וכיוון LTR', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'alice-ltr.epub'));
@@ -475,7 +475,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
   test('f) טיפול בקובצי שגיאה (not-epub, corrupt, drm) ופתיחת ספר בעימוד קבוע (fixed-layout.epub)', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
 
     // 1. Non-EPUB text file
     await page
@@ -530,7 +530,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
   test('g) חיפוש בספר (כולל התאמה ללא ניקוד בעברית) וניהול סימניות (הוספה, רשימה, מעבר ומחיקה)', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -610,7 +610,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
   test('h) הגירה (Migration) מנתוני epubcoil.reader.v1 ב־localStorage ללא קריסה', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
 
     // Seed legacy v1 settings and clear v2 migration flag, then reload
     await page.evaluate(() => {
@@ -658,7 +658,8 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
     expect(manifest.lang).toBe('he');
     expect(manifest.dir).toBe('rtl');
     expect(manifest.display).toBe('standalone');
-    expect(manifest.start_url).toBe('./');
+    expect(manifest.start_url).toBe('./?format=epub');
+    expect(manifest.file_handlers[0].action).toBe(manifest.start_url);
     expect(manifest.scope).toBe('./');
     expect(manifest.icons).toHaveLength(4);
 
@@ -675,8 +676,8 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
       expect(`${width}x${height}`).toBe(icon.sizes);
     }
 
-    // 2. Open /reader/, save alice-ltr.epub in IndexedDB, page forward, and return to library
-    await page.goto('/reader/');
+    // 2. Launch the installed classic reader, save an EPUB, page forward and return to the library.
+    await page.goto(new URL(manifest.start_url, manifestRes.url()).href);
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'alice-ltr.epub'));
@@ -741,7 +742,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
   test('j) ספר LTR (Alice): קפיצה ל־90% דרך המחוון ודפדוף עד 100% בסוף הספר', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'alice-ltr.epub'));
@@ -778,7 +779,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
   });
 
   test('k) מצב קריאה סוחף: הקשה במרכז מסתירה ומציגה את סרגלי הכלים', async ({ page }) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page.locator('#open-demo').click();
     await waitForReaderReady(page);
     await showChrome(page);
@@ -796,7 +797,7 @@ test.describe('קורא EPUB — epub.co.il (מובייל ודסקטופ)', () =
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     // Fire font events continuously from before the book opens until it is ready.
     await page.evaluate(() => {
       window.__fontStorm = setInterval(() => document.fonts.dispatchEvent(new Event('loadingdone')), 5);

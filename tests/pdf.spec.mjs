@@ -21,11 +21,11 @@ async function waitForBookReading(page) {
 
 test.describe('PDF Reader & Format Chooser', () => {
   test.use({ reducedMotion: 'reduce' });
-  test('1) בורר הפורמט ב-/reader: אפס טעינת נכסי PDF במסלול EPUB וזיהוי magic bytes', async ({ page }) => {
+  test('1) בורר הפורמט בקורא הקלאסי: אפס טעינת נכסי PDF במסלול EPUB וזיהוי magic bytes', async ({ page }) => {
     const requestedUrls = [];
     page.on('request', (req) => requestedUrls.push(req.url()));
 
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await expect(page.locator('#format-tab-epub')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#format-tab-pdf')).toHaveAttribute('aria-selected', 'false');
     await expect(page.locator('#epub-panel')).toBeVisible();
@@ -60,7 +60,11 @@ test.describe('PDF Reader & Format Chooser', () => {
       if (!u.startsWith('http://127.0.0.1:') && !u.startsWith('blob:') && !u.startsWith('data:')) externalReqs.push(u);
     });
 
-    await page.goto('/reader/');
+    await page.goto('/reader', { waitUntil: 'commit' });
+    await page.waitForURL(/\/reader\/pdf\/$/);
+    await waitForFolioReady(page);
+    await page.getByRole('link', { name: 'קורא EPUB קלאסי' }).click();
+    await expect(page.locator('#epub-panel')).toBeVisible();
     await page.locator('#format-tab-pdf').click();
     await page.locator('#pdf-file-input').setInputFiles(path.join(pdfDir, 'hebrew-rtl.pdf'));
 
@@ -128,7 +132,8 @@ test.describe('PDF Reader & Format Chooser', () => {
     await page.locator('#rb-close').click();
     await page.waitForFunction(() => !window.__folioApp.reader.active, { timeout: 20000 });
     await page.locator('#back-to-reader').click();
-    await page.waitForURL(/\/reader\/$/, { timeout: 10000 });
+    await page.waitForURL(/\/reader\/\?format=epub$/, { timeout: 10000 });
+    await expect(page.locator('#epub-panel')).toBeVisible();
     await page.locator('#format-tab-pdf').click();
     await expect(page.locator('#pdf-book-list .book-card')).toHaveCount(1);
     await expect(page.locator('#pdf-book-list')).toContainText('ימין לשמאל');
@@ -340,7 +345,8 @@ test.describe('PDF Reader & Format Chooser', () => {
     await page.addInitScript(() => {
       window.__FORCE_NO_WEBGL = true;
     });
-    await page.goto('/reader/pdf/');
+    await page.goto('/reader/', { waitUntil: 'commit' });
+    await page.waitForURL(/\/reader\/pdf\/$/);
     await expect(page.locator('#fallback-2d')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('#fb-notice')).toContainText('WebGL');
     await page.locator('#fb-file').setInputFiles(path.join(pdfDir, 'hebrew-rtl.pdf'));
@@ -350,6 +356,8 @@ test.describe('PDF Reader & Format Chooser', () => {
     await expect(page.locator('#fb-counter')).toContainText('עמוד 2 מתוך 6');
     // The page canvas must stay LTR inside the RTL document, or pdf.js draws every Hebrew glyph shifted sideways
     expect(await page.locator('#fb-canvas').evaluate((e) => getComputedStyle(e).direction)).toBe('ltr');
+    await page.getByRole('link', { name: 'קורא EPUB קלאסי' }).click();
+    await expect(page.locator('#epub-panel')).toBeVisible();
   });
 });
 
@@ -530,7 +538,7 @@ test.describe('Format chooser: no horizontal overflow', () => {
       await page.waitForFunction(() => Boolean(window.__folioApp && window.__folioApp.metas), null, { timeout: 90000 });
       await page.locator('#file-input').setInputFiles(['hebrew-rtl.pdf', 'english-ltr.pdf', 'long-320.pdf'].map((f) => path.join(pdfDir, f)));
       await page.waitForFunction(() => window.__folioApp.metas.length >= 3, null, { timeout: 120000 });
-      await page.goto('/reader/');
+      await page.goto('/reader/?format=epub');
       const fits = () => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, bw: document.body.scrollWidth }));
       let m = await fits();
       expect(m.sw, 'EPUB tab').toBeLessThanOrEqual(m.cw);

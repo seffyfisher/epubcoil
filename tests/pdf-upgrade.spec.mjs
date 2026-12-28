@@ -142,7 +142,7 @@ test('RTL bookmarks retain names and colours, and a jump keeps the way back acro
 });
 
 test('moving the first PDF page inside the cover preserves both reading directions', async ({ page }) => {
-  await page.goto('/reader/');
+  await page.goto('/reader/?format=epub');
   const positions = await page.evaluate(async () => {
     const { relay } = await import('/reader/pdf/js/leaves.js');
     return [true, false].map((rtl) => {
@@ -161,7 +161,7 @@ test('moving the first PDF page inside the cover preserves both reading directio
 });
 
 test('a stale cleanup timer cannot delete a restored PDF or its notes', async ({ page }) => {
-  await page.goto('/reader/');
+  await page.goto('/reader/?format=epub');
   const result = await page.evaluate(async () => {
     const store = await import('/reader/pdf/js/store.js');
     const id = 'restored';

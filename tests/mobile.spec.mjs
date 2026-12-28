@@ -128,7 +128,7 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
   test('a) swipe forward and back in an RTL book (long-hebrew.epub): finger left->right advances, right->left goes back', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -187,7 +187,7 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
   test('b) swipe forward and back in an LTR book (alice-ltr.epub): finger right->left advances, left->right goes back', async ({
     page,
   }) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'alice-ltr.epub'));
@@ -258,7 +258,7 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
   test('c) mostly-vertical drag does NOT turn the page in paginated mode, and in scroll mode scrolls vertically without changing section', async ({
     page,
   }) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -353,7 +353,7 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
   test('d) small horizontal drag (< threshold, slow) snaps back without turning', async ({
     page,
   }) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -409,7 +409,7 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
     page,
   }, testInfo) => {
     test.setTimeout(180000);
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -477,7 +477,7 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
   test('f) orientation change: setViewportSize portrait->landscape->portrait keeps the same CFI (or same section and fraction within 0.01)', async ({
     page,
   }) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -532,7 +532,7 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
   test('g) bottom sheet & library grid: on phone, open contents/settings from bottom bar, verify anchored to bottom, close via backdrop tap and Esc, focus returns to trigger', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await expect(page.locator('#library')).toBeVisible();
 
     // Seed library with two books so the 2-column cover grid is populated for the screenshot
@@ -640,7 +640,7 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
   test('h) tap zones work by real CDP touch tap in RTL: tap physical left advances, centre tap toggles chrome without resizing reading area', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -685,7 +685,7 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
   test('i) edge swipe starting within 10px of the screen edge does not turn the page', async ({
     page,
   }) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
@@ -751,7 +751,7 @@ test.describe('Mobile-First Gestures & Phone UI (CDP Real Touch)', () => {
   test('j) mid-swipe screenshot: pause during touchMove before touchEnd to show live drag preview', async ({
     page,
   }, testInfo) => {
-    await page.goto('/reader/');
+    await page.goto('/reader/?format=epub');
     await page
       .locator('#file-input')
       .setInputFiles(path.join(fixturesDir, 'long-hebrew.epub'));
