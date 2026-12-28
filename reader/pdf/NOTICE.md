@@ -2,7 +2,7 @@
 
 **Folio — Copyright (C) 2026 proclus381**
 
-**Modified by epub.co.il on 24–26 December 2026.** This adapted PDF reader is
+**Modified by epub.co.il on 24–28 December 2026.** This adapted PDF reader is
 free software. You may use, modify and redistribute it under version 3 only of
 the GNU General Public License (SPDX identifier `GPL-3.0-only`). It is supplied
 without warranty, including any implied warranty of merchantability or fitness
@@ -49,6 +49,11 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
 
 ## Local additions
 
+- 28 December 2026 · Added a per-tab reference page in `reader/pdf/js/reference.js`
+  and a spread map in `reader/pdf/js/ui-book.js`, with controls, styles, help,
+  shortcuts, preview readiness and offline caching in the PDF reader shell.
+  [Bookworm](https://github.com/resarytrew/bookworm) inspired these interactions.
+  They use this reader's PDF rendering queue, ink, page order and navigation.
 - `reader/pdf/js/he-spine.js` — right-hand spine and cover orientation for Hebrew books
 - `reader/js/format-router.js` — document and book format detection, format chooser state, IndexedDB handoff between `/reader/` and `/reader/pdf/`, read-only saved PDFs listing for `/reader/`
 - `reader/pdf/js/he-rtl.js` — per-book direction detection (ViewerPreferences `/Direction /R2L`, document language, Hebrew/Arabic script ratio, scanned-PDF default), physical/logical spread duality helpers

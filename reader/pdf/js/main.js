@@ -1619,8 +1619,26 @@ class App {
   }
 
   onKey(e) {
+    if (this.ui.reference.dialog.open) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (this.reader.phase === 'reading' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && !e.target.isContentEditable) {
+      if (e.shiftKey && e.code === 'KeyM') {
+        if (!e.repeat) this.ui.openMap();
+        e.preventDefault();
+        return;
+      }
+      if (e.shiftKey && e.code === 'KeyB') {
+        if (!e.repeat) this.ui.reference.pin(this.ui.reference.current());
+        e.preventDefault();
+        return;
+      }
+      if (!e.shiftKey && e.code === 'KeyQ' && this.ui.reference.page) {
+        if (!e.repeat) this.ui.reference.show(true);
+        e.preventDefault();
+        return;
+      }
+    }
     // a button reached with Tab is pressed by Enter and Space (one that was clicked isn't in the way of either)
     if ((e.key === 'Enter' || e.key === ' ') && this.tabbing && e.target.closest?.('button, a, summary, [role="button"]')) return;
     if (this.reader.isOpen && !READING_KEYS.has(e.key)) this.ui.pokeChrome();

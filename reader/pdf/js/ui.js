@@ -11,6 +11,7 @@ import { ShelfUI } from './ui-shelf.js';
 import { InkUI } from './ui-ink.js';
 import { PanelUI } from './ui-panel.js';
 import { BookUI } from './ui-book.js';
+import { ReferencePage } from './reference.js';
 
 // what opens from a button, and that button
 const POPS = { 'add-menu': 'add-btn', 'arrange-pop': 'sort-btn', 'light-pop': 'light-btn', goto: 'rb-pages', 'ink-pop': null };
@@ -24,6 +25,7 @@ export class UI {
     this.panelMode = null;
     this.popped = null; // the popover that is open: { id, by }
     for (const el of document.querySelectorAll('[data-i]')) setIcon(el, el.dataset.i, el.dataset.n);
+    this.reference = new ReferencePage(this);
     this.bind();
     this.initShelf();
     this.initRoom();
@@ -43,6 +45,7 @@ export class UI {
       const rd = r();
       if (!rd || !rd.active) return;
       rd.setRtl(!rd.rtl);
+      if (this.panelMode === 'book' && this.panelBody.querySelector('[data-pane="pages"]:not([hidden])') && !rd.search) this.openMap();
       this.toast(rd.rtl ? 'כיוון דפדוף: מימין לשמאל (עברית)' : 'כיוון דפדוף: משמאל לימין (LTR)', 2200);
     });
     on('rb-back', () => r().returnToFinger());
@@ -50,6 +53,7 @@ export class UI {
     on('rb-redo', () => r().undo(true));
     on('rb-mag', () => this.app.toggleMagnifier());
     on('rb-pages', () => this.toggleGoto());
+    on('goto-map', () => this.openMap());
     on('bar-name', () => {
       if (this.app.reader.isOpen) this.openBook();
       else this.openShelfPanel(this.app.shelf.rows[this.app.shelf.r]);
@@ -216,6 +220,7 @@ export class UI {
   // tip stays in view at the foot of the page; a tap on it brings back the tray.
   setReading(on) {
     this.body.dataset.mode = on ? 'reading' : 'shelf';
+    this.reference.setBook(on ? this.app.reader : null);
     if (!on) delete this.body.dataset.tool;
     this.closePopovers();
     $('tray').hidden = !on;
@@ -269,6 +274,7 @@ export class UI {
 
   updateReaderBar(s) {
     this.barState = s;
+    this.reference.sync();
     const { left, right } = s;
     const name = (n) => (n ? this.app.reader.pageName(n) : '');
     const firstP = s.rtl ? (right ?? left) : (left ?? right);

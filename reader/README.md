@@ -62,6 +62,14 @@ Bump `VERSION` in `reader/sw.js` on every deploy that changes a shell file, so u
 
 The adapted PDF reader uses [GPLv3](pdf/LICENSE). Keep the license, copyright and source notices in the distribution. Update the module list and version in `reader/pdf/sw.js` when changing the PDF application shell.
 
+### מפת הספר ונעיצת עמוד
+
+לחצו על מספר העמוד בתחתית המסך ואז על סמל הרשת כדי לפתוח את מפת הספר. אפשר גם ללחוץ על `Shift+M`. העמודים מוצגים בזוגות לפי כיוון הקריאה של הספר. אפשר לסנן את המפה לכפולות עם סימניות, הדגשות או כתב יד. החצים עוברים בין העמודים במפה, ו־`Enter` פותח את העמוד שנבחר.
+
+לחצו על הסיכה מתחת לעמוד במפה כדי לנעוץ אותו בלי לעבור אליו. אפשר גם לנעוץ את העמוד הנוכחי בעזרת הסיכה בסרגל העליון או `Shift+B`. לחיצה על הסיכה הממוספרת פותחת הצצה עם הגדלה וגלילה נפרדות. במקלדת, החזיקו את `Q` להצצה ושחררו כדי לחזור לקריאה.
+
+לכל ספר יש נעיצה אחת בכרטיסיית הדפדפן. היא נשמרת ברענון כשהדפדפן מאפשר אחסון זמני, ואינה נכללת בסימניות או בגיבוי.
+
 ## בדיקות / Tests
 
 Run `npm ci` from the repository root. The following focused checks use the included PDF fixtures and a locally installed Chromium browser.
