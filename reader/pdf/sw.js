@@ -1,5 +1,5 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261228-r11-covers';
+const VERSION = '20261228-r12-covers';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
@@ -60,7 +60,6 @@ const CORE_FILES = [
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './cover-studio.html',
   './js/cover-studio.js',
   './css/app.css',
   './LICENSE',
@@ -82,11 +81,25 @@ const CORE_FILES = [
   './vendor/pdfjs/pdf.worker.min.mjs',
 ];
 
+// Production redirects .html to the extensionless URL. A cached response with
+// a redirect chain cannot satisfy a navigation with redirect mode "manual".
+async function cacheStudio(cache) {
+  const file = './cover-studio.html';
+  const response = await fetch(file, { cache: 'reload' });
+  if (!response.ok) throw new Error('Cover studio unavailable');
+  const page = response.redirected ? new Response(response.body, { headers: response.headers }) : response;
+  await cache.put(file, page.clone());
+  await cache.put('./cover-studio', page);
+}
+
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(CORE_FILES.map((u) => new Request(u, { cache: 'reload' }))))
+      .then((c) => Promise.all([
+        c.addAll(CORE_FILES.map((u) => new Request(u, { cache: 'reload' }))),
+        cacheStudio(c),
+      ]))
       .then(() => self.skipWaiting()),
   );
 });
