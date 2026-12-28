@@ -15,6 +15,7 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
   '.epub': 'application/epub+zip',
   '.pdf': 'application/pdf',
+  '.m4a': 'audio/mp4',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',

@@ -60,7 +60,7 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
 - `reader/pdf/js/he-text.js` — Hebrew text normalization helpers, visual-order query variants, logical-order copy restoration
 - `reader/pdf/js/he-strings.js` — Hebrew UI localization dictionary
 - `reader/pdf/js/fallback-2d.js` — plain 2D canvas/HTML PDF reader fallback when WebGL is unavailable
-- `reader/pdf/js/sounds.js` — background sound chosen in Settings while a book is open (off, rain, waves, pink noise, brown noise, soft tone). Every sound is synthesised by our own code in the browser from noise and tones; no recordings, and nothing taken from Slack or any other service.
+- `reader/pdf/js/sounds.js` — optional background audio while reading. Rain, waves, pink noise, brown noise and the soft tone are synthesised in the browser. The eight separate recordings in `assets/music/` (east, night, window, sea, hall, desert, mind, forest) are unmodified M4A files from [otzara.co.il](https://otzara.co.il/bk/sound/). The code license does not grant rights to these recordings.
 
 ## Modified upstream folio files
 1. `reader/pdf/index.html` — `lang="he" dir="rtl"`, Hebrew labels/titles, back-to-`/reader/` link (`#back-to-reader`), direction toggle button (`#rb-dir`)

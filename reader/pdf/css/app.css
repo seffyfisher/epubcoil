@@ -2070,13 +2070,19 @@ html[dir='rtl'] .tk.wedge::before {
 
 /* background sound, in Settings */
 .sounds {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+.sounds + h3 {
+  margin-top: 16px;
+}
+.sounds.music {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .sounds button {
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0 4px;
   border-radius: 12px;
   background: var(--fill);
   color: var(--text2);
