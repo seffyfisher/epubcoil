@@ -58,6 +58,7 @@
   <button type="button" class="btn" id="empty-folder">הוספת תיקייה</button>
 </section>
 
+<div id="reading-progress" hidden></div>
 <nav id="tray" aria-label="עמודים וכלים" hidden>
   <div class="tray-pages">
     <button type="button" class="ib" id="rb-back" hidden></button>
@@ -79,6 +80,13 @@
   </div>
 </nav>
 <button type="button" id="tray-mini" aria-label="כלים"></button>
+
+<dialog id="typesetting" aria-labelledby="typesetting-title" dir="rtl">
+  <h2 id="typesetting-title">מעמדים את הספר מחדש</h2>
+  <p role="status"></p>
+  <progress max="1" aria-label="התקדמות העימוד"></progress>
+  <button type="button" class="btn">ביטול</button>
+</dialog>
 
 <div class="pop menu" id="add-menu" role="menu" hidden tabindex="-1">
   <button type="button" role="menuitem" id="add-files"><span data-i="file"></span>ספרים ומסמכים</button>

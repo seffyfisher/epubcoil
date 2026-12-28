@@ -302,7 +302,7 @@ export class Reader {
   }
 
 
-  finishClose() {
+  finishClose(reflow = false) {
     const app = this.app;
     for (const leaf of this.leafOf.values()) this.releaseLeaf(leaf);
     this.leafOf.clear();
@@ -335,7 +335,7 @@ export class Reader {
     app.camera.zoom = 1;
     app.shelf.syncMarkers(this.entry); // its flags as you left them
     app.shelf.syncPaper(this.entry); // and its page block, a little more read
-    app.onReaderClosed && app.onReaderClosed(this.entry);
+    if (!reflow) app.onReaderClosed?.(this.entry);
     this.entry = null;
     app.invalidate();
   }

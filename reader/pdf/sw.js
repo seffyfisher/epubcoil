@@ -1,5 +1,5 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261228-r14-jacket';
+const VERSION = '20261228-r15-typesetting';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
@@ -9,13 +9,17 @@ gestures he-rtl he-spine he-strings he-text icons ink jump lampshow leaf leaves 
 lighting lights loupe main markers openbook pages pagestore palette paper papermaps pdfdoc
 reader-common reader-fit reader-view reader room roomlight shelf shelfdeco sounds stage stamping
 store text textstore textures thumbs titles turning ui-book ui-common ui-ink ui-panel ui-pictures
-ui-room ui-shelf ui reference words years zip typeset document-worker
+ui-room ui-shelf ui reference words years zip typeset document-worker html-pages html-source reading-options ui-reading reflow
 `.trim().split(/\s+/);
 const TYPE_MODULES = `
 casts compose dta epub era faces gather greeknames grounds hyphen letters letterset lines load markup md ornaments pdf plays prose rtl scenes styles tei txt worker
 `.trim().split(/\s+/);
 const SHARED_FILES = [
   '../js/documents.js',
+  '../js/settings.js',
+  '../js/pwa.js',
+  ...['frank-ruhl-libre','david-libre','noto-serif-hebrew','heebo','assistant'].flatMap(f =>
+    ['hebrew', 'latin'].flatMap(lang => [400, 700].map(w => '../fonts/' + f + '-' + lang + '-' + w + '-normal.woff2'))),
   '../js/storage.js',
   '../js/errors.js',
   '../js/he.js',
@@ -46,19 +50,6 @@ const SHARED_FILES = [
   '../fonts/amaticsc.woff2',
   '../fonts/rubiklines.woff2',
   '../fonts/rubikbubbles.woff2',
-  '../fonts/david-libre-latin-700-normal.woff2',
-  '../fonts/david-libre-hebrew-700-normal.woff2',
-  '../fonts/noto-serif-hebrew-latin-700-normal.woff2',
-  '../fonts/noto-serif-hebrew-hebrew-700-normal.woff2',
-  '../fonts/heebo-latin-700-normal.woff2',
-  '../fonts/heebo-hebrew-700-normal.woff2',
-  '../fonts/assistant-latin-400-normal.woff2',
-  '../fonts/assistant-latin-700-normal.woff2',
-  '../fonts/frank-ruhl-libre-latin-700-normal.woff2',
-  '../fonts/assistant-hebrew-400-normal.woff2',
-  '../fonts/assistant-hebrew-700-normal.woff2',
-  '../fonts/frank-ruhl-libre-hebrew-400-normal.woff2',
-  '../fonts/frank-ruhl-libre-hebrew-700-normal.woff2',
 ];
 const CORE_FILES = [
   './',
