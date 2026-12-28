@@ -30,6 +30,20 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
   file with the PDF in local storage and backups. The 2D fallback uses the same
   conversion. The [font packs](https://github.com/proclus381/folio/tree/f87dc45aae83b6013b78d2ec3d72425b798b291f/assets/type)
   are the upstream binaries, with each typeface's separate license preserved.
+- On 28 December 2026 we added locally generated cover designs, the shelf and
+  book details previews, and support for embedded EPUB cover images. The original
+  Canvas renderer in [modern-cover.js](../js/modern-cover.js) takes design cues
+  from [Saramago](https://nicksinclair.github.io/saramago/) by Nick Sinclair
+  (geometric tiles), [iaco — tools](https://github.com/antonioiaconesso/iaco-tools)
+  by Antonio Iaconesso (layered print), [Generative Covers](https://github.com/variablestudio/var-17006-generative-covers)
+  by Marcin Ignac and Vladimir Kuchinov (a title band across a generated pattern)
+  and [Pereplet](https://github.com/gurov/pereplet) (author series and guilloché).
+  No code, fonts or artwork from those projects are bundled.
+  Additional original illustrations in [cover-illustrations.js](../js/cover-illustrations.js)
+  use the same generator as the standalone designer in [cover-studio.html](cover-studio.html).
+  The 16 display fonts listed in [cover-fonts.js](../js/cover-fonts.js) are
+  served locally under the SIL Open Font License. The individual licenses and
+  copyright notices are included alongside the fonts in [reader/fonts](../fonts/).
 - The [deployed source](https://github.com/seffyfisher/epubcoil/tree/main/reader/pdf)
   includes this directory and the shared modules in [reader](../). The
   [reader source branch](https://github.com/seffyfisher/epubcoil/tree/feature/reader-v2)

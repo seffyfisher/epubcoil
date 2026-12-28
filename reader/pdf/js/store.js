@@ -4,7 +4,7 @@
 //   books  { id, title, author, pages, aspect, size, fileName, addedAt, openedAt, spread (leaves on the left), from, cut (leaves.js), bookmarks[], look{}, outline?,
 //            shelf?, shelfName? (one of your shelves), order? (your own order) }
 //   files  { id, bytes, type }          — PDF under id, converted document's original under id + "|source"
-//   covers { id, bytes, type }          — first page or a custom picture under "<id>|own"
+//   covers { id, bytes, type }          — first page or embedded cover, custom picture under "<id>|own"
 //   marks  { key:"<id>|<page>", bookId, page, strokes[] }
 
 import { drop } from './pagestore.js';

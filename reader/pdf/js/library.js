@@ -7,7 +7,7 @@ import { strokePolygons, strokeLook } from './ink.js';
 import { NUMS, pdfNames } from './text.js';
 import { fromFor } from './leaves.js';
 import * as store from './store.js';
-import { COVER_V, coverCut, judgeCover } from './cover.js';
+import { COVER_V, analyseCover, coverCut, judgeCover } from './cover.js';
 import { detectPdfDirection } from './he-rtl.js';
 import { detectFileFormat, isReadingDocument } from '../../js/format-router.js';
 import { idFor } from '../../js/storage.js';
@@ -46,7 +46,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         already.push({ meta: byPrint.get(sourceId), file });
         continue;
       }
-      const { pdf: buf, sourceFormat, title, author, rtl } = await prepareFile(file, format);
+      const { pdf: buf, sourceFormat, title, author, rtl, cover: embedded } = await prepareFile(file, format);
       doc = await openPdf(buf);
       const fp = sourceId || `${(doc.fingerprints && doc.fingerprints[0]) || ''}:${file.size}`;
       if (!sourceId && byPrint.has(fp)) {
@@ -60,11 +60,21 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
       const dirInfo = sourceFormat ? { rtl, source: 'typeset' } : await detectPdfDirection(doc, { ...m, fileName: file.name });
       const outline = await readOutline(doc);
       const labels = await pdfNames(doc);
-      const coverW = 1024;
-      const cover = await renderPageToCanvas(doc, 1, coverW, Math.round(coverW / m.coverAspect));
-      const analysis = await judgeCover(cover, doc);
-      const coverBlob = await canvasToBlob(cover, 'image/jpeg', 0.86);
-      cover.width = cover.height = 1;
+      const image = embedded && await createImageBitmap(embedded).catch(() => null);
+      let analysis, coverBlob;
+      if (image) {
+        const sample = document.createElement('canvas');
+        sample.width = sample.height = 96;
+        sample.getContext('2d').drawImage(image, 0, 0, 96, 96);
+        image.close();
+        analysis = { ...analyseCover(sample), designed: true };
+        coverBlob = embedded;
+      } else {
+        const cover = await renderPageToCanvas(doc, 1, 1024, Math.round(1024 / m.coverAspect));
+        analysis = await judgeCover(cover, doc);
+        coverBlob = await canvasToBlob(cover, 'image/jpeg', 0.86);
+        cover.width = cover.height = 1;
+      }
       const id = newId();
       const look = chooseLook(id, m.title, analysis);
       const meta = {
@@ -89,6 +99,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         fingerprint: fp,
         look,
         coverV: COVER_V,
+        ...(image && { embeddedCover: true }),
         shelf,
         shelfName,
         section: (shelf && sectionFor && sectionFor(file)) || null,
