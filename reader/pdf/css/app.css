@@ -1973,8 +1973,41 @@ html[dir='rtl'] #back-to-reader svg {
 }
 
 #back-to-reader {
+  align-self: center;
+  height: 36px;
+  padding-inline: 12px;
+  margin-inline-end: 6px;
+  gap: 6px;
+  border: 1px solid var(--fill2);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
   text-decoration: none;
   color: inherit;
+}
+#back-to-reader svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 620px) {
+  #back-to-reader,
+  body[data-mode='shelf'] #bar-name {
+    position: absolute;
+    top: calc(var(--t) + 58px);
+  }
+  #back-to-reader {
+    right: calc(var(--r) + 16px);
+  }
+  body[data-mode='shelf'] #bar-name {
+    left: calc(var(--l) + 12px);
+    max-width: calc(100% - var(--l) - var(--r) - 200px);
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 360px) {
+  body[data-mode='shelf'] #light-time {
+    display: none;
+  }
 }
 
 /* Touch targets & mobile ergonomics */

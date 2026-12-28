@@ -1459,8 +1459,6 @@ export async function initApp() {
       }
     });
 
-  await refreshLibrary();
-
   // Format chooser (EPUB | PDF)
   $('#format-tab-epub')?.addEventListener('click', () => setFormatTab('epub'));
   $('#format-tab-pdf')?.addEventListener('click', () => setFormatTab('pdf'));
@@ -1579,6 +1577,9 @@ export async function initApp() {
       persistLocationNow();
     }
   });
+
+  // Bind the picker and drop handlers before waiting for the saved books in IndexedDB.
+  await refreshLibrary();
 
   // PWA features: Service Worker, Install Hint, LaunchQueue, Fullscreen
   initServiceWorker({
