@@ -1,5 +1,5 @@
 // Is a PDF's first page the book's cover? Then it is printed on the outside of the front board, and what lies behind it
-// begins the leaves (leaves.js). Otherwise it belongs inside, where it can be read, and the board gets a stamped title.
+// begins the leaves (leaves.js). Otherwise it belongs inside, where it can be read, and the board gets a generated cover.
 //
 // Colour alone doesn't tell: an old scan's first page of text is yellow, brown or grey all over. What tells is whether it is
 // the same paper as the pages after it. A board, a wrapper, marbled paper are not; a title page is. And lines of print, one

@@ -1,5 +1,5 @@
 // Folio, Copyright (C) 2026 proclus381, GPL-3.0-only.
-// Adapted for epub.co.il 2026-12-26. One isolated conversion per worker.
+// Adapted for epub.co.il 2026-12-26 and 2026-12-28. One isolated conversion per worker.
 import { Book } from './compose.js';
 import { readEpub } from './epub.js';
 import { prepare } from './load.js';
@@ -77,7 +77,11 @@ async function convert({ file, title, format, story }) {
   look.front = 'none';
   const { type, hyphens } = await prepare(look, story, { bin, text });
   const made = new Book(story, look, type, hyphens).make({});
-  return { pdf: await made.pdf.save(), rtl: made.rtl, title: story.title, author: story.author };
+  // A declared EPUB cover can be outside the reading order. Keep it separate from the pages.
+  const art = story.cover;
+  const image = art?.bytes && (story.images.get(art.href) || await picture(art.bytes, art.type).catch(() => null));
+  const cover = image ? new Blob([image.jpeg], { type: 'image/jpeg' }) : null;
+  return { pdf: await made.pdf.save(), rtl: made.rtl, title: story.title, author: story.author, cover };
 }
 
 self.onmessage = async ({ data }) => {

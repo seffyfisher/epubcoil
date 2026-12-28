@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>סטודיו לכריכות · epub.co.il</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  --ink: #25251f; --muted: #69695e; --line: #deded5; --sheet: #fdfcf8;
+  --accent: #c13b22; --pad: clamp(18px, 2.25vw, 44px);
+  font: 16px "Studio", "Jacket-assistant", Arial, sans-serif; color: var(--ink); background: var(--sheet);
+}
+body,h1,h2,p { margin: 0 }
+button,input,select { font: inherit; color: inherit }
+button,select { cursor: pointer }
+button { background: none; padding: 0; border: 0; touch-action: manipulation }
+button:disabled { cursor: default; opacity: .35 }
+button:not(:disabled):hover { color: var(--accent) }
+:focus-visible { outline: 3px solid #2970b5; outline-offset: 3px }
+svg { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round }
+header,.row,.export,.brand,.step,.lead { display: flex; gap: 12px; align-items: center }
+header,.row,.lead { justify-content: space-between }
+header { height: 78px; padding: 0 var(--pad); border-bottom: 1px solid var(--line); background: var(--sheet) }
+h1, h2, button, input, select, #name { font-family: "Jacket-assistant", Arial, sans-serif; font-weight: 700 }
+h1 { font-size: 26px; letter-spacing: -.7px }
+.brand svg { width: 38px; height: 42px; color: var(--accent); stroke: none; fill: currentColor }
+.brand small { margin-inline-start: 8px; color: var(--muted); font-size: 15px; letter-spacing: .4px }
+.export { gap: 18px }
+select { background: transparent; border: 0; padding: 4px }
+#resolution { font: 14px Arial,sans-serif }
+#download, #next { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 21px; border-radius: 9px; color: white; background: var(--ink) }
+#download:not(:disabled):hover, #next:hover { color: white; background: var(--accent) }
+main { display: grid; grid-template-columns: clamp(300px,24vw,400px) 1fr clamp(350px,32vw,610px); height: calc(100dvh - 78px); min-height: 630px }
+.panel { padding: 26px var(--pad); overflow: auto; scrollbar-width: thin; scrollbar-color: #cac9bf transparent }
+h2 { font-size: 21px; letter-spacing: -.35px }
+label,.subhead { display: block; font-size: 15px; color: var(--muted) }
+input, .fields select {
+  display: block; width: 100%; min-width: 0; border: 1px solid #d5d4ca; background: #fff;
+  padding: 0 12px; border-radius: 7px; font-size: 18px; color: var(--ink); height: 43px; margin-top: 6px;
+}
+.fields { display: grid; gap: 14px; margin-block-start: 15px }
+.font-row { display: grid; gap: 12px; grid-template-columns: 1fr 82px }
+.font-row label { min-width: 0 }
+#pages { text-align: start }
+#palette-name { color: var(--muted); font-size: 15px }
+.paints { border-top: 1px solid var(--line); padding-top: 21px; margin-top: 23px }
+#inks { display: grid; grid-template-columns: repeat(5, 1fr); gap: 13px 10px; margin-top: 20px }
+#inks button { height: 34px; display: flex; border-radius: 6px; overflow: hidden; outline: 1px solid #0001; outline-offset: -1px; justify-content: center; align-items: center }
+#inks i { flex: 1; height: 100% }
+#inks [aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 3px }
+#inks button:hover,#inks button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px }
+#inks button:first-child { background: #ebeae3; font-size: 14px }
+#preview { background: radial-gradient(ellipse at 52% 38%,#f1efe7 0%,#e9e6dc 85%); display: grid; grid-template-rows: auto 1fr auto; padding: 26px var(--pad) 32px; min-width: 0 }
+#name { font-size: 18px }
+#version { color: var(--muted); font-size: 15px }
+#stage { display: grid; place-items: center; padding-block: 24px 44px }
+.jacket {
+  width: min(88%, 460px, max(265px, calc((100dvh - 300px) * .66667)));
+  position: relative; box-shadow: 1px 2px 1px #24190836,0 5px 7px #31230826, -5px 24px 30px -8px #34230840;
+}
+.jacket:after { content: ""; pointer-events: none; position: absolute; inset: 0; background: linear-gradient(to left,#0003, #fff1 .6%, #0001 1.2%, transparent 2.2%, #0002 3.4%,#fff2 4%,transparent 5.5%) }
+canvas { display: block; width: 100%; height: auto }
+.step { justify-content: center; gap: 10px }
+#previous { width: 44px; height: 44px; border-radius: 9px; border: 1px solid #bab8ae; display: grid; place-items: center }
+#shuffle { display: flex; align-items: center; gap: 7px; min-height: 44px; padding-inline: 7px }
+.catalog { display: flex; flex-direction: column; padding-bottom: 0; padding-inline: 0; overflow: hidden }
+.catalog .row,#groups { margin-inline: var(--pad) }
+#total { font-size: 15px; color: var(--muted) }
+#groups { display: flex; align-items: center; justify-content: space-between; padding: 13px 0 16px; gap: 2px }
+#groups button { padding: 7px 9px; color: var(--muted); font-size: 15px; border-radius: 7px }
+#groups [aria-pressed=true] { color: var(--ink); background: #eae9e0 }
+#styles { display: grid; grid-template-columns: repeat(3,1fr); gap: 21px clamp(12px,1.3vw,25px); padding: 6px var(--pad) 28px; overflow: auto; scrollbar-width: thin; scrollbar-color: #cac9bf transparent }
+#styles button { font-size: 14px; color: var(--muted); min-width: 0 }
+#styles canvas { margin-bottom: 8px; box-shadow: 0 2px 5px #302e251c,0 0 0 1px #0001 }
+#styles [aria-pressed=true] { color: var(--accent) }
+#styles [aria-pressed=true] canvas, #styles button:hover canvas { outline: 2px solid var(--accent); outline-offset: 3px }
+#message { position: fixed; inset: auto 50% 12px auto; transform: translateX(50%); padding: 10px 20px; background: var(--ink); color: #fff; border-radius: 8px; z-index: 4 }
+#message:empty { display: none }
+@media (max-width: 1090px) {
+  main { grid-template-columns: 285px 1fr 310px }
+  #groups button { padding-inline: 6px }
+  #preview { padding-inline: 14px }
+  #next { padding-inline: 12px }
+  #shuffle { padding-inline: 2px }
+  .step { gap: 7px; font-size: 15px }
+}
+@media (max-width: 900px) {
+  header { position: sticky; top: 0; z-index: 3; height: 68px }
+  main { display: grid; grid-template-columns: 1fr 1fr; height: auto }
+  .catalog { grid-column: 1/-1; padding-top: 23px }
+  #groups { justify-content: flex-start; gap: 10px }
+  #groups button { padding-inline: 10px }
+  #styles { grid-template-columns: repeat(5,1fr) }
+  .jacket { width: min(85%,300px) }
+  .brand small { display: none }
+}
+@media (max-width: 650px) {
+  :root { --pad: 17px }
+  header { height: 63px; gap: 6px; padding-inline: 13px }
+  .brand, .export { gap: 7px }
+  .brand svg { width: 24px; height: 28px }
+  h1 { font-size: 19px }
+  #resolution { font-size: 12px; max-width: 111px; min-height: 38px; padding: 0 }
+  #download { min-height: 39px; padding: 0 12px; gap: 5px; font-size: 15px }
+  #download svg { width: 18px }
+  .extra { display: none }
+  main { display: flex; flex-direction: column }
+  #preview { order: -1; padding: 13px var(--pad) 15px }
+  #stage { padding-block: 9px 24px }
+  .jacket { width: min(48vw, 24dvh) }
+  .settings { padding-block: 16px 20px; border-bottom: 1px solid var(--line) }
+  .fields { grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 7px }
+  .fields label { min-width: 0 }
+  .fields > label:last-child { grid-column: 1/-1 }
+  .font-row { grid-column: 1/-1; grid-template-columns: 1fr 1fr }
+  .paints { margin-top: 16px; padding-top: 12px }
+  #inks { gap: 12px; margin-top: 12px }
+  #inks button { height: 32px }
+  #groups { gap: 2px; justify-content: space-between }
+  #groups button { padding: 10px 7px }
+  #styles { grid-template-columns: repeat(3,1fr); gap: 16px }
+}
+@media (max-width: 375px) {
+  .brand svg, #download svg { display: none }
+  h1 { font-size: 17px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M1 8 10 4V35L1 39ZM13 4H22V35H13ZM24 6 32 3 40 33 32 36Z"/></svg>
+    <h1>סטודיו לכריכות</h1><small dir="ltr">epub.co.il</small>
+  </div>
+  <div class="export">
+    <select id="resolution" dir="ltr" aria-label="גודל התמונה בפיקסלים">
+      <option value="1500">1000 × 1500</option>
+      <option value="2400">1600 × 2400</option>
+      <option value="3000">2000 × 3000</option>
+    </select>
+    <button id="download" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+      <span>הורדה<span class="extra"> כ־PNG</span></span>
+    </button>
+  </div>
+</header>
+<main>
+  <section class="panel settings" aria-label="הגדרות כריכה">
+    <h2>פרטי הספר</h2>
+    <div class="fields">
+      <label>שם הספר<input id="title" dir="auto" value="שעת האור" maxlength="250" placeholder="שם הספר"></label>
+      <label>מחבר או מחברת<input id="author" dir="auto" value="שירה רז" maxlength="150" placeholder="לא חובה"></label>
+      <div class="font-row">
+        <label>גופן הכותרת<select id="font"><option value="">לפי הסגנון</option></select></label>
+        <label>עמודים<input id="pages" type="number" inputmode="numeric" min="1" max="10000" value="216"></label>
+      </div>
+      <label>גופן שם המחבר<select id="byline"><option value="">ברירת מחדל</option></select></label>
+    </div>
+    <div class="paints">
+      <div class="row"><h2>צבעי הדפסה</h2><span id="palette-name"></span></div>
+      <div id="inks" role="group" aria-label="פלטת צבעים"></div>
+    </div>
+  </section>
+  <section id="preview" aria-label="תצוגה מקדימה">
+    <div class="lead" aria-live="polite"><strong id="name"></strong><span id="version"></span></div>
+    <div id="stage"><div class="jacket"><canvas id="cover" width="800" height="1200" role="img"></canvas></div></div>
+    <div class="step">
+      <button id="previous" aria-label="גרסה קודמת" title="גרסה קודמת" disabled><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button id="next">עוד גרסה<svg viewBox="0 0 24 24"><path d="M5 8a8 8 0 1 1-1 6M5 3v5h5"/></svg></button>
+      <button id="shuffle"><svg viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-4-4 4 4-4 4M3 18h2c2 0 3-1 5-3m4-6c1-2 3-3 5-3h2m-4-4 4 4-4 4"/></svg>הפתעה</button>
+    </div>
+  </section>
+  <section class="panel catalog" aria-label="גלריית סגנונות">
+    <div class="row"><h2>סגנונות</h2><span id="total"></span></div>
+    <nav id="groups" aria-label="משפחת סגנונות"></nav>
+    <div id="styles"></div>
+  </section>
+</main>
+<p id="message" role="status"></p>
+<script type="module" src="./js/cover-studio.js"></script>
+</body>
+</html>
