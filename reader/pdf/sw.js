@@ -1,5 +1,5 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261228-r8';
+const VERSION = '20261228-r9-music';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
@@ -80,12 +80,43 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Media elements often request just a byte range. Store one complete track on
+// first use, never a partial response, so seeking and looping also work offline.
+async function musicResponse(req) {
+  const cache = await caches.open(CACHE);
+  let file = await cache.match(req.url);
+  if (!file) {
+    file = await fetch(req.url);
+    if (file.status !== 200 || file.redirected || file.headers.get('content-type')?.startsWith('text/')) return file;
+    await cache.put(req.url, file.clone()).catch(() => {}); // storage may be full
+  }
+  const range = /^bytes=(\d*)-(\d*)$/i.exec(req.headers.get('range'));
+  if (!range || !(range[1] || range[2])) return file;
+  const blob = await file.blob();
+  const start = range[1] ? Number(range[1]) : Math.max(0, blob.size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), blob.size - 1) : blob.size - 1;
+  if (start > end) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${blob.size}` } });
+  return new Response(blob.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': 'audio/mp4',
+      'Accept-Ranges': 'bytes',
+      'Content-Length': String(end - start + 1),
+      'Content-Range': `bytes ${start}-${end}/${blob.size}`,
+    },
+  });
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (!url.href.startsWith(self.registration.scope) && !SHARED_FILES.some((f) => new URL(f, self.registration.scope).href === url.href)) return;
+  if (url.href.startsWith(new URL('./assets/music/', self.registration.scope).href) && url.pathname.endsWith('.m4a')) {
+    e.respondWith(musicResponse(req));
+    return;
+  }
 
   // A browser opening a notice directly must never cache it as the reader's home page.
   if (req.mode === 'navigate' && url.pathname === new URL(self.registration.scope).pathname) {

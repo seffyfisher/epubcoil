@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pdfDir = path.join(__dirname, 'fixtures/pdf');
 const IDS = ['rain', 'waves', 'pink', 'brown', 'hum'];
+const MUSIC = ['east', 'night', 'window', 'sea', 'hall', 'desert', 'mind', 'forest'];
 const BOOK = 'long-320.pdf'; // 320 pages, so a turn always has pages left
 
 async function ready(page) {
@@ -76,7 +77,10 @@ test.describe('PDF reader background sound', () => {
     await page.evaluate(() => window.__folioApp.ui.pokeChrome(60000));
     await page.locator('#settings-btn').click();
     const chips = page.locator('#st-sound [data-sound]');
-    await expect(chips).toHaveText(['כבוי', 'גשם', 'גלים', 'רעש ורוד', 'רעש חום', 'צליל רך']);
+    await expect(chips).toHaveText([
+      'כבוי', 'גשם', 'גלים', 'רעש ורוד', 'רעש חום', 'צליל רך',
+      'מזרח', 'לילה', 'חלון', 'ים', 'אולם', 'מדבר', 'מחשבות', 'יער',
+    ]);
     await expect(page.locator('[data-sound="off"]')).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#st-sound-vol')).toBeHidden();
     expect((await sound(page)).voice).toBeNull();
@@ -110,9 +114,25 @@ test.describe('PDF reader background sound', () => {
       console.log('audio device unavailable: master gain stays at', await page.evaluate(() => window.__folioSound.master.gain.value), 'until the clock runs; target', gainTargets.at(-1));
     }
 
-    // switch sound: the old one goes, the new one plays
+    // Music shares the volume and selection with the generated sounds. Load only the chosen track.
+    expect(await page.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('.m4a')))).toBe(false);
+    for (const id of MUSIC) {
+      const chip = page.locator(`[data-sound="${id}"]`);
+      await chip.click();
+      await expect(chip).toHaveAttribute('aria-checked', 'true');
+      await expect(chips.and(page.locator('[aria-checked="true"]'))).toHaveCount(1);
+      await page.waitForFunction((id) => {
+        const { voice, pref } = window.__folioSound;
+        const media = voice?.media;
+        return pref.volume === 0.2 && voice?.id === id && media?.loop && media.currentSrc.endsWith('/' + id + '.m4a')
+          && !media.paused && media.currentTime > 0 && Math.abs(media.duration - 200) < 0.1;
+      }, id, { timeout: 10000 });
+    }
+    const oldTrack = await page.evaluateHandle(() => window.__folioSound.voice.media);
     await page.locator('[data-sound="brown"]').click();
     await expect.poll(async () => (await sound(page)).voice).toBe('brown');
+    await page.waitForFunction((media) => media.paused && !media.hasAttribute('src'), oldTrack);
+    await oldTrack.dispose();
 
     await page.reload();
     await ready(page);
@@ -268,8 +288,7 @@ test.describe('PDF reader background sound', () => {
     console.log(JSON.stringify(m));
   });
 
-  test('offline: the sound module is kept by the service worker', async ({ page, context, browserName }) => {
-    test.skip(browserName === 'webkit' && false);
+  test('offline: the worker keeps the sound module and serves ranges of selected tracks', async ({ page, context }) => {
     await page.goto('/reader/pdf/');
     await ready(page);
     await page.evaluate(() => navigator.serviceWorker.ready);
@@ -278,9 +297,22 @@ test.describe('PDF reader background sound', () => {
       for (const k of keys) if (await (await caches.open(k)).match('./js/sounds.js', { ignoreSearch: true })) return true;
       return false;
     }, null, { timeout: 20000 });
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    const cached = await page.evaluate(async () => {
+      const url = './assets/music/night.m4a';
+      if (await caches.match(url)) return 'precached';
+      const first = await fetch(url, { headers: { Range: 'bytes=0-1' } });
+      return [first.status, (await first.arrayBuffer()).byteLength, (await caches.match(url))?.status];
+    });
+    expect(cached).toEqual([206, 2, 200]);
     await context.setOffline(true);
     const res = await page.evaluate(async () => (await fetch('./js/sounds.js')).status);
     expect(res).toBe(200);
+    const bytes = await page.evaluate(async () => {
+      const part = await fetch('./assets/music/night.m4a', { headers: { Range: 'bytes=4-10' } });
+      return [part.status, await part.text()];
+    });
+    expect(bytes).toEqual([206, 'ftypM4A']);
     await context.setOffline(false);
   });
 });

@@ -9,6 +9,8 @@
 
 המדף התלת־ממדי מעמד את המסמך במכשיר פעם אחת ושומר PDF עם עמודים קבועים לצד המקור. הגיבוי כולל את שניהם. הסימניות וההערות נשמרות בנפרד בכל מצב קריאה. בדפדפן ללא WebGL אפשר לקרוא את העמודים בתצוגה דו־ממדית.
 
+בהגדרות הקורא התלת־ממדי אפשר לבחור צליל רקע או אחד משמונה קטעי מוזיקה. בוחרים ״כבוי״ כדי להפסיק את ההשמעה. הבחירה והעוצמה נשמרות במכשיר. המוזיקה מתנגנת בלולאה רק כשספר פתוח והלשונית גלויה. כל קטע נטען בהשמעה הראשונה ונשמר במטמון לשימוש ללא חיבור כל עוד יש מקום במכשיר.
+
 העימוד עשוי לשנות את הפריסה, הטבלאות וגודל התמונות. אין הרצה של פקודות מאקרו, סקריפטים או טעינה של תמונות חיצוניות מקובצי HTML. מסמכי Office מוגבלים ל־64 MiB וקובצי טקסט, HTML ו־Markdown ל־12 MiB. נדרש עותק ללא הגנת סיסמה או DRM.
 
 The static reader includes its document importers. To regenerate `reader/vendor/documents/` from the pinned packages on the reader source branch, run `npm ci` followed by `npm run build:documents`. The worker entry point is `tools/document-worker.js`. Both reader service workers cache the shared importers for offline use. Fonts for less common scripts are fetched on demand.
