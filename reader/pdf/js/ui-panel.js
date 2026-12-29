@@ -679,7 +679,7 @@ export class PanelUI {
         zoom: look.zoom ?? 100, cropX: look.cropX ?? 50, cropY: look.cropY ?? 50,
         palette: palette.value, font: font.value, byline: byline.value, variant,
         foil: foil.value, accent: look.accent, material: bindingKind(look), spine: look.spineStyle || 'serif',
-        back: look.backStyle || 'seal', direction: meta.rtl ? 'rtl' : 'ltr',
+        back: look.backStyle || 'seal', direction: meta.rtl === false ? 'ltr' : 'rtl',
         aspect: meta.aspect || 0.7, paper: app.paperFor(meta).calRel || 1,
       });
       if (token) params.set('session', token);

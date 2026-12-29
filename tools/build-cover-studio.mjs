@@ -9,7 +9,7 @@ const destination = process.argv[2];
 if (!destination) throw new Error('Supply an output HTML file');
 const read = file => readFile(new URL(file, root), 'utf8');
 const fonts = {};
-const notices = ['pdf/COPYRIGHT', 'pdf/LICENSE', 'pdf/NOTICE.md'];
+const notices = ['pdf/vendor/three/LICENSE', 'pdf/COPYRIGHT', 'pdf/LICENSE', 'pdf/NOTICE.md'];
 for (const file of (await readdir(new URL('fonts/', root))).sort()) {
   if (file.startsWith('LICENSE-')) notices.push('fonts/' + file);
   if (!file.endsWith('.woff2') || (file.includes('-400-normal') && !file.startsWith('assistant-') && !file.startsWith('frank-ruhl-libre-hebrew-'))) continue;
@@ -33,9 +33,10 @@ for (const file of await readdir(new URL('pdf/assets/collection/', root))) {
 }
 const { outputFiles } = await build({
   entryPoints: [fileURLToPath(new URL('pdf/js/cover-studio.js', root))],
+  alias: { three: fileURLToPath(new URL('pdf/vendor/three/three.module.min.js', root)) },
   bundle: true, write: false, format: 'esm', charset: 'utf8',
 });
-const html = await read('pdf/cover-studio.html');
+const html = (await read('pdf/cover-studio.html')).replace(/<script type="importmap">.*?<\/script>/, '');
 const license = (await Promise.all(notices.map(read))).join('\n\n');
 const scripts = [
   '<script type="text/plain" id="licenses">' + license.replace(/<\/script/gi, '<\\/script') + '</script>',
