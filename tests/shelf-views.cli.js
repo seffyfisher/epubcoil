@@ -37,6 +37,7 @@ async page => {
     else await label.click();
     await page.locator('#arrange-pop').waitFor({ state: 'hidden' });
     await settle();
+    check(await page.evaluate(() => window.__folioApp.titles.group.visible) === (view === 'classic'), view + ' title visibility');
     check(await page.evaluate(v => window.__folioApp.shelf.view === v && localStorage.getItem('folio.shelfView') === v, view), view + ' preference');
   };
   const faces = () => page.evaluate(() => window.__folioApp.shelf.entries.filter(e => Math.abs(e.yaw) < 0.04).map(e => e.meta.id));
@@ -83,6 +84,7 @@ async page => {
   }), 'Aligned stack in reading order');
   await hit(0);
   check((await faces()).join() === ids[0], 'First tap stands up the chosen book');
+  check(await page.evaluate(() => !window.__folioApp.titles.group.visible), 'A raised stack book has no title above it');
   await hit(0);
   await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading');
   check(await page.evaluate(id => window.__folioApp.reader.meta.id === id, ids[0]), 'Second tap opens the same book');
@@ -122,6 +124,7 @@ async page => {
   } finally {
     await page.context().setOffline(false);
   }
+  await choose('classic');
   await choose('covers');
   check(JSON.stringify(await faces()) === JSON.stringify(ids), 'All covers face forward, preserving order');
   await hit(1);
