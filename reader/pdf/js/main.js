@@ -301,6 +301,8 @@ class App {
     if (openId) {
       history.replaceState(null, '', './');
       this.openBookById(openId);
+    } else if (params.get('samples') === '1') {
+      document.getElementById('add-samples')?.click();
     }
   }
 

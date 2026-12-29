@@ -1,5 +1,5 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261229-r24-studio-imports';
+const VERSION = '20261229-r25-sample-books';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
@@ -15,6 +15,10 @@ const TYPE_MODULES = `
 casts compose dta epub era faces gather greeknames grounds hyphen letters letterset lines load markup md ornaments pdf plays prose rtl scenes styles tei txt worker
 `.trim().split(/\s+/);
 const SHARED_FILES = [
+  '../samples/gallery.js',
+  '../samples/shelf.js',
+  '../samples/shelf.css',
+  '../samples/catalog.json',
   '../js/documents.js',
   '../js/settings.js',
   '../js/pwa.js',
