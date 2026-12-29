@@ -73,6 +73,12 @@ async function openBook(name) {
   assert.equal(bytes.subarray(30, 58).toString(), 'mimetypeapplication/epub+zip');
   return JSZip.loadAsync(bytes);
 }
+const labPath = '/tools/hebrew/hebrew-lab.epub';
+assert(lab.includes('href="' + labPath + '"'));
+const hebrewBook = await JSZip.loadAsync(readFileSync('dist' + labPath));
+const labToc = await hebrewBook.file('EPUB/nav.xhtml').async('text');
+assert.equal((labToc.match(/<li>/g) || []).length, 15);
+assert(!(await hebrewBook.file('EPUB/start.xhtml').async('text')).includes('תצוגה מקדימה'));
 const book = await openBook('epub-course');
 const toc = await book.file('EPUB/nav.xhtml').async('text');
 const opf = await book.file('EPUB/package.opf').async('text');

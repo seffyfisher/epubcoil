@@ -20,6 +20,7 @@ const prompts = [
     <p class="kicker">טיפוגרפיה עברית · 4 ניסויים · {articles.length} מאמרים</p>
     <h1>מעבדת עברית</h1>
     <p class="lede">מה אפשר לעשות באות אחת? מתחילים בשי״ן שיורדת שלוש שורות ומסיימים בשתי נקודות שנפגשות מעל מילה.</p>
+    <a class="button-primary" href="/tools/hebrew/hebrew-lab.epub" download>הורדת 12 המאמרים ודף התרגול כ־EPUB</a>
     <nav aria-label="מעבר לניסוי">
       {experiments.map((kind,i)=><a href={"#"+kind}><bdi>0{i+1}</bdi> {labels[i]}</a>)}
     </nav>
