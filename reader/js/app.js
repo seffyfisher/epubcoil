@@ -768,7 +768,7 @@ function resolveBookElement(target, doc, hostX, hostY) {
 /**
  * Evaluate a tap inside the book viewport or iframe document and trigger
  * direction-aware page turn (left/right third) or chrome toggle (centre),
- * while ignoring drags, text selections, links, and images.
+ * while ignoring drags, text selections, links, and zoomable images.
  */
 function handleViewerTap({ hostX, hostY, target, doc }) {
   const now = performance.now();
@@ -799,15 +799,14 @@ function handleViewerTap({ hostX, hostY, target, doc }) {
   }
 
   const mediaEl = el?.closest?.('img, svg, image');
-  if (mediaEl && sectionDoc && sectionDoc !== document) {
-    if (!currentBook?.isFixedLayout) {
-      if (lastImageTap.el === mediaEl && now - lastImageTap.time < 360) {
-        lastImageTap = { el: null, time: -1e9 };
-        lastTapHandledAt = now;
-        openImageViewer(mediaEl);
-      } else {
-        lastImageTap = { el: mediaEl, time: now };
-      }
+  // Fixed-layout images can fill the page, so keep the normal tap zones active.
+  if (mediaEl && sectionDoc && sectionDoc !== document && !currentBook?.isFixedLayout) {
+    if (lastImageTap.el === mediaEl && now - lastImageTap.time < 360) {
+      lastImageTap = { el: null, time: -1e9 };
+      lastTapHandledAt = now;
+      openImageViewer(mediaEl);
+    } else {
+      lastImageTap = { el: mediaEl, time: now };
     }
     return;
   }

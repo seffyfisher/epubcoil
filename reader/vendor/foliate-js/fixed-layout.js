@@ -172,7 +172,8 @@ export class FixedLayout extends HTMLElement {
             iframe.src = src
         })
     }
-    #render(side = this.#side) {
+    #render() {
+        const side = this.#side
         if (!side) return
         const left = this.#left ?? {}
         const right = this.#center ?? this.#right ?? {}
@@ -334,7 +335,10 @@ export class FixedLayout extends HTMLElement {
     async goToSpread(index, side, reason) {
         if (index < 0 || index > this.#spreads.length - 1) return
         if (index === this.#index) {
-            this.#render(side)
+            const changed = side && side !== this.#side
+            if (changed) this.#side = side
+            this.#render()
+            if (changed) this.#reportLocation(reason)
             return
         }
         this.#index = index
