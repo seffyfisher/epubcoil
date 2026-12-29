@@ -31,6 +31,7 @@ const intro = sections.find(item => item.key === section)!.description;
     <p class="kicker">מדור</p><h1>{sectionMap[section]}</h1><p class="lede">
       {intro} <a href={`/articles/?section=${section}`}>סינון {list.length} מאמרים לפי רמה</a>
     </p>
+    {section === "hebrew" && <a class="button-primary" href="/tools/hebrew/">למעבדת העברית · ארבעה ניסויים</a>}
   </section><ol class="entry-list">
     {
       list.map((article) => (

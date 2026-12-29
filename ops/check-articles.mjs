@@ -13,6 +13,8 @@ const bodies = new Set();
 const levels = {};
 const course = read('dist/course/index.html');
 const lessons = new Map();
+const lab = read('dist/tools/hebrew/index.html');
+const byLevel = new Map();
 const rank = ['מתחילים', 'ביניים', 'מתקדמים', 'מומחים'];
 let drafts = 0;
 const base = 'src/content/articles';
@@ -37,6 +39,13 @@ for (const entry of readdirSync(base, {recursive: true})) {
   bodies.add(text);
   assert(data.level && data.sources.length, path);
   assert(read(page).includes('data-rank="' + (rank.indexOf(data.level) + 1) + '"'), path);
+  if (data.hebrewLab) {
+    assert.equal(data.section, 'hebrew');
+    assert(lab.includes('id="' + data.hebrewLab + '"'), path);
+    assert(lab.includes('href="' + path + '"'), path);
+    assert(read(page).includes('href="/tools/hebrew/#' + data.hebrewLab + '"'), path);
+    byLevel.set(data.level, (byLevel.get(data.level) ?? 0) + 1);
+  }
   if (data.courseStep) {
     const step = data.courseStep;
     assert(!lessons.has(step), path);
@@ -53,6 +62,10 @@ const review = JSON.parse(read('dist/_review.json'));
 assert.deepEqual(review.missingInternalLinks, []);
 assert.deepEqual(review.descriptionOutsideRange, []);
 assert.equal(lessons.size, 40);
+for (const level of rank) assert(byLevel.get(level) >= 3, level);
+for (const asset of ['SILEOT.woff', 'SILEOTSR.woff', 'Licenses.txt']) {
+  assert(existsSync('dist/fonts/ezra/' + asset), asset);
+}
 async function openBook(name) {
   const bytes = readFileSync('dist/course/' + name + '.epub');
   assert.equal(bytes.readUInt16LE(8), 0, 'mimetype must be uncompressed');

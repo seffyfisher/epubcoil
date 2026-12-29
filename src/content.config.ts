@@ -1,4 +1,5 @@
 import { defineCollection, z } from "astro:content";
+import { experiments as hebrewExperiments } from "./lib/hebrew-lab";
 import { levels, courseSize } from "./lib/course";
 import { glob, file } from "astro/loaders";
 
@@ -35,6 +36,7 @@ const articles = defineCollection({
     description: z.string().min(50).max(220),
     section: z.enum(SECTION_KEYS),
     level: z.enum(levels).optional(),
+    hebrewLab: z.enum(hebrewExperiments).optional(),
     courseStep: z.number().int().min(1).max(courseSize).optional(),
     order: z.number().default(100),
     /** 1-2 sentence direct answer: answer box + JSON-LD. */

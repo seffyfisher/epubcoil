@@ -36,7 +36,7 @@ export const sections: readonly Section[] = [
   {
     key: "hebrew",
     title: "עברית וימין־לשמאל",
-    description: "טקסט עברי, ניקוד וכיווניות.",
+    description: "אותיות פתיחה, ניקוד, טעמי מקרא ועיצוב מימין לשמאל.",
   },
   {
     key: "production",

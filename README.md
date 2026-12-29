@@ -32,6 +32,7 @@ npm run preview   # הצגת dist מקומית
 |title, description, answer|string|התיאור רצוי באורך 120–160 תווים|
 |section|enum|basics, reading, hebrew, accessibility, workshop, production, design, css, js, experiments|
 |level|enum|מתחילים, ביניים, מתקדמים, מומחים|
+|hebrewLab|enum|קישור ניסוי לסדרת העברית בלבד. בחרו opening, readings, layers או microscope.|
 |courseStep|number|מספר שיעור בסדרת EPUB מאפס למאה בלבד, 1 עד 40. השמיטו ממאמר רגיל.|
 |order|number|סדר במדור|
 |published, updated|date|YYYY-MM-DD|

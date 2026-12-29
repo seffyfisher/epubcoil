@@ -1,0 +1,124 @@
+---
+import { readings, verse, samples, specimens, type Experiment } from "../lib/hebrew-lab";
+interface Props { kind: Experiment }
+const { kind } = Astro.props;
+---
+<div class="experiment" data-experiment={kind} data-pagefind-ignore>
+  {kind === "opening" && <>
+    <div class="book">
+      <p class="opener" data-mode="drop"><span class="initial">{samples[0][0]}</span><span>{samples[0][1]}</span><span>{samples[0][2]}</span></p>
+    </div>
+    <div class="controls" hidden>
+      <fieldset>
+        <legend>צורת הפתיחה</legend>
+        {[["drop","אות שוקעת"],["letter","אות מוגדלת"],["word","מילה שלמה"],["plain","רגילה"]].map(([value,text],i)=>
+          <label><input type="radio" name="opening-mode" value={value} checked={i===0}/>{text}</label>)}
+      </fieldset>
+      <label>פתיחה לדוגמה <select>{samples.map(([a,b],i)=><option value={i}>{a+b}</option>)}</select></label>
+      <details data-custom hidden>
+        <summary>נסו פתיחה משלכם</summary>
+        <label>פסקה שמתחילה באות עברית<textarea rows="3" maxlength="420" spellcheck="false" placeholder="הדביקו כאן את המשפט הראשון של הפרק"></textarea></label>
+        <button type="button">חזרה לדוגמה</button>
+      </details>
+      <p class="remark" role="status"></p>
+    </div>
+  </>}
+  {kind === "readings" && <>
+    <div class="book riddle">
+      <p class="large" aria-live="polite"><span>רכבת</span> בלילה</p>
+      <p class="clue">{readings[0][2]}</p>
+    </div>
+    <fieldset class="controls" hidden>
+      <legend>מי נמצא בתמונה?</legend>
+      {readings.map(([label],i)=><label><input type="radio" name="reading" value={i} checked={i===0}/>{label}</label>)}
+      <label><input type="checkbox" disabled />להשאיר רק סימן מסייע אחד</label>
+    </fieldset>
+  </>}
+  {kind === "layers" && <>
+    <div class="book">
+      <p class="large" aria-live="polite">{verse}</p>
+    </div>
+    <div class="controls" hidden>
+      <fieldset>
+        <legend>מה להשאיר בטקסט?</legend>
+        <label><input type="checkbox" name="accents" checked/>טעמי מקרא</label>
+        <label><input type="checkbox" name="meteg" checked/>מתג וסילוק</label>
+        <label><input type="checkbox" name="points" checked/>ניקוד ודגש</label>
+      </fieldset>
+      <p class="remark" role="status"></p>
+      <details>
+        <summary>ניסוי עם פסוק משלכם</summary>
+        <label>המקור לתצוגה<textarea rows="2" maxlength="500" spellcheck="false">{verse}</textarea></label>
+        <button type="button">חזרה לפסוק המקורי</button>
+      </details>
+    </div>
+    <p class="credit"><a href="https://www.sefaria.org.il/Genesis.1.13">בראשית א׳, י״ג</a> · מקרא על פי המסורה, ספריא · <bdi>CC BY-SA</bdi>. הפסוק מוצג עד סימן סופו. הסרת סימנים יוצרת עותק לתרגול.</p>
+  </>}
+  {kind === "microscope" && <>
+    <div class="controls" hidden>
+      <label>הקלידו מילה או בחרו דוגמה
+        <input type="text" maxlength="36" value={specimens[0]} autocomplete="off" spellcheck="false" />
+      </label>
+      <div class="presets">{specimens.map((word,i)=>
+        <button type="button" data-sample={word} aria-label={["משה","שני סוגי חולם","קמץ וקמץ קטן","שין ימנית ושמאלית","טפחא","אלף רחבה ורגילה"][i]}>{word}</button>
+      )}</div>
+    </div>
+    <div class="compare book">
+      {["Ezra SIL","Ezra SIL SR","Noto Sans Hebrew"].map((name,i)=><div>
+        <p class="face" data-face={i}>{specimens[0]}</p>
+        <small dir="ltr">{name}</small>
+      </div>)}
+    </div>
+    <p class="remark" role="status"></p>
+    <ol class="codes" aria-label="התו ומספרו לפי סדר ההקלדה"></ol>
+    <p class="credit"><a href="https://software.sil.org/ezra/">גופני Ezra של SIL</a> · <a href="/fonts/ezra/Licenses.txt">רישיונות</a>. כשחסר סימן בגופן, ייתכן שהדפדפן ישלים אותו מגופן אחר.</p>
+  </>}
+  <noscript>הדוגמאות מוצגות בגרסתן הראשונית. להפעלת הפקדים דרוש JavaScript.</noscript>
+</div>
+<script>
+  import "../scripts/hebrew-lab";
+</script>
+<style>
+  @font-face { font-family:Ezra; src:url("/fonts/ezra/SILEOT.woff") format("woff"); font-display:swap; }
+  @font-face { font-family:EzraSR; src:url("/fonts/ezra/SILEOTSR.woff") format("woff"); font-display:swap; }
+  .experiment { margin:1.5rem 0; padding:clamp(.75rem,2vw,1.5rem); border:1px solid var(--rule); min-width:0; }
+  .book { background:color-mix(in srgb, #b28b5e 10%,var(--paper)); padding:clamp(.85rem,3vw,2rem); border-inline-start:.25rem solid var(--accent); }
+  .book p { margin:0; font-family:Ezra,serif; font-weight:400; }
+  .opener { font-size:clamp(1.45rem,2vw,1.9rem); line-height:1.7; display:flow-root; }
+  .initial, .opener[data-mode=word] span:nth-child(2) { color:var(--accent); font-size:1.65em; }
+  .opener[data-mode=plain] .initial { color:inherit; font-size:inherit; }
+  @supports (initial-letter:3) {
+    .opener[data-mode=drop] { padding-block:.55em .85em; }
+    .opener[data-mode=drop][data-head="ל"] { padding-block-start:1.8em; }
+    .opener[data-mode=drop][data-head="ק"] { padding-block-end:2.3em; }
+    .opener[data-mode=drop] .initial { font-size:inherit; color:inherit; }
+    .opener[data-mode=drop]::first-letter { initial-letter:3; color:var(--accent); margin-inline-end:.1em; }
+  }
+  .book .large,.book .face { font-size:clamp(2.1rem,4vw,3.6rem); line-height:1.65; overflow-wrap:anywhere; white-space:pre-wrap; min-height:1.65em; text-align:center; }
+  .riddle { text-align:center; }
+  .book .clue { font:inherit; font-size:1rem; color:var(--muted); }
+  fieldset { border:0; padding:0; margin:0; min-inline-size:0; }
+  legend,.controls>label { padding:0; font-size:1rem; font-weight:600; }
+  label { display:inline-flex; gap:.4rem; min-height:44px; align-items:center; font-size:1rem; }
+  fieldset label { margin-inline-end:1rem; cursor:pointer; }
+  .controls:not(:first-child) { margin-top:1rem; }
+  input { accent-color:var(--accent); }
+  input[type=radio],input[type=checkbox] { width:1.12rem; height:1.12rem; margin:0; }
+  button, input[type=text], select, textarea { background:var(--paper); color:var(--ink); border:1px solid var(--muted); padding:.2rem .6rem; min-height:44px; border-radius:.25rem; max-width:100%; font:inherit; }
+  button:hover { background:var(--accent-soft); }
+  .remark,.credit { margin:.65rem 0 0; color:var(--muted); font-size:.92rem; }
+  .remark:empty { display:none; }
+  summary { cursor:pointer; font-size:1rem; padding:.45rem 0; }
+  details label,[data-experiment=microscope] label { display:block; }
+  textarea,input[type=text] { display:block; width:100%; margin:.4rem 0; font:1.55rem/1.8 Ezra,serif; }
+  .presets { display:flex; flex-wrap:wrap; gap:.4rem; margin:.6rem 0 1rem; }
+  .presets button { font:1.45rem/1.65 Ezra,serif; min-width:3rem; }
+  .compare { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr)); gap:.65rem; text-align:center; }
+  .compare>div { min-width:0; }
+  .compare small { font-size:.85rem; }
+  .book [data-face="1"] { font-family:EzraSR,serif; }
+  .book [data-face="2"] { font-family:"Noto Hebrew",sans-serif; font-size:clamp(1.8rem,3.3vw,3rem); }
+  .codes { display:flex; list-style:none; flex-wrap:wrap; gap:.4rem; margin:.6rem 0; padding:0; }
+  .codes :global(li) { padding:.3rem .55rem; font-size:.94rem; text-align:center; background:var(--accent-soft); }
+  .codes :global(bdi) { display:block; font: .88rem/1.6 monospace; color:var(--accent); }
+</style>

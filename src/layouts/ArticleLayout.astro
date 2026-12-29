@@ -6,6 +6,7 @@ import { formatHebrewDate, isoDate } from "../lib/dates";
 import { sectionMap } from "../lib/sections";
 import { articleGraph } from "../lib/jsonld";
 import CourseStep from "../components/CourseStep.astro";
+import HebrewExperiment from "../components/HebrewExperiment.astro";
 import ReadingLab from "../components/ReadingLab.astro";
 import AnswerBox from "../components/AnswerBox.astro";
 import Breadcrumbs from "../components/Breadcrumbs.astro";
@@ -42,6 +43,7 @@ const { headings = [] } = Astro.props;
       <p class="kicker article-labels">
         {data.level && <LevelTag level={data.level} meta />}
         {sectionMap[data.section]}
+        {data.hebrewLab && <a class="course-jump" href={`/tools/hebrew/#${data.hebrewLab}`}>מעבדת עברית</a>}
         {data.courseStep && <a class="course-jump" href={`/course/#step-${data.courseStep}`}>קורס EPUB · שיעור {data.courseStep} מתוך {courseSize}</a>}
       </p>
       <h1>{data.title}</h1>
@@ -57,6 +59,7 @@ const { headings = [] } = Astro.props;
       <div class="article-main">
         <AnswerBox answer={data.answer} />
         {["hebrew/search-without-nikud", "css/line-height", "js/grapheme","js/interactivity-examples","experiments/svg-animation"].includes(entry.id) && <ReadingLab id={entry.id} />}
+        {["hebrew/pointed-drop-cap", "hebrew/verse-layers", "hebrew/point-the-plot", "hebrew/rare-hebrew-vowels", "hebrew/hebrew-mark-anchors"].includes(entry.id) && data.hebrewLab && <HebrewExperiment kind={data.hebrewLab} />}
         <div id="article-body" class="prose"><Content /></div>
         {data.faq?.length && <FaqList items={data.faq} />}
         {data.courseStep && <CourseStep step={data.courseStep} {next} />}

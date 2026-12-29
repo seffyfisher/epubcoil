@@ -1,0 +1,62 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import HebrewExperiment from "../../components/HebrewExperiment.astro";
+import LevelTag from "../../components/LevelTag.astro";
+import { articlePath } from "../../lib/links";
+import { experiments, titles, labels } from "../../lib/hebrew-lab";
+const articles = (await getCollection("articles", ({data}) => !data.draft && !!data.hebrewLab))
+  .sort((a,b)=>a.data.order-b.data.order);
+const prompts = [
+  "החליפו את השי״ן בווי״ו צרה או בלמ״ד גבוהה. מה קורה לרווח בין האות הגדולה לשאר המילה?",
+  "דמיינו את הסצנה לפני שאתם מוסיפים ניקוד. כמה סימנים יספיקו כדי לשנות את התמונה?",
+  "הסתירו רק את הטעמים. אילו קווים נותרו מתחת למילים, ומה מחבר בין הערב לבוקר?",
+  "השוו שני גופנים מקראיים לגופן האתר. מתחת לדוגמאות מופיעים כל התווים לפי סדר ההקלדה.",
+];
+---
+<BaseLayout title="מעבדת עברית · אותיות פתיחה, ניקוד וטעמי מקרא | epub.co.il"
+  description="נסו אות פתיחה בגובה שלוש שורות, גלו איך ניקוד משנה סיפור, פרקו פסוק לשכבות והשוו גופנים עבריים על טקסט משלכם.">
+  <header data-pagefind-body>
+    <p class="kicker">טיפוגרפיה עברית · 4 ניסויים · {articles.length} מאמרים</p>
+    <h1>מעבדת עברית</h1>
+    <p class="lede">מה אפשר לעשות באות אחת? מתחילים בשי״ן שיורדת שלוש שורות ומסיימים בשתי נקודות שנפגשות מעל מילה.</p>
+    <nav aria-label="מעבר לניסוי">
+      {experiments.map((kind,i)=><a href={"#"+kind}><bdi>0{i+1}</bdi> {labels[i]}</a>)}
+    </nav>
+  </header>
+  {experiments.map((kind,i)=><section id={kind} aria-labelledby={"title-"+kind} data-pagefind-body>
+    <div>
+      <p class="kicker">ניסוי 0{i+1} · {labels[i]}</p>
+      <h2 id={"title-"+kind}>{titles[kind]}</h2>
+      <p>{prompts[i]}</p>
+      <HebrewExperiment kind={kind}/>
+    </div>
+    <aside>
+      <h3>לקריאה ולתרגול</h3>
+      <ul>{articles.filter(a=>a.data.hebrewLab===kind).map(a=><li>
+        <LevelTag level={a.data.level!}/>
+        <a href={articlePath(a)}>{a.data.title}</a>
+      </li>)}</ul>
+    </aside>
+  </section>)}
+  <p>הטקסט שמקלידים בניסויים מעובד בדפדפן בלבד. התצוגה בקוראי EPUB עשויה להשתנות.</p>
+  <a class="button-primary" href="/hebrew/">לכל המאמרים על עברית</a>
+</BaseLayout>
+<style>
+  nav { display:flex; gap:.65rem 2.25rem; flex-wrap:wrap; margin:2rem 0 .25rem; }
+  nav a { display:flex; align-items:center; gap:.5rem; font-size:1rem; font-weight:600; text-decoration:none; }
+  nav bdi { color:var(--accent); font-size:.9rem; }
+  section { display:grid; gap:.5rem 6%; grid-template-columns:minmax(0, 2.15fr) minmax(0, 1fr); padding:2rem 0; border-top:1px solid var(--rule); }
+  h2,h3 { margin:.35rem 0 1rem; }
+  aside { padding-top:1.75rem; }
+  aside h3 { font-size:1.25rem; }
+  ul { list-style:none; padding:0; margin:0; }
+  li { padding:.85rem 0; border-block-start:1px solid var(--rule); }
+  li > a:last-child { display:block; margin-top:.25rem; font-size:1.12rem; line-height:1.5; font-weight:500; text-decoration:none; }
+  @media (max-width: 800px) {
+    nav { display:grid; grid-template-columns:1fr 1fr; gap:.35rem; }
+    nav a { font-size:.95rem; }
+    section { grid-template-columns:minmax(0,1fr); }
+    aside { padding:0; }
+  }
+</style>
