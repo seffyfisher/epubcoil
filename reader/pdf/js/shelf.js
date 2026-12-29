@@ -55,9 +55,18 @@ function printSide(meta, look, width, height, res, aniso, draw, faceRatio) {
   return printedTexture(draw(canvas, meta, look, faceRatio), aniso);
 }
 
-function bookSpine({ meta, look, d }, aniso) {
-  if (look.coverMode !== 'modern') return spineArt(meta, look, d.arc, d.Hc, d.T + 0.35, aniso);
-  return printSide(meta, look, d.arc, d.Hc, Math.min(66, 1536 / d.Hc), aniso, drawModernSpine, (d.T + 0.35) / d.arc);
+// A flat book can be thicker for tapping and shorter in the tower. Lay out the
+// lettering at that aspect, keeping the same pixels per unit along both axes.
+function bookSpine({ meta, look, d, spineRatio: ratio }, aniso, artImage) {
+  const arc = d.arc * ratio;
+  // When thickened, keep wrapped lines on the flat page block, clear of the
+  // rounded shoulders. An unscaled spine keeps its original jacket layout.
+  const face = ratio === 1 ? d.T + 0.35 : d.tp * ratio;
+  // Keep the pixel budget of an upright spine even on the thickest stacks.
+  const res = Math.min(66, 1536 / d.Hc) / Math.sqrt(Math.max(1, ratio));
+  if (look.coverMode !== 'modern') return spineArt(meta, look, arc, d.Hc, face, aniso, res);
+  const style = artImage ? { ...look, artImage } : look;
+  return printSide(meta, style, arc, d.Hc, res, aniso, drawModernSpine, face / arc);
 }
 
 export class Shelf {
@@ -270,7 +279,7 @@ export class Shelf {
     const slot = new THREE.Group();
     slot.scale.setScalar(S);
     this.group.add(slot);
-    return { meta, d, look: meta.look, tex: null, mats: null, model: null, slot, yaw: Math.PI / 2, yawV: { v: 0 }, coverState: 'none', x: 0, z: SHELF_Z, row: 0, off: null, marks: null, paperEdge: pr.edge };
+    return { meta, d, look: meta.look, tex: null, spineRatio: 1, mats: null, model: null, slot, yaw: Math.PI / 2, yawV: { v: 0 }, coverState: 'none', x: 0, z: SHELF_Z, row: 0, off: null, marks: null, paperEdge: pr.edge };
   }
 
   /** Build a title's book: its spine art, materials and model (the cover shows plain binding until its art exists). */
@@ -278,7 +287,7 @@ export class Shelf {
     if (e.model) return;
     const app = this.app;
     const pr = app.paperFor(e.meta);
-    e.tex = { spine: bookSpine(e, app.maxAniso) };
+    e.tex = { spine: bookSpine(e, app.maxAniso), spineRatio: e.spineRatio };
     e.mats = makeBookMaterials(e.look, e.tex, app.shared, e.d, pr);
     e.model = new BookModel(e.d, e.mats);
     e.model.group.position.copy(e.d.center).multiplyScalar(-1);
@@ -316,12 +325,17 @@ export class Shelf {
       row.entries.forEach((e, i) => {
         const dist = Math.abs(i - row.p) + (ri === this.r ? 0 : 4);
         if (keep.has(e) || dist <= near || (this.view !== 'classic' && e.slot.visible && this.inFrame(e, 3))) {
-          if (!e.model) want.push({ e, dist: keep.has(e) ? -1 : dist });
+          // Reuse the model budget for reprints so a view change never repaints
+          // the entire library in one frame. Scrolling leaves the aspect alone.
+          if (!e.model || (!e.fromPose && e.tex.spineRatio !== e.spineRatio)) want.push({ e, dist: keep.has(e) ? -1 : dist });
         } else if (e.model && (near < 0 || dist > BUILD_FAR)) this.dropModel(e);
       });
     }
     want.sort((a, b) => a.dist - b.dist);
-    for (const w of want.slice(0, BUILD_PER_FRAME)) this.buildModel(w.e);
+    for (const { e } of want.slice(0, BUILD_PER_FRAME)) {
+      if (e.model) this.refreshSpine(e);
+      else this.buildModel(e);
+    }
     return want.length > 0;
   }
 
@@ -386,6 +400,14 @@ export class Shelf {
     if (e !== this.hiddenEntry) this.syncMarkers(e);
   }
 
+  refreshSpine(e) {
+    e.tex.spine.dispose();
+    e.tex.spine = bookSpine(e, this.app.maxAniso, e.tex.artImage);
+    e.tex.spineRatio = e.spineRatio;
+    setBindingArt(e.mats.spine, e.tex.spine);
+    e.mats.spine.uniforms.artRepeat.value.x = 1;
+  }
+
   /** Re-render the generated textures of one book (after title/look edits). */
   refreshEntry(meta) {
     const e = this.all.get(meta.id);
@@ -393,9 +415,8 @@ export class Shelf {
     e.meta = meta;
     e.look = meta.look;
     if (!e.model) return; // (built with the new look when it comes near)
-    e.tex.spine.dispose();
-    e.tex.spine = bookSpine(e, this.app.maxAniso);
-    setBindingArt(e.mats.spine, e.tex.spine);
+    e.tex.artImage = null;
+    this.refreshSpine(e);
     restyleBookMaterials(e.mats, meta.look, true);
     this.releaseCover(e);
     this.ensureCover(e);
@@ -562,9 +583,14 @@ export class Shelf {
       const { meta, d: { Wc, Hc } } = e;
       const look = artImage ? { ...e.look, artImage } : e.look;
       if (artImage) {
-        e.tex.spine.dispose();
-        e.tex.spine = bookSpine({ meta, look, d: e.d }, this.app.maxAniso);
-        setBindingArt(e.mats.spine, e.tex.spine);
+        // The full bitmap is closed after this draw. Keep only a small copy
+        // with the model for the picture at the head of a reprinted spine.
+        const thumb = e.tex.artImage = document.createElement('canvas');
+        const scale = Math.min(1, 384 / Math.max(artImage.width, artImage.height));
+        thumb.width = Math.max(1, Math.round(artImage.width * scale));
+        thumb.height = Math.max(1, Math.round(artImage.height * scale));
+        thumb.getContext('2d').drawImage(artImage, 0, 0, thumb.width, thumb.height);
+        this.refreshSpine(e);
       }
       const aniso = this.app.maxAniso;
       if (look.coverMode === 'cloth') {
@@ -1103,6 +1129,10 @@ export class Shelf {
         moving = true;
       }
       slot.visible = visible && e !== this.hiddenEntry && (!this.tower || this.inFrame(e, 3) || lifted || !!from);
+      // The open reader shares this material, but uses the book's real dimensions.
+      e.spineRatio = e === this.hiddenEntry ? 1 : slot.scale.z / slot.scale.y;
+      // While turning or waiting for a reprint, compensate with the existing artwork.
+      if (e.mats) e.mats.spine.uniforms.artRepeat.value.x = e.spineRatio / e.tex.spineRatio;
 
       // A wall of covers can show more than the usual four neighbours on a wide screen.
       const dist = Math.abs(i - pc);
