@@ -775,19 +775,21 @@ p {
     align-self: start;
   }
 }
+@media (max-width: 767px) {
+  .brand span {
+    display: none;
+  }
+}
 @media (max-width: 699px) {
   .masthead-top {
     align-items: flex-start;
     padding-block: 0.9rem;
   }
-  .brand span {
-    display: none;
-  }
   .primary-nav {
     justify-content: flex-end;
     flex-wrap: wrap;
   }
-  .primary-nav > a:not(.search-link, .reader-link),
+  .primary-nav > a:not(.search-link, .reader-link, .writer-link),
   .theme-toggle {
     display: none;
   }

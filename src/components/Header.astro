@@ -29,6 +29,7 @@ const path = Astro.url.pathname;
           }
           <p class="menu-label menu-label-more">עוד</p>
           <a href="/reader/">קורא</a>
+          <a href="/writer/">כתבן</a>
           <a href="/glossary/">מילון</a>
           <a href="/resources/">משאבים</a>
           <a href="/tools/">כלים</a>
@@ -40,6 +41,12 @@ const path = Astro.url.pathname;
         href="/reader/"
         aria-current={path.startsWith("/reader/") ? "page" : undefined}
         >קורא</a
+      >
+      <a
+        class="writer-link"
+        href="/writer/"
+        aria-current={path.startsWith("/writer/") ? "page" : undefined}
+        >כתבן</a
       >
       <a
         href="/glossary/"
