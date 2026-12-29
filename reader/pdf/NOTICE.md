@@ -94,11 +94,16 @@ and [The Cleveland Museum of Art](https://www.clevelandart.org/open-access).
 The museums designate these images [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 The WebP files under assets/collection are resized for display and export.
 
-Optional online search uses [Openverse](https://openverse.org/) for images
-marked CC0 or [Public Domain Mark](https://creativecommons.org/publicdomain/mark/1.0/)
-on Wikimedia Commons and Flickr. Verify the rights at the linked source before publication.
-The studio sends only explicit searches to Openverse. It stores selected artwork
-locally with the book and includes it in the user's library backup.
+On submission the studio can search [Openverse](https://openverse.org/),
+[Wikimedia Commons](https://commons.wikimedia.org/), [The Met](https://metmuseum.github.io/),
+[Rijksmuseum](https://data.rijksmuseum.nl/), [Wellcome Collection](https://wellcomecollection.org/),
+[Internet Archive](https://archive.org/), [iNaturalist](https://www.inaturalist.org/),
+[GBIF](https://www.gbif.org/) and [PhyloPic](https://www.phylopic.org/).
+Hebrew searches use [Wikidata](https://www.wikidata.org/) for an English label when available.
+Only the search term is sent, never the book metadata. Results are restricted to
+CC0 or public domain designations ([PDM](https://creativecommons.org/publicdomain/mark/1.0/)).
+Check the rights at the linked source before publication. Selected artwork is
+stored locally with the book and included in the user's library backup.
 
 ## Local additions
 

@@ -118,13 +118,16 @@ canvas { display: block; width: 100%; height: auto }
 #art-search select { grid-column: 1/-1; width: 100% }
 #art-search button,#more-works { background: var(--ink); color: white; border-radius: 8px; padding: 8px 14px }
 #more-works { margin-top: 12px }
-#art-status,#rights-note,#art-credit { font-size: 14px; color: var(--muted); line-height: 1.4 }
+#art-status,#image-status,#rights-note,#art-credit { font-size: 14px; color: var(--muted); line-height: 1.4 }
+#image-status:empty { display: none }
+#image-status { margin-bottom: 6px; font-weight: 600 }
 #art-status { min-height: 22px; margin-bottom: 6px }
 #art-credit { display: block; margin-top: 12px; overflow-wrap: anywhere; text-underline-offset: 3px }
 #works { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 12px; overflow: auto; scrollbar-width: thin; padding: 5px 5px 20px; margin: 0 -5px }
 #works article { min-width: 0; position: relative }
 #works button { width: 100%; text-align: start; font-size: 14px }
 #works img { aspect-ratio: 1.14; width: 100%; object-fit: cover; background: var(--line); border-radius: 4px }
+#works img.silhouette { object-fit: contain; padding: 10%; background: #fff }
 #works strong,#works span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-top: 3px }
 #works span { font-size: 13px; font-family: "Studio", Arial, sans-serif; color: var(--muted) }
 #works a { position: absolute; inset: 6px auto auto 6px; background: #fffffff0; border-radius: 5px; padding: 4px 6px; font: 11px Arial; color: var(--ink); direction: ltr; text-decoration: none }
@@ -321,16 +324,28 @@ input[type=range] { height: 25px; margin: 0; padding: 0; width: 72%; direction: 
     <section id="art-library" aria-label="אמנות וצילום בנחלת הכלל" hidden>
       <form id="art-search">
         <select id="art-source" aria-label="אוסף">
+          <option value="everywhere">חיפוש בכל המאגרים</option>
+          <optgroup label="מאגרי תמונות ברשת">
+            <option value="openverse">Openverse · כל האוספים</option>
+            <option value="wikimedia">Wikimedia Commons</option>
+            <option value="met-online">המטרופוליטן · ניו יורק</option>
+            <option value="rijks">Rijksmuseum · אמסטרדם</option>
+            <option value="wellcome">Wellcome Collection · אמנות ומדע</option>
+            <option value="archive">Internet Archive · תמונות היסטוריות</option>
+            <option value="inat">iNaturalist · צילומי טבע</option>
+            <option value="gbif">GBIF · עולם החי והצומח</option>
+            <option value="phylo">PhyloPic · צלליות בעלי חיים</option>
+          </optgroup>
           <option value="all">האוסף המובנה · 32 יצירות</option>
-          <optgroup label="מוזיאונים"><option value="met">המטרופוליטן, ניו יורק</option><option value="cma">מוזיאון קליבלנד</option></optgroup>
-          <optgroup label="סוג יצירה"><option value="painting">ציורים</option><option value="photo">תצלומים</option><option value="print">הדפסים</option></optgroup>
-          <option value="openverse">Openverse · חיפוש ברשת</option>
+          <optgroup label="מוזיאונים באוסף המובנה"><option value="met">המטרופוליטן, ניו יורק</option><option value="cma">מוזיאון קליבלנד</option></optgroup>
+          <optgroup label="סוג יצירה באוסף המובנה"><option value="painting">ציורים</option><option value="photo">תצלומים</option><option value="print">הדפסים</option></optgroup>
         </select>
-        <input type="search" id="art-query" dir="auto" maxlength="140" aria-label="חיפוש אמנות" placeholder="אמן, יצירה או נושא" autocomplete="off">
+        <input type="search" id="art-query" dir="auto" maxlength="140" aria-label="חיפוש אמנות" placeholder="נושא או אמן, בעברית או באנגלית" autocomplete="off">
         <button type="submit">חיפוש</button>
       </form>
-      <span id="rights-note" hidden>תוצאות <a href="https://openverse.org/" target="_blank" rel="noopener noreferrer">Openverse</a> מסומנות CC0 או PDM. לפני פרסום כדאי לבדוק את סימון הזכויות בקישור למקור.</span>
+      <span id="rights-note">רק תמונות המסומנות CC0 או נחלת הכלל. לפני פרסום בדקו את הזכויות בקישור למקור.</span>
       <p id="art-status" role="status"></p>
+      <p id="image-status" role="status"></p>
       <div id="works"></div>
       <button id="more-works" hidden>עוד תוצאות</button>
     </section>
