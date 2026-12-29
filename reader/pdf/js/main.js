@@ -896,6 +896,9 @@ class App {
 
   setLook(meta, patch) {
     const look = { ...meta.look, ...patch };
+    // A manual dye belongs to this cover only. New artwork picks its own colour.
+    if (patch.coverMode) delete look.clothPicked;
+    else if (patch.cloth) look.clothPicked = true;
     if (patch.cloth) {
       const dark = luminance(look.cloth) < 0.3;
       look.ink = dark ? '#efebe2' : '#1f1d1a';

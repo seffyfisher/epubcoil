@@ -7,12 +7,13 @@
 
 import * as THREE from 'three';
 import { applyShelfDirection, shelfYaw } from './he-spine.js';
-import { ageBookMaterials, BookModel, bookDims, makeBookMaterials, restyleBookMaterials, SHELF_SCALE } from './book3d.js';
+import { ageBookMaterials, BookModel, bookDims, makeBookMaterials, restyleBookMaterials, tintBinding, SHELF_SCALE } from './book3d.js';
 import { makeSkin, setBindingArt } from './binding.js';
 import { GATES } from './roomlight.js';
 import { PAGE_EDGE } from './bookmats.js';
 import { seedOf } from './years.js';
-import { coverPicture, printedTexture } from './textures.js';
+import { dominantInk } from './cover.js';
+import { clothify, coverPicture, printedTexture } from './textures.js';
 import { drawModernCover, drawModernBack, drawModernSpine } from '../../js/modern-cover.js';
 import { coverArt, spineArt } from './stamping.js';
 import { makeLabel, makePlank, labelText, PLANK_T } from './shelfdeco.js';
@@ -484,8 +485,9 @@ export class Shelf {
     this.buildModel(e);
     e.coverState = 'loading';
     const mode = e.look.coverMode;
+    const request = e.coverRequest = {};
     const finish = (tex, back = null) => {
-      if (e.coverState !== 'loading' || !e.mats || e.look.coverMode !== mode) {
+      if (e.coverRequest !== request || e.coverState !== 'loading' || !e.mats || e.look.coverMode !== mode) {
         tex.dispose();
         back?.dispose();
         return;
@@ -498,7 +500,10 @@ export class Shelf {
       e.coverTex = tex;
       setBindingArt(e.mats.cover, e.coverTex);
       e.mats.cover.color.set(0xffffff);
+      // Keep look.cloth for classic bindings and for the generator's automatic palette.
+      if (mode !== 'cloth' && !e.look.clothPicked) tintBinding(e.mats, clothify(dominantInk(tex.image)));
       e.coverState = 'ready';
+      if (this.app.reader.entry === e) this.app.reader.applyBinding();
       this.app.invalidate();
     };
     // Keep page one inside the book. The generated art uses the same print shader as a photograph.
