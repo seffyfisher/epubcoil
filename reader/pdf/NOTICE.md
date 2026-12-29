@@ -2,7 +2,7 @@
 
 **Folio — Copyright (C) 2026 proclus381**
 
-**Modified by epub.co.il on 24–28 December 2026.** This adapted PDF reader is
+**Modified by epub.co.il on 24–29 December 2026.** This adapted PDF reader is
 free software. You may use, modify and redistribute it under version 3 only of
 the GNU General Public License (SPDX identifier `GPL-3.0-only`). It is supplied
 without warranty, including any implied warranty of merchantability or fitness
@@ -11,6 +11,9 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
 
 ## Source and history
 
+- On 29 December 2026 we added selectable shelf layouts, including horizontal
+  stacks, a vertically scrolling tower, front-facing covers and a spine-only view.
+  We also added labelled material samples to the shelf controls.
 - [Folio](https://github.com/proclus381/folio) originally entered this repository
   at [0225c88](https://github.com/proclus381/folio/commit/0225c886afb2362fe3107d01c3c8d606fd5c18b2)
   on 24 December, before the author [published the GPLv3 terms](https://github.com/proclus381/folio/commit/ea1160e36cd8cbf9508f69f01ad9d3f1c83ec64c)

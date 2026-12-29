@@ -94,6 +94,7 @@
 </div>
 
 <div class="pop" id="arrange-pop" aria-label="סידור המדף" hidden tabindex="-1">
+  <fieldset id="ap-view"><legend>תצוגת המדף</legend></fieldset>
   <div class="cols">
     <div class="menu" id="ap-group" role="radiogroup" aria-label="קיבוץ"><h3>קיבוץ</h3></div>
     <div class="menu" id="ap-order" role="radiogroup" aria-label="מיון"><h3>מיון</h3></div>
@@ -106,8 +107,12 @@
   <div id="lp-more"></div>
   <div class="line" id="lp-page"><div id="lp-day"></div><button type="button" class="ib toggle" id="lp-dark" data-i="moon" data-n="עמודים כהים" aria-pressed="false"></button></div>
   <div class="room">
-    <div class="swatches" id="lp-wall" role="radiogroup" aria-label="קיר"></div>
-    <div class="swatches s" id="lp-board" role="radiogroup" aria-label="מדף"></div>
+    <span id="wall-title">צבע הקיר</span>
+    <div class="swatches" id="lp-wall" role="radiogroup" aria-labelledby="wall-title"></div>
+  </div>
+  <div class="s board-picker">
+    <span id="board-title">חומר המדף</span>
+    <div id="lp-board" role="radiogroup" aria-labelledby="board-title"></div>
   </div>
 </div>
 

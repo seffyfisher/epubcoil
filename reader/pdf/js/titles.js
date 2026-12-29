@@ -259,7 +259,7 @@ export class Titles {
       this.fresh = Math.max(0, this.fresh - dt * 4.5);
       busy = true;
     }
-    this.group.visible = this.away < 0.995 && list.length > 0;
+    this.group.visible = this.away < 0.995 && list.length > 0 && !(app.shelf.tower && app.shelf.row.pitch > 0);
     if (!this.group.visible) return was !== this.away;
     const ink = app.palette.fg;
     if (!ink.equals(this.inkWas || (this.inkWas = new THREE.Color(-1, 0, 0)))) {

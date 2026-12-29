@@ -1,5 +1,5 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261228-r15-typesetting';
+const VERSION = '20261229-r17-shelf-materials';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
@@ -7,7 +7,7 @@ const MODULES = `
 airleaf anim arrange backup beams bend binding binding-dims jacket block book3d booklight bookmats cover fallback-2d
 gestures he-rtl he-spine he-strings he-text icons ink jump lampshow leaf leaves library lightfield
 lighting lights loupe main markers openbook pages pagestore palette paper papermaps pdfdoc
-reader-common reader-fit reader-view reader room roomlight shelf shelfdeco sounds stage stamping
+reader-common reader-fit reader-view reader room roomlight shelf shelf-layout shelfdeco sounds stage stamping
 store text textstore textures thumbs titles turning ui-book ui-common ui-ink ui-panel ui-pictures
 ui-room ui-shelf ui reference words years zip typeset document-worker html-pages html-source reading-options ui-reading reflow
 `.trim().split(/\s+/);
@@ -72,7 +72,7 @@ const CORE_FILES = [
   './assets/bindings/leather.webp',
   './assets/book/edges.webp',
   './assets/oak.webp',
-  ...['bindings', 'boards', 'lights', 'papers', 'tray'].map((name) => './assets/ui/' + name + '.webp'),
+  ...['bindings', 'lights', 'papers', 'tray'].map((name) => './assets/ui/' + name + '.webp'),
   './vendor/three/three.module.min.js',
   './vendor/pdfjs/pdf.min.mjs',
   './vendor/pdfjs/pdf.worker.min.mjs',

@@ -5,7 +5,7 @@ import { PLANK_STYLES } from './shelfdeco.js';
 import { WALLS } from './palette.js';
 import { themePalette } from './textures.js';
 import { $, choose, fill, slider } from './ui-common.js';
-import { BOARD_TILES, LIGHT_TILES, tile } from './ui-pictures.js';
+import { LIGHT_TILES, tile } from './ui-pictures.js';
 
 const CANDLE_KEY = 'folio.candle.min';
 const MINUTES = [10, 15, 25, 45];
@@ -77,15 +77,26 @@ export class RoomUI {
       const b = e.target.closest('[data-wall]');
       if (b) this.app.setWall(b.dataset.wall);
     });
-    $('lp-board').innerHTML = BOARD_TILES.map((k, i) => {
-      const { label } = PLANK_STYLES.find((p) => p.key === k);
-      return `<button type="button" class="pic" role="radio" data-board="${k}" aria-label="${label}" title="${label}" style="${tile('boards', i, BOARD_TILES.length)}"></button>`;
-    }).join('');
+    $('lp-board').innerHTML = PLANK_STYLES.map(({ key, label }) =>
+      `<button type="button" role="radio" data-board="${key}">
+        <span class="board-sample" aria-hidden="true"></span>
+        <span class="board-check">${ICON.check}</span>${label}
+      </button>`
+    ).join('');
     $('lp-board').addEventListener('click', (e) => {
       const b = e.target.closest('[data-board]');
       if (!b) return;
       this.app.setArrangement({ plank: b.dataset.board });
       this.syncRoom();
+    });
+    $('lp-board').addEventListener('keydown', e => {
+      const move = { ArrowLeft: 1, ArrowRight: -1, ArrowDown: 2, ArrowUp: -2 }[e.key];
+      if (!move) return;
+      e.preventDefault();
+      const buttons = [...$('lp-board').children];
+      const next = buttons[(buttons.indexOf(e.target) + move + buttons.length) % buttons.length];
+      next.click();
+      next.focus();
     });
     $('light-pop').addEventListener('keydown', (e) => e.key !== 'Escape' && e.stopPropagation());
   }
@@ -190,6 +201,7 @@ export class RoomUI {
     const app = this.app;
     choose($('lp-wall'), 'wall', app.theme);
     choose($('lp-board'), 'board', app.plank);
+    for (const b of $('lp-board').children) b.tabIndex = b.dataset.board === app.plank ? 0 : -1;
     const m = app.shelf && app.reader ? app.currentMeta() : null;
     for (const w of WALLS) $('lp-wall').querySelector(`[data-wall="${w.key}"]`).style.background = w.bg || (m ? themePalette(m.look).bg : '#3a4a3f');
   }
