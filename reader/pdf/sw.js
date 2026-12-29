@@ -1,5 +1,5 @@
 // Service Worker for /reader/pdf/ (isolated from /reader/ SW and reader-* caches).
-const VERSION = '20261229-r20-gallery';
+const VERSION = '20261229-r21-studio-3d';
 const CACHE = 'folio-pdf-' + VERSION;
 // The first visit loads ES modules before the worker takes control. Cache the whole
 // module graph on install so that even the next launch can be offline.
@@ -59,6 +59,7 @@ const CORE_FILES = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './js/cover-studio.js',
+  './js/studio-3d.js',
   './css/app.css',
   './LICENSE',
   './assets/type/LICENSES.txt',

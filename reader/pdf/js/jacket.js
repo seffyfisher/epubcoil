@@ -27,10 +27,16 @@ export async function loadBindings(files) {
 export function jacketSize(book, side, height) {
   const d = bindingDims(book.pages, book.aspect || 2 / 3, book.paper);
   // Standalone covers are exactly 2:3. From a shelf book use its actual boards.
-  if (!book.aspect) d.Wc = d.Hc * 2 / 3;
+  if (!book.aspect) {
+    const extra = d.Hc * 2 / 3 - d.Wc;
+    d.Wc += extra;
+    d.Wp += extra;
+    d.closedW += extra;
+    d.center.x += extra / 2;
+  }
   const board = Math.round(height * d.Wc / d.Hc);
   const spine = Math.round(height * d.arc / d.Hc);
-  const width = side === 'wrap' ? board * 2 + spine : side === 'spine' ? spine : board;
+  const width = side === '3d' ? Math.round(height * Math.max(0.8, d.closedW / d.Hc)) : side === 'wrap' ? board * 2 + spine : side === 'spine' ? spine : board;
   return { d, width, board, spine };
 }
 
