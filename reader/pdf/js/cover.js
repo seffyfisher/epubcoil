@@ -179,12 +179,47 @@ function lettered(canvas) {
 }
 
 // ------------------------------------------------------------------ the verdict
+const hex = (rgb) => (rgb ? '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('') : null);
+
+/** Sample the finished print, including its crop, without reading a full canvas back a second time. */
+export function dominantInk({ data, width, height }, channels = 4) {
+  const buckets = new Map();
+  const dx = Math.ceil(width / 64), dy = Math.ceil(height / 64);
+  for (let y = Math.floor(dy / 2); y < height; y += dy) {
+    for (let x = Math.floor(dx / 2); x < width; x += dx) {
+      const i = (y * width + x) * channels;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      // coarse colour buckets for a dominant colour
+      const key = `${Math.round(r / 32)},${Math.round(g / 32)},${Math.round(b / 32)}`;
+      const bk = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0 };
+      bk.n++;
+      bk.r += r;
+      bk.g += g;
+      bk.b += b;
+      buckets.set(key, bk);
+    }
+  }
+  // dominant bucket, weighted by saturation so a coloured block beats grey text
+  let best = null;
+  let bestScore = -1;
+  for (const bk of buckets.values()) {
+    const c = [bk.r / bk.n, bk.g / bk.n, bk.b / bk.n];
+    const [, s, l] = rgbToHsl(...c);
+    // Cream title panels can have high HSL saturation. Prefer the ink, keeping pale art as a fallback.
+    const score = bk.n * (0.35 + s) * (l > 0.85 ? 0.04 : 1);
+    if (score > bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+  return hex(best);
+}
+
 /** Colour or pictures all over page 1? And the colours for a cloth that goes with it. */
 export function analyseCover(canvas) {
   const { w, h, px } = shrunk(canvas, 48);
   let inked = 0;
   let satSum = 0;
-  const buckets = new Map();
   const edge = [0, 0, 0, 0];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -201,34 +236,13 @@ export function analyseCover(canvas) {
         edge[2] += b;
         edge[3]++;
       }
-      // coarse colour buckets for a dominant colour
-      const key = `${Math.round(r / 32)},${Math.round(g / 32)},${Math.round(b / 32)}`;
-      const bk = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0 };
-      bk.n++;
-      bk.r += r;
-      bk.g += g;
-      bk.b += b;
-      buckets.set(key, bk);
     }
   }
   const total = w * h;
   const inkFrac = inked / total;
   const meanSat = satSum / total;
-  // dominant non-white bucket, weighted by saturation so a coloured block beats grey text
-  let best = null;
-  let bestScore = -1;
-  for (const bk of buckets.values()) {
-    const c = [bk.r / bk.n, bk.g / bk.n, bk.b / bk.n];
-    const [, s, l] = rgbToHsl(...c);
-    if (l > 0.9) continue;
-    const score = bk.n * (0.35 + s);
-    if (score > bestScore) {
-      bestScore = score;
-      best = c;
-    }
-  }
-  const hex = (rgb) => (rgb ? '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('') : null);
-  return { designed: inkFrac > 0.5 || (meanSat > 0.2 && inkFrac > 0.3), dominant: hex(best), edge: hex(edge.slice(0, 3).map((v) => v / edge[3])) };
+  const dominant = dominantInk({ data: px, width: w, height: h }, 3);
+  return { designed: inkFrac > 0.5 || (meanSat > 0.2 && inkFrac > 0.3), dominant, edge: hex(edge.slice(0, 3).map((v) => v / edge[3])) };
 }
 
 /**

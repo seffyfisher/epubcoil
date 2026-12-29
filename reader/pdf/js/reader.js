@@ -169,8 +169,8 @@ export class Reader {
     // the outside is the shelf book's own: its boards, spine and what's printed on them
     this.app.shelf.buildModel(entry);
     const { cover, back, spine, cloth } = entry.mats;
-    app.shelf.ensureCover(entry);
     this.prepare();
+    app.shelf.ensureCover(entry);
     const book = this.model;
     d.hingeRight = this.rtl; // right-to-left book: the right board is the front and swings over to the left
     book.use(d, { cover, back, spine, cloth, hurt: entry.model.hurt });
@@ -782,9 +782,16 @@ export class Reader {
 
 
   // =============================================================== paper
+  /** Printed artwork may finish loading or change while the book is already open. */
+  applyBinding(paper) {
+    dressOpenBook(this.model.mats, {
+      cloth: this.entry.mats.cloth.color, maps: bindingMaps(this.meta.look), paper, book: this.past,
+    });
+  }
+
   /** The book's paper (its own, or the library's) on the leaves; again whenever it changes. quick: a slider is moving. */
   applyPaper(quick = false) {
-    if (!this.meta) return;
+    if (!this.entry) return;
     const r = this.app.paperFor(this.meta);
     this.paperRes = r;
     this.app.shared.paper.use(r.type); // the type's own fibres, formation and surface
@@ -794,8 +801,8 @@ export class Reader {
     this.past = { seed: seedOf(this.meta), leaves, W, H, leather: bindingKind(look) === 'leather' };
     if (r.wear > 0 || r.settings.age > 0) this.app.shared.paper.years.scuff();
     this.model.hurt = { wear: r.wear, seed: this.past.seed };
-    dressOpenBook(this.model.mats, { cloth: look.cloth, maps: bindingMaps(look), paper: r, book: this.past });
-    if (this.entry) this.app.shelf.syncPaper(this.entry, r); // the page block's colour and edges too
+    this.applyBinding(r);
+    this.app.shelf.syncPaper(this.entry, r); // the page block's colour and edges too
     this.quick = quick;
     for (const leaf of this.leafOf.values()) this.ageLeaf(leaf);
     this.ends.forEach((leaf, sd) => this.ageLeaf(leaf, sd ? -1 : leaves));
