@@ -220,6 +220,10 @@ test('online art search is opt-in, filters license and source, and leaves the bu
 });
 
 test('all collections search translates on submit, verifies image rights, and paginates surviving providers', async ({ page }) => {
+  // A returning browser can still hold the old module when it opens the new HTML.
+  await page.route('**/reader/pdf/js/art-browser.js', route => route.fulfill({
+    contentType: 'application/javascript', body: 'throw new Error("obsolete single-source module")',
+  }));
   const calls = [];
   const image = { path: 'reader/pdf/assets/collection/met-45434-sm.webp', contentType: 'image/webp' };
   await page.route('https://**/*', route => {
