@@ -78,9 +78,11 @@ export const goneBooks = () => allBooks().then((all) => all.filter((m) => m.gone
 // (`commit`: written even if the app is closed the next moment)
 const commit = (t) => t.commit && t.commit();
 
-export function putBook(book) {
-  return tx(['books'], 'readwrite', (t) => {
+export function putBook(book, artwork) {
+  return tx(artwork !== undefined ? ['books', 'covers'] : ['books'], 'readwrite', (t) => {
     t.objectStore('books').put(book);
+    if (artwork) t.objectStore('covers').put({ id: book.id + '|art', ...artwork });
+    else if (artwork === null) t.objectStore('covers').delete(book.id + '|art');
     commit(t);
   });
 }
@@ -94,7 +96,7 @@ export function putBooks(books) {
   });
 }
 
-export async function addBook(book, fileBlob, coverBlob, source = null, ownCover = null) {
+export async function addBook(book, fileBlob, coverBlob, source = null, ownCover = null, artwork = null) {
   // Store ArrayBuffers rather than Blob objects so WebKit/Safari IndexedDB never rejects with DataClone/null errors.
   const ownBytes = ownCover ? await ownCover.arrayBuffer() : null;
   const sourceBytes = source ? await source.arrayBuffer() : null;
@@ -106,6 +108,7 @@ export async function addBook(book, fileBlob, coverBlob, source = null, ownCover
     t.objectStore('books').put(book);
     if (sourceBytes) t.objectStore('files').put({ id: book.id + '|source', bytes: sourceBytes, type: book.sourceType || 'application/octet-stream' });
     if (fileBytes) t.objectStore('files').put({ id: book.id, bytes: fileBytes, type: fileType });
+    if (artwork) t.objectStore('covers').put({ id: book.id + '|art', ...artwork });
     if (ownBytes) t.objectStore('covers').put({ id: book.id + '|own', bytes: ownBytes, type: ownCover.type });
     if (coverBytes) t.objectStore('covers').put({ id: book.id, bytes: coverBytes, type: coverType });
   });
@@ -126,6 +129,9 @@ export function getCover(id) {
     return r.bytes ? new Blob([r.bytes], { type: r.type || 'image/jpeg' }) : null;
   });
 }
+
+// Studio artwork is separate from the original cover and from a personal upload.
+export const getArtwork = (id) => getCover(`${id}|art`);
 
 /** The picture you put on a book yourself. */
 export const getOwnCover = (id) => getCover(`${id}|own`);
@@ -150,6 +156,7 @@ export async function deleteBook(id, removedAt) {
       t.objectStore('files').delete(id + '|source');
       t.objectStore('covers').delete(id);
       t.objectStore('covers').delete(`${id}|own`);
+      t.objectStore('covers').delete(`${id}|art`);
       const marks = t.objectStore('marks');
       const keys = marks.index('bookId').getAllKeys(IDBKeyRange.only(id));
       keys.onsuccess = () => { for (const k of keys.result) marks.delete(k); };

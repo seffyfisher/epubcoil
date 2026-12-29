@@ -894,8 +894,8 @@ class App {
     }
   }
 
-  async updateMeta(meta, { retexture = false } = {}) {
-    await store.putBook(meta);
+  async updateMeta(meta, { retexture = false, artwork } = {}) {
+    await store.putBook(meta, artwork);
     if (retexture) {
       this.shelf.refreshEntry(meta);
       this.titles.set(this.shelf.entries.map((e) => e.meta));
@@ -903,7 +903,8 @@ class App {
     this.invalidate();
   }
 
-  setLook(meta, patch) {
+  setLook(meta, patch, artwork) {
+    if (meta.look.coverArt && patch.coverStyle && patch.coverStyle !== 'museum') artwork = null;
     const look = { ...meta.look, ...patch };
     // A manual dye belongs to this cover only. New artwork picks its own colour.
     if (patch.coverMode) delete look.clothPicked;
@@ -923,7 +924,7 @@ class App {
       meta.coverV = COVER_V;
       this.recover(meta);
     }
-    const stored = this.updateMeta(meta, { retexture: true });
+    const stored = this.updateMeta(meta, { retexture: true, artwork });
     if (this.theme === 'color') this.setTheme(look);
     return stored;
   }

@@ -534,9 +534,10 @@ export class Shelf {
     this.buildModel(e);
     e.coverState = 'loading';
     const mode = e.look.coverMode;
-    const request = e.coverRequest = {};
+    const request = e.coverRequest = Symbol();
+    const active = () => request === e.coverRequest && e.coverState === 'loading' && e.mats && e.look.coverMode === mode;
     const finish = (tex, back = null) => {
-      if (e.coverRequest !== request || e.coverState !== 'loading' || !e.mats || e.look.coverMode !== mode) {
+      if (!active()) {
         tex.dispose();
         back?.dispose();
         return;
@@ -556,8 +557,15 @@ export class Shelf {
       this.app.invalidate();
     };
     // Keep page one inside the book. The generated art uses the same print shader as a photograph.
-    const generated = () => {
-      const { meta, look, d: { Wc, Hc } } = e;
+    const generated = (artImage = null) => {
+      if (!active()) return;
+      const { meta, d: { Wc, Hc } } = e;
+      const look = artImage ? { ...e.look, artImage } : e.look;
+      if (artImage) {
+        e.tex.spine.dispose();
+        e.tex.spine = bookSpine({ meta, look, d: e.d }, this.app.maxAniso);
+        setBindingArt(e.mats.spine, e.tex.spine);
+      }
       const aniso = this.app.maxAniso;
       if (look.coverMode === 'cloth') {
         return finish(coverArt(meta, look, Wc, Hc, aniso), coverArt(meta, look, Wc, Hc, aniso, 38, true));
@@ -576,7 +584,14 @@ export class Shelf {
             img.close && img.close();
           } else generated();
         })
-        .catch(generated);
+        .catch(() => generated());
+    } else if (mode === 'modern' && e.look.coverArt) {
+      store.getArtwork(e.meta.id)
+        .then(blob => blob && createImageBitmap(blob))
+        .catch(() => null)
+        .then(image => {
+          try { generated(image); } finally { image?.close(); }
+        });
     } else generated();
   }
 

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 test.use({ reducedMotion: 'reduce' });
 test.setTimeout(150000);
 
-test('coverless books have 72 repeatable styles with an author series and readable RTL lines', async ({ page }) => {
+test('coverless books have 96 repeatable styles with an author series and readable RTL lines', async ({ page }) => {
   await page.goto('/reader/?format=epub');
   const result = await page.evaluate(async () => {
     const { hash01 } = await import('./js/random.js');
@@ -45,7 +45,7 @@ test('coverless books have 72 repeatable styles with an author series and readab
       numerals: labels.some(([s]) => s.includes('1945')),
     };
   });
-  expect(result).toEqual({ stable: true, varies: true, loaded: true, counts: [72, 72, 72], sameSeries: true, hebrew: true, numerals: true });
+  expect(result).toEqual({ stable: true, varies: true, loaded: true, counts: [96, 96, 96], sameSeries: true, hebrew: true, numerals: true });
 });
 
 test('the shelf keeps page one, cover preferences and offline artwork across a reload', async ({ page, context }) => {
@@ -200,4 +200,60 @@ test('a PDF with a printed first page keeps its artwork while text gets a new ja
     return added.map(book => book.look.coverMode);
   });
   expect(state).toEqual(['image', 'modern']);
+});
+
+test('museum artwork travels with one book through an offline reload and a library backup', async ({ page, context }) => {
+  await page.goto('/reader/pdf/');
+  await page.waitForFunction(() => window.__folioApp?.reader && navigator.serviceWorker.controller?.scriptURL.endsWith('/pdf/sw.js'));
+  await page.locator('#file-input').setInputFiles(fileURLToPath(new URL('./fixtures/fixed-layout.epub', import.meta.url)));
+  const ready = () => page.waitForFunction(() => window.__folioApp?.shelf.entries[0]?.coverState === 'ready');
+  await ready();
+  const edit = async () => {
+    await page.locator('#details-btn').click();
+    await page.locator('[data-tab="book"]').click();
+    const tab = context.waitForEvent('page');
+    await page.locator('#d-studio').click();
+    const opened = await tab;
+    await expect(opened.locator('#download')).toBeEnabled({ timeout: 20000 });
+    return opened;
+  };
+  const studio = await edit();
+  await studio.locator('#art-tab').click();
+  await studio.locator('[data-work="met-45434"]').click();
+  await studio.locator('[data-layout="label"]').click();
+  await studio.selectOption('#align', 'right');
+  await studio.locator('#zoom').fill('165');
+  await studio.locator('#cropX').fill('17');
+  await studio.locator('#apply').click();
+  await expect(studio.locator('#status')).toHaveText('העיצוב נשמר בספר בקורא', { timeout: 10000 });
+  await studio.close();
+  await context.setOffline(true);
+  await page.reload();
+  await ready();
+  const result = await page.evaluate(async () => {
+    const { makeBackup, openBackup, restoreBackup } = await import('./js/backup.js');
+    const store = await import('./js/store.js');
+    const e = window.__folioApp.shelf.entries[0];
+    const backup = await openBackup(await makeBackup([e.meta]));
+    const original = await store.getArtwork(e.meta.id);
+    await store.deleteBook(e.meta.id);
+    const removed = !(await store.getArtwork(e.meta.id));
+    const { added: [restored] } = await restoreBackup(backup, []);
+    const art = await store.getArtwork(restored.id);
+    return {
+      removed, size: original.size, restored: art.size, format: art.type, look: restored.look,
+      bound: e.mats.spine.uniforms.art.value === e.tex.spine && e.mats.back.uniforms.art.value === e.backTex,
+    };
+  });
+  expect(result.size).toBeGreaterThan(10000);
+  expect(result).toMatchObject({
+    removed: true, restored: result.size, format: 'image/webp', bound: true,
+    look: { coverArt: { key: 'met-45434' }, coverStyle: 'museum', coverLayout: 'label', zoom: 165, cropX: 17, coverAlign: 'right' },
+  });
+  const reopened = await edit();
+  await expect(reopened.locator('#art-credit')).toContainText('Hokusai');
+  await expect(reopened.locator('#zoom')).toHaveValue('165');
+  await expect(reopened.locator('#cropX')).toHaveValue('17');
+  await expect(reopened.locator('#layout')).toHaveValue('label');
+  await reopened.close();
 });
