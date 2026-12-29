@@ -9,6 +9,11 @@ const BOOK = 'M12 20c-2.3-1.4-5-1.7-8.2-1.2v-8.6c3.2-.5 5.9-.2 8.2 1.2 2.3-1.4 5
 
 export const ICON = {
   // the library
+  featured: svg('<path d="M2 6v13h3V6zM8 4h9v15H8zM20 6h2v13h-2zM11 8h3"/>'),
+  stack: svg('<rect x="3" y="5" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="15" width="18" height="4" rx="1"/>'),
+  tower: svg('<path d="M5 2h14v4H5zM2 7h15v4H2zM6 12h16v4H6zM3 17h16v4H3z"/>'),
+  covers: svg('<path d="M2 5h9v14H2zM14 5h8v14h-8zM5 9h3M17 9h2"/>'),
+  spines: svg('<path d="M3 5h4v14H3zM10 3h4v16h-4zM17 5h4v14h-4zM3 15h4M10 15h4M17 15h4"/>'),
   index: svg(`<path d="M9.2 6.4h11M9.2 12h11M9.2 17.6h11"/>${dot(4.8, 6.4)}${dot(4.8, 12)}${dot(4.8, 17.6)}`),
   arrange: svg('<path d="M8 19.2V5M4.2 8.8 8 5l3.8 3.8M16 4.8V19M12.2 15.2 16 19l3.8-3.8"/>'),
   plus: svg('<path d="M12 4.8v14.4M4.8 12h14.4"/>'),
