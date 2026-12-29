@@ -172,6 +172,7 @@ export async function listSavedPdfBooks() {
               rtl: b.rtl !== false && b.dir !== 'ltr' ? b.rtl ?? null : false,
               openedAt: b.openedAt || b.addedAt || 0,
               look: b.look,
+              artBlob: b.look?.coverArt ? coverMap.get(`${b.id}|art`) : null,
               coverBlob: (b.look?.coverMode === 'own' && coverMap.get(`${b.id}|own`)) || coverMap.get(b.id) || null,
             }))
             .sort((a, b) => (b.openedAt || 0) - (a.openedAt || 0)),

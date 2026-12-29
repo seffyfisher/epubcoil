@@ -31,6 +31,10 @@ export async function makeBackup(metas, step = () => {}) {
     if (cover) files.push({ name: `covers/${m.id}.jpg`, blob: cover, title: m.title });
     const own = await store.getOwnCover(m.id);
     if (own) files.push({ name: `covers/${m.id}.own.jpg`, blob: own, title: m.title });
+    if (m.look?.coverArt) {
+      const art = await store.getArtwork(m.id);
+      if (art) files.push({ name: `covers/${m.id}.art`, blob: art, title: m.title });
+    }
     books.push({ ...m, file: `PDFs/${name}.pdf` });
     const its = await store.getMarks(m.id);
     if (its.size) marks[m.id] = [...its];
@@ -105,7 +109,9 @@ export async function restoreBackup({ parts, lib }, metas, step = () => {}) {
     const cover = parts.get(`covers/${was.id}.jpg`);
     // (copies: slices of the chosen file would be gone with it)
     const source = was.sourceFormat && parts.get(`sources/${was.id}.${was.sourceFormat}`);
-    await store.addBook(meta, new Blob([await pdf.arrayBuffer()], { type: 'application/pdf' }), cover && new Blob([await cover.arrayBuffer()], { type: 'image/jpeg' }), source);
+    const art = parts.get(`covers/${was.id}.art`);
+    const artwork = art && { bytes: await art.arrayBuffer(), type: was.look?.coverArt?.mime || 'image/webp' };
+    await store.addBook(meta, new Blob([await pdf.arrayBuffer()], { type: 'application/pdf' }), cover && new Blob([await cover.arrayBuffer()], { type: 'image/jpeg' }), source, null, artwork);
     const own = parts.get(`covers/${was.id}.own.jpg`);
     if (own) await store.putOwnCover(meta.id, new Blob([await own.arrayBuffer()], { type: 'image/jpeg' }));
     for (const [page, strokes] of marks) await store.putMarks(meta.id, page, strokes);

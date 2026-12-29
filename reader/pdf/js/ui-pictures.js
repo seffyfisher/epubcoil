@@ -112,6 +112,18 @@ function blank(h, aspect, minScale = 1) {
 
 const dimsOf = (app, meta) => bookDims(meta.pages, meta.aspect, app.paperFor(meta).calRel);
 
+// The spine and back options share the same small decoded artwork.
+const thumbs = new WeakMap();
+async function withArtwork(meta, look) {
+  if (look.coverMode !== 'modern' || !look.coverArt) return look;
+  if (!thumbs.has(look.coverArt)) {
+    thumbs.set(look.coverArt, store.getArtwork(meta.id)
+      .then(blob => blob && createImageBitmap(blob, { resizeWidth: 420 }))
+      .catch(() => null));
+  }
+  return { ...look, artImage: await thumbs.get(look.coverArt) };
+}
+
 /** A book's front cover as `look` binds it. */
 export async function coverPic(app, meta, look, h, back = false) {
   const d = dimsOf(app, meta);
@@ -128,7 +140,7 @@ export async function coverPic(app, meta, look, h, back = false) {
       return c;
     }
   }
-  if (look.coverMode !== 'cloth') return (back ? drawModernBack : drawModernCover)(blank(h, d.Wc / d.Hc, 2), meta, look);
+  if (look.coverMode !== 'cloth') return (back ? drawModernBack : drawModernCover)(blank(h, d.Wc / d.Hc, 2), meta, await withArtwork(meta, look));
   return bound(coverArt(meta, look, d.Wc, d.Hc, 1, 26, back), look, h, d.Wc, d.Hc);
 }
 
@@ -136,7 +148,7 @@ export async function coverPic(app, meta, look, h, back = false) {
 export async function spinePic(app, meta, look, h) {
   const d = dimsOf(app, meta);
   if (look.coverMode === 'modern') {
-    return drawModernSpine(blank(h, d.arc / d.Hc, 2), meta, look, (d.T + 0.35) / d.arc);
+    return drawModernSpine(blank(h, d.arc / d.Hc, 2), meta, await withArtwork(meta, look), (d.T + 0.35) / d.arc);
   }
   return bound(spineArt(meta, look, d.arc, d.Hc, d.T + 0.35, 1, 26), look, h, d.arc, d.Hc);
 }

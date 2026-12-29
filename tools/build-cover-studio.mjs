@@ -25,6 +25,12 @@ for (const name of ['folio-caps', 'folio-serif', 'folio-serif-italic']) {
 const grain = await readFile(new URL('pdf/assets/ui/bindings.webp', root));
 fonts.bindings = 'data:image/webp;base64,' + grain.toString('base64');
 
+// The portable edition includes the collection, including high-resolution originals for export.
+for (const file of await readdir(new URL('pdf/assets/collection/', root))) {
+  if (!file.endsWith('.webp')) continue;
+  const data = await readFile(new URL('pdf/assets/collection/' + file, root));
+  fonts[file.slice(0, -5)] = 'data:image/webp;base64,' + data.toString('base64');
+}
 const { outputFiles } = await build({
   entryPoints: [fileURLToPath(new URL('pdf/js/cover-studio.js', root))],
   bundle: true, write: false, format: 'esm', charset: 'utf8',

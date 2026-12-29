@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
+<link rel="canonical" href="https://epub.co.il/cover-studio">
+<meta name="description" content="עיצוב כריכות לספרים בעברית עם גרפיקה מחוללת, אמנות וצילום בנחלת הכלל. בחירת גופן, צבעים ופריסה והורדת כריכה מלאה עם שדרה וגב.">
 <title>סטודיו לכריכות · epub.co.il</title>
 <style>
 * { box-sizing: border-box }
@@ -85,7 +87,40 @@ canvas { display: block; width: 100%; height: auto }
 #shuffle { display: flex; align-items: center; gap: 7px; min-height: 44px; padding-inline: 7px }
 .catalog { display: flex; flex-direction: column; padding-bottom: 0; padding-inline: 0; overflow: hidden }
 .catalog .row,#groups { margin-inline: var(--pad) }
-#total { font-size: 15px; color: var(--muted) }
+#browse { display: none }
+#libraries { scroll-margin-top: 80px; display: flex; gap: 6px; margin-inline: var(--pad); background: #eeede7; border-radius: 12px; padding: 4px }
+#libraries button { flex: 1; font-size: 17px; padding: 9px 3px; border-radius: 9px; color: var(--muted) }
+#libraries [aria-pressed=true] { color: var(--ink); background: white; box-shadow: 0 1px 4px #2524201f }
+#total { font-size: 14px; color: var(--muted); margin-inline-start: 3px }
+#art-library { padding: 0 var(--pad) 16px; min-height: 0; display: flex; flex-direction: column }
+#art-search { display: grid; grid-template-columns: minmax(0,1fr) auto; margin: 15px 0 7px; gap: 9px }
+#art-search select,#art-search input { border: 1px solid var(--line); border-radius: 8px; height: 40px; background: white; margin: 0; padding: 0 9px; font-size: 16px }
+#art-search select { grid-column: 1/-1; width: 100% }
+#art-search button,#more-works { background: var(--ink); color: white; border-radius: 8px; padding: 8px 14px }
+#more-works { margin-top: 12px }
+#art-status,#rights-note,#art-credit { font-size: 14px; color: var(--muted); line-height: 1.4 }
+#art-status { min-height: 22px; margin-bottom: 6px }
+#art-credit { display: block; margin-top: 12px; overflow-wrap: anywhere; text-underline-offset: 3px }
+#works { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 12px; overflow: auto; scrollbar-width: thin; padding: 5px 5px 20px; margin: 0 -5px }
+#works article { min-width: 0; position: relative }
+#works button { width: 100%; text-align: start; font-size: 14px }
+#works img { aspect-ratio: 1.14; width: 100%; object-fit: cover; background: var(--line); border-radius: 4px }
+#works strong,#works span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-top: 3px }
+#works span { font-size: 13px; font-family: "Studio", Arial, sans-serif; color: var(--muted) }
+#works a { position: absolute; inset: 6px auto auto 6px; background: #fffffff0; border-radius: 5px; padding: 4px 6px; font: 11px Arial; color: var(--ink); direction: ltr; text-decoration: none }
+#works button[aria-pressed=true] img,#layouts button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 2px }
+#works button:hover img { filter: brightness(.94) }
+#layouts { display: grid; grid-template-columns: repeat(5,1fr); gap: 10px; margin: 18px 0 }
+#layouts button { min-width: 0; box-shadow: 0 2px 4px #17130a20 }
+#art-settings label { display: flex; margin-top: 9px; align-items: center; justify-content: space-between }
+input[type=range] { height: 25px; margin: 0; padding: 0; width: 72%; direction: ltr; accent-color: var(--accent) }
+#reset-art { color: var(--accent); font-size: 15px }
+#name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+.lead { min-width: 0 }
+#version { flex: none }
+#preview { grid-template-columns: minmax(0,1fr) }
+@media (min-width: 651px) and (max-width: 900px) { #works { grid-template-columns: repeat(4,minmax(0,1fr)) } }
+@media (max-width: 650px) { #layouts { gap: 13px; margin: 14px 0 } #art-library { padding-bottom: 30px } }
 #groups { display: flex; flex-wrap: wrap; align-items: center; padding: 13px 0 16px; gap: 2px }
 #groups button { padding: 7px 9px; color: var(--muted); font-size: 15px; border-radius: 7px }
 #groups [aria-pressed=true] { color: var(--ink); background: #eae9e0 }
@@ -107,6 +142,9 @@ canvas { display: block; width: 100%; height: auto }
 @media (max-width: 900px) {
   header { position: sticky; top: 0; z-index: 3; height: 68px }
   main { display: grid; grid-template-columns: 1fr 1fr; height: auto }
+  #browse { display: flex; justify-content: center; gap: 25px; padding-top: 6px }
+  #browse button { color: var(--accent); font-size: 15px; min-height: 36px }
+  #browse button::after { content: ' ↓' }
   .catalog { grid-column: 1/-1; padding-top: 23px }
   #groups { justify-content: flex-start; gap: 10px }
   #groups button { padding-inline: 10px }
@@ -176,6 +214,18 @@ canvas { display: block; width: 100%; height: auto }
       </div>
       <label>גופן שם המחבר<select id="byline"><option value="">ברירת מחדל</option></select></label>
     </div>
+    <div class="fields pair" id="type-options">
+      <label>פריסת הטקסט<select id="layout"></select></label>
+      <label>יישור<select id="align"><option value="">לפי הפריסה</option><option value="right">ימין</option><option value="center">מרכז</option><option value="left">שמאל</option></select></label>
+    </div>
+    <div id="art-settings" hidden>
+      <div id="layouts" role="group" aria-label="פריסות טקסט על התמונה"></div>
+      <div class="row"><h2>מיקום התמונה</h2><button id="reset-art">איפוס</button></div>
+      <label>הגדלה<input id="zoom" type="range" min="100" max="300" value="100"></label>
+      <label>אופקי<input id="cropX" type="range" min="0" max="100" value="50"></label>
+      <label>אנכי<input id="cropY" type="range" min="0" max="100" value="50"></label>
+      <a id="art-credit" dir="auto" rel="noopener noreferrer" target="_blank"></a>
+    </div>
     <div id="linked" hidden>
       <button id="apply">שמירת העיצוב לספר</button>
       <small id="status" role="status">העיצוב יישמר בספר הפתוח בקורא. פרטי הספר יישארו כפי שהם.</small>
@@ -212,11 +262,34 @@ canvas { display: block; width: 100%; height: auto }
       <button id="next"><span>עוד גרסה</span><svg viewBox="0 0 24 24"><path d="M5 8a8 8 0 1 1-1 6M5 3v5h5"/></svg></button>
       <button id="shuffle"><svg viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-4-4 4 4-4 4M3 18h2c2 0 3-1 5-3m4-6c1-2 3-3 5-3h2m-4-4 4 4-4 4"/></svg>הפתעה</button>
     </div>
+    <nav id="browse" aria-label="מעבר מהיר לגלריה">
+      <button data-tab="designs">בחירת סגנון</button>
+      <button data-tab="art">אמנות וצילום</button>
+    </nav>
   </section>
   <section class="panel catalog" aria-label="גלריית סגנונות">
-    <div class="row"><h2>סגנונות</h2><span id="total"></span></div>
+    <nav id="libraries" aria-label="מקור העיצוב">
+      <button id="designs-tab" aria-pressed="true">סגנונות <span id="total"></span></button>
+      <button id="art-tab" aria-pressed="false">אמנות וצילום</button>
+    </nav>
     <nav id="groups" aria-label="משפחת סגנונות"></nav>
     <div id="styles"></div>
+    <section id="art-library" aria-label="אמנות וצילום בנחלת הכלל" hidden>
+      <form id="art-search">
+        <select id="art-source" aria-label="אוסף">
+          <option value="all">האוסף המובנה · 32 יצירות</option>
+          <optgroup label="מוזיאונים"><option value="met">המטרופוליטן, ניו יורק</option><option value="cma">מוזיאון קליבלנד</option></optgroup>
+          <optgroup label="סוג יצירה"><option value="painting">ציורים</option><option value="photo">תצלומים</option><option value="print">הדפסים</option></optgroup>
+          <option value="openverse">Openverse · חיפוש ברשת</option>
+        </select>
+        <input type="search" id="art-query" dir="auto" maxlength="140" aria-label="חיפוש אמנות" placeholder="אמן, יצירה או נושא" autocomplete="off">
+        <button type="submit">חיפוש</button>
+      </form>
+      <span id="rights-note" hidden>תוצאות <a href="https://openverse.org/" target="_blank" rel="noopener noreferrer">Openverse</a> מסומנות CC0 או PDM. לפני פרסום כדאי לבדוק את סימון הזכויות בקישור למקור.</span>
+      <p id="art-status" role="status"></p>
+      <div id="works"></div>
+      <button id="more-works" hidden>עוד תוצאות</button>
+    </section>
   </section>
 </main>
 <p id="message" role="status"></p>

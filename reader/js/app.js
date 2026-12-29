@@ -194,7 +194,11 @@ async function renderSavedPdfList() {
       const frame = document.createElement('div');
       frame.className = 'cover';
       if (b.look.coverMode === 'cloth') emboss(canvas, coverStamp(b, b.look, 15, 22.5, 16), b.look.material);
-      else drawModernCover(canvas, b);
+      else {
+        const artImage = b.artBlob && await createImageBitmap(b.artBlob, { resizeWidth: 420 }).catch(() => null);
+        drawModernCover(canvas, b, { ...b.look, artImage });
+        artImage?.close();
+      }
       frame.appendChild(canvas);
       coverEl.appendChild(frame);
     } else if (b.coverBlob) {
