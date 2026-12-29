@@ -3,6 +3,7 @@
 import { hash01, rng } from './random.js';
 
 import { displayFont } from './cover-fonts.js';
+import { ABSTRACT } from './cover-abstract.js';
 import { ATELIER, paintPlate } from './cover-atelier.js';
 import { illustrate } from './cover-illustrations.js';
 
@@ -49,6 +50,7 @@ export const COVER_GROUPS = [
     ['signal', 'תדר', 'frame', 'rubiklines'],
   ]],
   ...ATELIER,
+  ...ABSTRACT,
 ];
 export const MODERN_STYLES = COVER_GROUPS.flatMap(([, styles]) => styles);
 
@@ -88,7 +90,8 @@ export function modernStyle(meta, look = meta.look) {
   const author = clean(meta.author).split(',')[0].split(' ').at(-1);
   const series = (author || clean(meta.title)).toLowerCase();
   // Automatic looks saved before the catalog grew had no explicit style key.
-  const size = look?.coverMode === 'modern' && !look.coverCatalog ? 32 : MODERN_STYLES.length;
+  const size = look?.coverMode !== 'modern' || look.coverCatalog >= 3
+    ? MODERN_STYLES.length : look.coverCatalog === 2 ? 72 : 32;
   return MODERN_STYLES[Math.floor(hash01(series, 31) * size)][0];
 }
 
@@ -263,27 +266,48 @@ function fit(x, text, font, width, height, maxSize, limit) {
   return { lines, size, font };
 }
 
+export const TEXT_LAYOUTS = [
+  ['', 'לפי הסגנון'], ['fade', 'כותרת על התמונה'], ['dawn', 'כותרת בראש התמונה'],
+  ['top', 'שער עליון'], ['bottom', 'שער תחתון'], ['poster', 'כרזה כהה'],
+  ['label', 'תווית בהירה'], ['plaque', 'תווית כהה'], ['band', 'רצועת אמצע'],
+  ['frame', 'מסגרת דקה'], ['folio', 'פספרטו'],
+];
+
+function photo(x, w, h, look) {
+  const image = look.artImage;
+  if (!image) return;
+  const { cropX = 50, cropY = 50, zoom = 100 } = look;
+  const scale = Math.max(w / image.width, h / image.height) * zoom / 100;
+  const width = image.width * scale, height = image.height * scale;
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(image, (w - width) * cropX / 100, (h - height) * cropY / 100, width, height);
+}
+
 const designs = { mosaic, letter, waves, orbit };
 function jacket(meta, look) {
   const title = clean(meta.title) || clean(meta.fileName) || 'Untitled';
   const author = clean(meta.author);
-  const style = modernStyle(meta, look);
-  const [, , layout, defaultFont, draw, mode] = MODERN_STYLES.find(([key]) => key === style);
+  const museum = look?.coverStyle === 'museum' && look.coverArt;
+  const style = museum ? 'museum' : modernStyle(meta, look);
+  const [, , original, defaultFont, draw, mode] = museum
+    ? [style, '', 'fade', 'frank-ruhl-libre'] : MODERN_STYLES.find(([key]) => key === style);
+  const layout = look?.coverLayout || original;
   const font = displayFont(look?.coverFont || defaultFont);
   const version = Number.isSafeInteger(look?.coverVariant) && look.coverVariant > 0 ? look.coverVariant : 0;
   const seed = title + '|' + author + (version ? '|' + version : '');
   const random = rng(hash01(seed, meta.pages || 0));
   const manual = Number.isInteger(look?.coverPalette) && PALETTES[look.coverPalette];
   const binding = !version && designs[style] && PALETTES.find(p => p.cloth?.includes(look?.cloth));
-  const { inks } = manual || binding || PALETTES[Math.floor(hash01(seed + style) * PALETTES.length)];
+  const { inks } = manual || (museum && { inks: museum.inks }) || binding || PALETTES[Math.floor(hash01(seed + style) * PALETTES.length)];
   const [paper, ink] = inks;
-  const dark = ['frame', 'night', 'poster', 'plaque'].includes(layout);
+  const dark = ['frame', 'night', 'poster', 'plaque', 'fade', 'dawn'].includes(layout);
   const plate = (x, artW, artH) => {
     x.save();
     x.beginPath();
     x.rect(0, 0, artW, artH);
     x.clip();
-    if (designs[style]) designs[style](x, artW, artH, inks, random, title, meta.pages || 0, font);
+    if (museum) photo(x, artW, artH, look);
+    else if (designs[style]) designs[style](x, artW, artH, inks, random, title, meta.pages || 0, font);
     else if (draw) paintPlate(x, artW, artH, inks, random, draw, mode);
     else illustrate(x, artW, artH, inks, random, style);
     x.restore();
@@ -293,9 +317,11 @@ function jacket(meta, look) {
 
 export function drawModernCover(canvas, meta, look = meta.look) {
   const { title, author, font, version, layout, dark, plate, inks: [paper, ink] } = jacket(meta, look);
+  const overlay = layout === 'fade' || layout === 'dawn';
   const band = ['band', 'label', 'plaque'].includes(layout);
-  const above = ['top', 'sky', 'night'].includes(layout) || (layout === 'center' && version % 2);
-  const centered = dark || ['sky', 'center', 'label'].includes(layout) || version % 3 === 1;
+  const above = ['top', 'sky', 'night', 'dawn'].includes(layout) || (layout === 'center' && version % 2);
+  const centered = look?.coverAlign === 'center' || (!look?.coverAlign &&
+    (dark || ['sky', 'center', 'label', 'folio'].includes(layout) || version % 3 === 1));
   const x = canvas.getContext('2d', { willReadFrequently: true });
   const w = 600, h = w * canvas.height / canvas.width;
   const wide = w > h * 1.05;
@@ -304,7 +330,7 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   const label = !wide && ['label', 'plaque'].includes(layout);
   const panelW = wide ? w * 0.54 : label ? w * 0.8 : w;
   const room = panelW - 2 * margin;
-  const reverse = rtl(title);
+  const reverse = look?.coverAlign === 'right' || (!look?.coverAlign && rtl(title));
   x.save();
   x.scale(canvas.width / w, canvas.height / h);
   x.fillStyle = dark ? ink : paper;
@@ -320,12 +346,29 @@ export function drawModernCover(canvas, meta, look = meta.look) {
   const artH = wide || band ? h : h - panelH;
   const artW = wide ? w - panelW : w;
   x.save();
-  x.translate(wide && !reverse ? panelW : 0, !wide && above ? panelH : 0);
-  plate(x, artW, artH);
+  if (overlay) plate(x, w, h);
+  else {
+    x.translate(wide && !reverse ? panelW : 0, !wide && above ? panelH : 0);
+    const inset = layout === 'folio' ? Math.min(margin, artH * 0.13) : 0;
+    x.translate(inset, inset);
+    plate(x, artW - inset * 2, artH - inset * (wide ? 2 : 1));
+  }
   x.restore();
 
-  x.fillStyle = dark ? ink : paper;
-  x.fillRect(left, top, panelW, panelH);
+  if (overlay) {
+    const edge = above ? 0 : h, extent = panelH * 1.32;
+    const shade = wide
+      ? x.createLinearGradient(reverse ? w : 0, 0, reverse ? w - panelW * 1.3 : panelW * 1.3, 0)
+      : x.createLinearGradient(0, edge, 0, edge + (above ? extent : -extent));
+    shade.addColorStop(0, ink + 'f7');
+    shade.addColorStop(0.55, ink + 'bf');
+    shade.addColorStop(1, ink + '00');
+    x.fillStyle = shade;
+    x.fillRect(0, 0, w, h);
+  } else {
+    x.fillStyle = dark ? ink : paper;
+    x.fillRect(left, top, panelW, panelH);
+  }
   x.fillStyle = dark ? paper : ink;
   if (label) {
     const d = unit * 0.017;
@@ -377,7 +420,7 @@ export function drawModernBack(canvas, meta, look = meta.look) {
   x.fillRect(0, 0, w, h);
   if (look?.backStyle === 'full') {
     // Extend the crop instead of stretching portraits and other square artwork.
-    if (['frame', 'label', 'plaque', 'band'].includes(layout)) plate(x, w, h);
+    if (look?.coverStyle === 'museum' || ['frame', 'label', 'plaque', 'band'].includes(layout)) plate(x, w, h);
     else {
       const size = Math.max(w, h);
       x.translate((w - size) / 2, (h - size) / 2);

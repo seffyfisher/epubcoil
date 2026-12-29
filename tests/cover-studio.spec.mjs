@@ -15,9 +15,9 @@ test('portable studio renders offline and exports the selected cover at print si
   const output = page.locator('#download');
   await expect(output).toBeEnabled();
   await expect(page.locator('#message')).toBeEmpty();
-  await expect(page.locator('#styles button:visible')).toHaveCount(77);
+  await expect(page.locator('#styles button:visible')).toHaveCount(101);
   await page.locator('#groups').getByText('חדשים').click();
-  await expect(page.locator('#styles button:visible')).toHaveCount(40);
+  await expect(page.locator('#styles button:visible')).toHaveCount(24);
   await expect(page.locator('#styles')).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('#inks button')).toHaveCount(25);
   await expect(page.locator('#font option')).toHaveCount(17);
@@ -52,6 +52,11 @@ test('portable studio renders offline and exports the selected cover at print si
     expect(bytes.subarray(1, 4).toString()).toBe('PNG');
     expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([height * 2 / 3, height]);
   }
+  await page.locator('#art-tab').click();
+  await page.locator('[data-work="met-45434"]').click();
+  await expect(page.locator('#art-credit')).toContainText('Hokusai');
+  await page.locator('[data-layout="dawn"]').click();
+  await expect(page.locator('#layout')).toHaveValue('dawn');
   expect(requested).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -134,4 +139,82 @@ test('classic dies, material, all sides and reading direction work in an offline
     expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)].join(' × ')).toBe(size);
   }
   expect(errors).toEqual([]);
+});
+
+test('short studio route filters museum records, previews text layouts and exports an art jacket', async ({ page }) => {
+  const requests = [];
+  page.on('request', req => requests.push(req.url()));
+  await page.goto('/cover-studio');
+  await expect(page.locator('#download')).toBeEnabled();
+  expect(requests.some(s => s.includes('/assets/collection/'))).toBe(false);
+  const shortcut = page.locator('#browse [data-tab=art]');
+  await (await shortcut.isVisible() ? shortcut : page.locator('#art-tab')).click();
+  const records = page.locator('#works button');
+  await expect(records).toHaveCount(32);
+  for (const [source, count] of [['photo', 12], ['painting', 18], ['print', 2], ['met', 16], ['cma', 16]]) {
+    await page.selectOption('#art-source', source);
+    await expect(records).toHaveCount(count);
+  }
+  await page.fill('#art-query', 'חבצלות');
+  await page.locator('[data-work="cma-1960.81"]').click();
+  await expect(page.locator('#art-credit')).toContainText('Claude Monet');
+  await expect(page.locator('#art-credit')).toHaveAttribute('href', 'https://www.clevelandart.org/art/1960.81');
+  await expect(page.locator('#palette-name')).toHaveText('מהתמונה');
+  const layouts = await page.locator('#layouts canvas').evaluateAll(nodes => new Set(nodes.map(c => c.toDataURL())).size);
+  expect(layouts).toBe(10);
+  await page.locator('[data-layout="folio"]').click();
+  await expect(page.locator('#layout')).toHaveValue('folio');
+  const image = () => page.locator('#cover').evaluate(c => c.toDataURL());
+  const centered = await image();
+  await page.selectOption('#align', 'left');
+  expect(await image() === centered).toBe(false);
+  await page.locator('#zoom').fill('190');
+  await page.locator('#cropY').fill('5');
+  const crop = await image();
+  await page.locator('#reset-art').click();
+  expect(await image() === crop).toBe(false);
+  await page.locator('[data-side="wrap"]').click();
+  const pending = page.waitForEvent('download');
+  await page.locator('#download').click();
+  const png = await readFile(await (await pending).path());
+  expect(png.readUInt32BE(20)).toBe(1500);
+  expect(png.readUInt32BE(16)).toBeGreaterThan(2000);
+  expect(requests.some(s => s.includes('openverse.org'))).toBe(false);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('online art search is opt-in, filters license and source, and leaves the built-in collection available on failure', async ({ page }) => {
+  const requests = [];
+  await page.route('https://api.openverse.org/v1/images/?*', async route => {
+    const url = new URL(route.request().url());
+    requests.push(url);
+    if (requests.length > 1) return route.abort();
+    const work = {
+      id: 'one', license: 'cc0', title: 'Clouds', source: 'wikimedia', mature: false,
+      url: 'https://upload.wikimedia.org/wikipedia/commons/a/aa/Clouds.jpg',
+      foreign_landing_url: 'https://commons.wikimedia.org/wiki/File:Clouds.jpg',
+    };
+    await route.fulfill({ json: { page_count: 1, results: [
+      work, { ...work, id: 'two', license: 'pdm' }, { ...work, license: 'by' },
+      { ...work, mature: true }, { ...work, url: 'https://example.org/file.jpg' },
+      { ...work, foreign_landing_url: 'javascript:void(0)' },
+    ] } });
+  });
+  await page.route('https://upload.wikimedia.org/**', route => route.fulfill({
+    path: 'reader/pdf/assets/collection/met-45434-sm.webp', contentType: 'image/webp',
+  }));
+  await page.goto('/cover-studio');
+  await page.locator('#art-tab').click();
+  await page.selectOption('#art-source', 'openverse');
+  await page.fill('#art-query', 'clouds');
+  expect(requests).toHaveLength(0);
+  await page.locator('#art-query').press('Enter');
+  await expect(page.locator('#works button')).toHaveCount(2);
+  expect(requests[0].searchParams.get('license')).toBe('cc0,pdm');
+  expect(requests[0].searchParams.get('q')).toBe('clouds');
+  await expect(page.locator('#works img').first()).toHaveAttribute('src', /330px-Clouds.jpg$/);
+  await page.locator('#art-query').press('Enter');
+  await expect(page.locator('#art-status')).toContainText('לא זמין');
+  await page.selectOption('#art-source', 'met');
+  await expect(page.locator('#works button')).toHaveCount(16);
 });

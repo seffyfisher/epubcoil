@@ -36,6 +36,12 @@ const server = http.createServer(async (req, res) => {
       res.end();
       return;
     }
+    if (reqPath === '/cover-studio' || reqPath === '/cover-studio.html') {
+      const studio = await readFile(path.join(rootDir, 'reader/pdf/cover-studio.html'), 'utf8');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(studio.replace('src="./js/cover-studio.js"', 'src="/reader/pdf/js/cover-studio.js"'));
+      return;
+    }
     if (reqPath === '/reader/pdf/cover-studio.html') {
       res.writeHead(308, { Location: '/reader/pdf/cover-studio' + parsedUrl.search });
       res.end();

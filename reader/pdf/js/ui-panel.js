@@ -8,7 +8,7 @@ import { fromOf, pageOf, readTo } from './leaves.js';
 import { BINDINGS, bindingKind, defaultBinding, setDefaultBinding } from './binding.js';
 import { GSM_RANGE, PAPER_ORDER, PAPER_TYPES, fullSettings } from './paper.js';
 import { COVER_FONTS } from '../../js/cover-fonts.js';
-import { COVER_GROUPS, MODERN_STYLES, PALETTES, modernStyle } from '../../js/modern-cover.js';
+import { COVER_GROUPS, MODERN_STYLES, PALETTES, TEXT_LAYOUTS, modernStyle } from '../../js/modern-cover.js';
 import { CLASSIC_STYLES, classicMotif, SPINES } from '../../js/dies.js';
 import { BACK_STYLES, FOILS } from '../../js/binding-colors.js';
 
@@ -22,7 +22,18 @@ import { coverPic, spinePic, spineSize, tile } from './ui-pictures.js';
 const families = [...COVER_GROUPS, ['הטבעה קלאסית', CLASSIC_STYLES]];
 
 // Only accept design fields. A studio tab cannot change metadata or choose a different book.
-function studioDesign(d) {
+function studioArt(a, blob) {
+  if (!a || !['CC0', 'PDM'].includes(a.license) || !['met', 'cma', 'wikimedia', 'flickr'].includes(a.source)) return;
+  if (!(blob instanceof Blob) || !/^image\/(jpeg|png|webp)$/.test(blob.type) || !blob.size || blob.size > 25 * 1024 * 1024) return;
+  if (!Array.isArray(a.inks) || a.inks.length !== 4 || !a.inks.every(s => /^#[0-9a-f]{6}$/i.test(s))) return;
+  const url = new URL(a.url);
+  if (url.protocol !== 'https:' || !['www.metmuseum.org', 'www.clevelandart.org', 'commons.wikimedia.org', 'www.flickr.com', 'flickr.com'].includes(url.hostname)) return;
+  const text = s => String(s || '').slice(0, 250);
+  return { key: text(a.key), url: url.href, title: text(a.title), artist: text(a.artist), date: text(a.date),
+    source: a.source, license: a.license, inks: a.inks, mime: blob.type };
+}
+
+function studioDesign(d, blob) {
   const font = value => COVER_FONTS.some(([id]) => id === value) ? value : '';
   const common = {
     coverFont: font(d.coverFont), coverAuthorFont: font(d.coverAuthorFont),
@@ -33,8 +44,13 @@ function studioDesign(d) {
     return { ...common, coverMode: 'cloth', motif: d.motif, cloth: d.cloth,
       material: bindingKind(d), coverFoil: FOILS.find(([color]) => color === d.coverFoil)?.[0] || '' };
   }
-  if (d.coverMode === 'modern' && MODERN_STYLES.some(([id]) => id === d.coverStyle)) {
-    return { ...common, coverMode: 'modern', coverStyle: d.coverStyle,
+  const coverArt = d.coverStyle === 'museum' ? studioArt(d.coverArt, blob) : null;
+  if (d.coverMode === 'modern' && (coverArt || MODERN_STYLES.some(([id]) => id === d.coverStyle))) {
+    const range = (n, min, max, fallback) => Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+    return { ...common, coverMode: 'modern', coverStyle: d.coverStyle, coverArt,
+      ...(coverArt ? { cropX: range(d.cropX, 0, 100, 50), cropY: range(d.cropY, 0, 100, 50), zoom: range(d.zoom, 100, 300, 100) } : {}),
+      coverLayout: TEXT_LAYOUTS.some(([id]) => d.coverLayout === id) ? d.coverLayout : '',
+      coverAlign: ['left', 'center', 'right'].includes(d.coverAlign) ? d.coverAlign : '',
       coverPalette: Number.isInteger(d.coverPalette) && PALETTES[d.coverPalette] ? d.coverPalette : -1,
       coverVariant: Number.isSafeInteger(d.coverVariant) && d.coverVariant > 0 ? d.coverVariant : 0 };
   }
@@ -643,11 +659,11 @@ export class PanelUI {
       ...(classic() ? { coverMode: 'cloth', coverFoil: foil.value }
         : { coverMode: 'modern', coverPalette: Number(palette.value), coverVariant: variant }),
     });
-    const design = key => classic() ? { motif: classicMotif(key) } : { coverStyle: key };
+    const design = key => classic() ? { motif: classicMotif(key) } : { coverStyle: key, coverArt: null };
     // Browse locally. Only choosing a thumbnail updates this book's persisted look.
     const previews = async () => {
       const t = ++batch, { look } = meta, draft = options();
-      const current = savedKey();
+      const current = look.coverMode === 'modern' && look.coverArt ? 'museum' : savedKey();
       palette.parentElement.hidden = classic();
       foil.parentElement.hidden = !classic();
       prev.parentElement.hidden = classic();
@@ -658,7 +674,9 @@ export class PanelUI {
       const styles = families[family.value][1];
       const params = new URLSearchParams({
         title: meta.title || '', author: meta.author || '', pages: meta.pages, cloth: look.cloth,
-        style: styles.some(([key]) => key === current) ? current : styles[0][0],
+        style: (current === 'museum' && Number(family.value) === savedGroup()) || styles.some(([key]) => key === current) ? current : styles[0][0],
+        layout: look.coverLayout || '', align: look.coverAlign || '',
+        zoom: look.zoom ?? 100, cropX: look.cropX ?? 50, cropY: look.cropY ?? 50,
         palette: palette.value, font: font.value, byline: byline.value, variant,
         foil: foil.value, accent: look.accent, material: bindingKind(look), spine: look.spineStyle || 'serif',
         back: look.backStyle || 'seal', direction: meta.rtl ? 'rtl' : 'ltr',
@@ -742,11 +760,19 @@ export class PanelUI {
       showCover();
     };
     if (channel) channel.onmessage = async ({ data }) => {
-      if (channel !== this.studioLink || !box.isConnected || !data?.design) return;
-      const patch = studioDesign(data.design);
-      if (!patch) return;
+      if (channel !== this.studioLink || !box.isConnected) return;
+      if (data?.getArtwork && meta.look.coverArt) {
+        const blob = await store.getArtwork(meta.id).catch(() => null);
+        if (channel === this.studioLink) channel.postMessage({ restore: meta.look.coverArt, blob });
+        return;
+      }
+      if (!data?.design) return;
       try {
-        await app.setLook(meta, patch);
+        const patch = studioDesign(data.design, data.blob);
+        if (!patch) throw new Error('Invalid studio design');
+        const artwork = patch.coverArt ? { bytes: await data.blob.arrayBuffer(), type: data.blob.type } : undefined;
+        if (channel !== this.studioLink || !box.isConnected) return;
+        await app.setLook(meta, patch, artwork);
       } catch {
         if (channel === this.studioLink) channel.postMessage({ request: data.request, saved: false });
         return;

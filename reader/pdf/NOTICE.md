@@ -2,7 +2,7 @@
 
 **Folio — Copyright (C) 2026 proclus381**
 
-**Modified by epub.co.il on 24–28 December 2026.** This adapted PDF reader is
+**Modified by epub.co.il on 24–29 December 2026.** This adapted PDF reader is
 free software. You may use, modify and redistribute it under version 3 only of
 the GNU General Public License (SPDX identifier `GPL-3.0-only`). It is supplied
 without warranty, including any implied warranty of merchantability or fitness
@@ -73,6 +73,22 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
   See also [typesetting fonts](assets/type/LICENSES.txt) and
   [document import libraries](../vendor/documents/LICENSES.txt). The upstream
   catalogue, scene and word division data are not bundled.
+
+## Studio art collection
+
+On 29 December 2026 we added [24 original abstract generators](../js/cover-abstract.js)
+and ten text layouts. The built-in [collection](js/collection.js) includes work titles,
+artists, dates and direct object links for 32 open-access reproductions from
+[The Metropolitan Museum of Art](https://www.metmuseum.org/policies/image-resources)
+and [The Cleveland Museum of Art](https://www.clevelandart.org/open-access).
+The museums designate these images [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+The WebP files under assets/collection are resized for display and export.
+
+Optional online search uses [Openverse](https://openverse.org/) for images
+marked CC0 or [Public Domain Mark](https://creativecommons.org/publicdomain/mark/1.0/)
+on Wikimedia Commons and Flickr. Verify the rights at the linked source before publication.
+The studio sends only explicit searches to Openverse. It stores selected artwork
+locally with the book and includes it in the user's library backup.
 
 ## Local additions
 

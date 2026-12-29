@@ -1,5 +1,6 @@
 import { COVER_FONTS, loadCoverFonts } from '../../js/cover-fonts.js';
-import { COVER_GROUPS, MODERN_STYLES, PALETTES } from '../../js/modern-cover.js';
+import { artBrowser, credit } from './art-browser.js';
+import { COVER_GROUPS, MODERN_STYLES, PALETTES, TEXT_LAYOUTS } from '../../js/modern-cover.js';
 
 import { CLASSIC_STYLES, classicMotif, SPINES } from '../../js/dies.js';
 import { BACK_STYLES, CLOTHS, CLOTH_NAMES, FOILS, luminance } from '../../js/binding-colors.js';
@@ -31,7 +32,9 @@ for (const [key, name, weight] of COVER_FONTS) {
 for (const { key, label } of SPINES) el('spine').add(new Option(label, key));
 for (const [key, label] of BACK_STYLES) el('back').add(new Option(label, key));
 for (const [key, label] of FOILS) el('foil').add(new Option(label, key));
-const settings = [title, author, pages, font, byline, ...['spine', 'back', 'material', 'direction', 'foil'].map(el)];
+const layout = el('layout'), align = el('align');
+for (const [key, name] of TEXT_LAYOUTS) layout.add(new Option(name, key));
+const settings = [layout, align, title, author, pages, font, byline, ...['spine', 'back', 'material', 'direction', 'foil'].map(el)];
 for (const field of settings) {
   if (params.has(field.id)) field.value = params.get(field.id);
   if (field.tagName === 'SELECT' && field.selectedIndex < 0) field.selectedIndex = 0;
@@ -40,10 +43,10 @@ const isColor = s => /^#[0-9a-f]{6}$/i.test(s);
 const binding = isColor(params.get('cloth')) ? params.get('cloth') : null;
 let cloth = binding || '#1d2f52';
 let side = 'front';
-const additions = MODERN_STYLES.slice(32);
-const catalog = [...additions, ...CLASSIC_STYLES, ...MODERN_STYLES.slice(0, 32)];
-const groups = [['הכול', catalog], ['חדשים', additions], ['הטבעה קלאסית', CLASSIC_STYLES], ...COVER_GROUPS];
-let style = catalog.find(([key]) => key === params.get('style'))?.[0] || 'profile';
+const additions = MODERN_STYLES.slice(72);
+const catalog = [...additions, ...CLASSIC_STYLES, ...MODERN_STYLES.slice(0, 72)];
+const groups = [['הכול', catalog], ['חדשים', additions], ['הטבעה קלאסית', CLASSIC_STYLES], ...COVER_GROUPS.slice(9), ...COVER_GROUPS.slice(0,9)];
+let style = catalog.find(([key]) => key === params.get('style'))?.[0] || 'mobile';
 let palette = params.has('palette') && PALETTES[Number(params.get('palette'))] ? Number(params.get('palette')) : -1;
 const requestedVariant = Number(params.get('variant'));
 let variant = Number.isSafeInteger(requestedVariant) && requestedVariant > 0 ? requestedVariant : 0;
@@ -53,11 +56,34 @@ const meta = () => ({
   rtl: el('direction').value === 'rtl', aspect: Number(params.get('aspect')) || 0,
   paper: Math.min(4, Math.max(0.2, Number(params.get('paper')) || 1)),
 });
+let work;
+const useArt = () => style === 'museum';
+const browsers = artBrowser(files, (selected, restored) => {
+  work = selected;
+  style = 'museum';
+  credit(work.record);
+  if (!restored) resetCrop();
+  else for (const key of ['cropX','cropY','zoom']) {
+    if (params.has(key)) el(key).value = params.get(key);
+  }
+  render(false);
+  if (matchMedia('(max-width: 900px)').matches) window.scrollTo(0,0);
+});
+function resetCrop() {
+  el('cropX').value = el('cropY').value = 50;
+  el('zoom').value = 100;
+}
 function look(key) {
   const motif = classicMotif(key);
   const shared = { coverFont: font.value, coverAuthorFont: byline.value,
     spineStyle: el('spine').value, backStyle: el('back').value, material: el('material').value };
-  if (!motif) return { ...shared, coverMode: 'modern', coverStyle: key, coverPalette: palette, coverVariant: variant, cloth: binding };
+  if (!motif) {
+    const modern = { ...shared, coverMode: 'modern', coverStyle: key, coverPalette: palette,
+      coverVariant: variant, cloth: binding, coverLayout: layout.value, coverAlign: align.value };
+    if (key === 'museum') Object.assign(modern, { artImage: work.image, coverArt: work.record,
+      zoom: +el('zoom').value, cropX: +el('cropX').value, cropY: +el('cropY').value });
+    return modern;
+  }
   const dark = luminance(cloth) < 0.3;
   const initial = cloth === binding && isColor(params.get('accent'));
   return { ...shared, coverMode: 'cloth', motif, cloth, coverFoil: el('foil').value,
@@ -72,6 +98,34 @@ function button(parent, label, action) {
   parent.append(b);
   return b;
 }
+
+const layouts = TEXT_LAYOUTS.slice(1);
+for (const [key,name] of layouts) {
+  const b = button(el('layouts'),name,()=>{layout.value = key; render(false);});
+  b.dataset.layout = key;
+  b.append(document.createElement('canvas'));
+}
+for (const key of ['cropX','cropY','zoom']) el(key).oninput = () => render(false);
+el('reset-art').onclick = () => {resetCrop(); render(false);};
+function library(art) {
+  el('art-library').hidden = !art;
+  el('groups').hidden = gallery.hidden = art;
+  el('art-tab').setAttribute('aria-pressed', art);
+  el('designs-tab').setAttribute('aria-pressed', !art);
+  if (art) {
+    cancelAnimationFrame(pending);
+    browsers.show();
+  } else {
+    browsers.cancel();
+    render();
+  }
+}
+el('art-tab').onclick = () => library(true);
+for (const b of el('browse').children) b.onclick = () => {
+  library(b.dataset.tab === 'art');
+  el('libraries').scrollIntoView({ block: 'start' });
+};
+el('designs-tab').onclick = () => library(false);
 
 let pending;
 function render(refreshGallery = true) {
@@ -89,18 +143,35 @@ function render(refreshGallery = true) {
   const sideLabel = el('sides').querySelector('[aria-pressed=true]').textContent;
   cover.setAttribute('aria-label', [book.title, book.author, sideLabel].filter(Boolean).join(' · '));
   download.title = 'הורדת ' + sideLabel + ' כ־PNG';
-  el('name').textContent = catalog.find(([key]) => key === style)[1];
+  const museum = useArt();
+  el('type-options').hidden = classic;
+  el('art-settings').hidden = !museum;
+  el('name').textContent = museum ? work.record.title : catalog.find(([key]) => key === style)[1];
+  el('name').title = el('name').textContent;
+  el('name').dir = 'auto';
   el('version').textContent = classic ? 'הטבעה קלאסית' : 'גרסה ' + (variant + 1);
   el('previous').disabled = !classic && !variant;
+  el('previous').title = museum ? 'פריסה קודמת' : classic ? 'עיטור קודם' : 'גרסה קודמת';
+  el('previous').setAttribute('aria-label', el('previous').title);
   el('next').querySelector('span').textContent = classic ? 'עיטור הבא' : 'עוד גרסה';
+  if (museum) {
+    el('version').textContent = work.record.license;
+    el('previous').disabled = false;
+    el('next').querySelector('span').textContent = 'פריסה אחרת';
+    for (const b of el('layouts').children) {
+      const key = b.dataset.layout;
+      b.setAttribute('aria-pressed', key === (layout.value || 'fade'));
+      paintJacket(b.firstChild, book, { ...look(style), coverLayout: key }, 'front', 146);
+    }
+  }
   el('binding').hidden = !classic;
   el('modern-inks').hidden = classic;
   el('cloth-name').textContent = CLOTH_NAMES[cloth] || 'מקורי';
   for (const b of el('cloths').children) b.setAttribute('aria-pressed', b.dataset.cloth === cloth);
-  el('palette-name').textContent = PALETTES[palette]?.name || 'לפי הסגנון';
+  el('palette-name').textContent = PALETTES[palette]?.name || (museum ? 'מהתמונה' : 'לפי הסגנון');
   Array.from(el('inks').children).forEach((b, i) => b.setAttribute('aria-pressed', i - 1 === palette));
   for (const b of gallery.children) b.setAttribute('aria-pressed', b.dataset.style === style);
-  if (!refreshGallery) return;
+  if (!refreshGallery || gallery.hidden) return;
   // Coalesce typing so the large preview always responds before the grid.
   cancelAnimationFrame(pending);
   const queue = Array.from(gallery.children).filter(b => !b.hidden);
@@ -134,6 +205,7 @@ for (const b of el('sides').children) b.onclick = () => { side = b.dataset.side;
 for (const [key, label] of catalog) {
   const b = button(gallery, label, () => {
     style = key;
+    browsers.mark(null);
     render(false);
     if (matchMedia('(max-width: 900px)').matches) window.scrollTo(0, 0);
   });
@@ -150,7 +222,7 @@ function filter(i) {
   Array.from(el('groups').children).forEach((b, j) => b.setAttribute('aria-pressed', i === j));
   for (const b of gallery.children) b.hidden = !shown.some(([key]) => b.dataset.style === key);
   gallery.scrollTop = 0;
-  el('total').textContent = shown.length + ' הצעות';
+  el('total').textContent = shown.length;
   render();
 }
 groups.forEach(([name], i) => {
@@ -158,7 +230,10 @@ groups.forEach(([name], i) => {
 });
 for (const field of settings) field.oninput = () => render(!['back', 'spine', 'direction'].includes(field.id));
 function step(delta) {
-  if (classicMotif(style)) {
+  if (useArt()) {
+    const i = layouts.findIndex(([key]) => key === (layout.value || 'fade'));
+    layout.value = layouts[(i + delta + layouts.length) % layouts.length][0];
+  } else if (classicMotif(style)) {
     const i = CLASSIC_STYLES.findIndex(([key]) => style === key);
     style = CLASSIC_STYLES[(i + delta + CLASSIC_STYLES.length) % CLASSIC_STYLES.length][0];
   } else variant += delta;
@@ -167,6 +242,8 @@ function step(delta) {
 el('next').onclick = () => step(1);
 el('previous').onclick = () => step(-1);
 el('shuffle').onclick = () => {
+  if (gallery.hidden) return browsers.random();
+  browsers.mark(null);
   const other = shown.filter(([key]) => key !== style);
   style = other[Math.floor(Math.random() * other.length)][0];
   variant++;
@@ -210,15 +287,23 @@ if (window.BroadcastChannel && crypto.randomUUID && params.get('session')) {
     status.textContent = message;
   };
   channel.onmessage = ({ data }) => {
+    if (data?.restore && params.get('style') === 'museum' && !work) {
+      library(true);
+      if (data.blob) browsers.restore(data.restore, data.blob);
+      else el('art-status').textContent = 'התמונה השמורה לא זמינה. אפשר לבחור יצירה אחרת.';
+      return;
+    }
     if (current && data?.request === current && typeof data.saved === 'boolean') {
       finish(data.saved ? 'העיצוב נשמר בספר בקורא' : 'השמירה נכשלה. אפשר לנסות שוב.');
     }
   };
+  if (params.get('style') === 'museum') channel.postMessage({ getArtwork: true });
   apply.onclick = () => {
     current = crypto.randomUUID();
     apply.disabled = true;
     status.textContent = 'שומר את העיצוב…';
-    channel.postMessage({ request: current, design: look(style) });
+    const { artImage, ...design } = look(style);
+    channel.postMessage({ request: current, design, blob: useArt() ? work.blob : null });
     timeout = setTimeout(() => finish('אין אישור שמירה. פתחו שוב את הסטודיו מהגדרות הספר.'), 6500);
   };
 }
