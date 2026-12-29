@@ -1,8 +1,11 @@
 ---
+import LevelTag from "../components/LevelTag.astro";
+import { courseSize } from "../lib/course";
 import BaseLayout from "./BaseLayout.astro";
 import { formatHebrewDate, isoDate } from "../lib/dates";
 import { sectionMap } from "../lib/sections";
 import { articleGraph } from "../lib/jsonld";
+import CourseStep from "../components/CourseStep.astro";
 import ReadingLab from "../components/ReadingLab.astro";
 import AnswerBox from "../components/AnswerBox.astro";
 import Breadcrumbs from "../components/Breadcrumbs.astro";
@@ -36,14 +39,17 @@ const { headings = [] } = Astro.props;
       sectionTitle={sectionMap[data.section]}
     />
     <header class="article-header">
-      <p class="kicker">{sectionMap[data.section]}</p>
+      <p class="kicker article-labels">
+        {data.level && <LevelTag level={data.level} meta />}
+        {sectionMap[data.section]}
+        {data.courseStep && <a class="course-jump" href={`/course/#step-${data.courseStep}`}>קורס EPUB · שיעור {data.courseStep} מתוך {courseSize}</a>}
+      </p>
       <h1>{data.title}</h1>
       <p class="dek">{data.description}</p>
       <p class="meta-line">
         עודכן לאחרונה <time datetime={isoDate(data.updated)}
           >{formatHebrewDate(data.updated)}</time
         ><span>·</span>{minutes === 1 ? "דקת קריאה" : minutes + " דקות קריאה"}
-        {data.level && <><span>·</span>{data.level}</>}
       </p>
     </header>
     <div class="article-grid">
@@ -53,9 +59,10 @@ const { headings = [] } = Astro.props;
         {["hebrew/search-without-nikud", "css/line-height", "js/grapheme","js/interactivity-examples","experiments/svg-animation"].includes(entry.id) && <ReadingLab id={entry.id} />}
         <div id="article-body" class="prose"><Content /></div>
         {data.faq?.length && <FaqList items={data.faq} />}
+        {data.courseStep && <CourseStep step={data.courseStep} {next} />}
         <SourcesList sources={data.sources} />
         {related.length > 0 && <RelatedList items={related} />}
-        <PrevNext {previous} {next} />
+        <PrevNext {previous} {next} course={Boolean(data.courseStep)} />
       </div>
     </div>
   </article>

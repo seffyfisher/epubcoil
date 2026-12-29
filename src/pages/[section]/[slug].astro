@@ -16,14 +16,17 @@ const { Content, headings } = await render(entry);
 const siblings = all
   .filter((article) => article.data.section === entry.data.section)
   .sort((a, b) => a.data.order - b.data.order);
-const index = siblings.findIndex((article) => article.id === entry.id);
+const sequence = entry.data.courseStep
+  ? all.filter(item => item.data.courseStep).sort((a,b) => a.data.courseStep! - b.data.courseStep!)
+  : siblings;
+const index = sequence.findIndex(article => article.id === entry.id);
 ---
 
 <ArticleLayout
   {entry}
   {Content}
   {headings}
-  previous={siblings[index - 1]}
-  next={siblings[index + 1]}
+  previous={sequence[index - 1]}
+  next={sequence[index + 1]}
   related={existingRelated(all, entry.data.related)}
 />

@@ -1,4 +1,5 @@
 import { defineCollection, z } from "astro:content";
+import { levels, courseSize } from "./lib/course";
 import { glob, file } from "astro/loaders";
 
 /** Content sections (the `section` frontmatter field). Keep in sync with src/lib/sections.ts */
@@ -33,7 +34,8 @@ const articles = defineCollection({
     /** Meta description, aim for 120-160 chars (reported in dist/_review.json if outside). */
     description: z.string().min(50).max(220),
     section: z.enum(SECTION_KEYS),
-    level: z.enum(["מתחילים", "ביניים", "מתקדמים"]).optional(),
+    level: z.enum(levels).optional(),
+    courseStep: z.number().int().min(1).max(courseSize).optional(),
     order: z.number().default(100),
     /** 1-2 sentence direct answer: answer box + JSON-LD. */
     answer: z.string().min(20),

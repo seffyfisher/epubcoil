@@ -1,17 +1,20 @@
 ---
+import LevelTag from "../components/LevelTag.astro";
 import { getCollection } from "astro:content";
+import { levels } from "../lib/course";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { sections, sectionMap } from "../lib/sections";
 import { articlePath } from "../lib/links";
 
 const articles = (await getCollection("articles", ({data}) => !data.draft))
   .sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf()
-    || a.data.order - b.data.order || a.id.localeCompare(b.id));
+    || (a.data.courseStep ?? Infinity) - (b.data.courseStep ?? Infinity) || a.data.order - b.data.order || a.id.localeCompare(b.id));
 ---
 <BaseLayout title="כל המאמרים | epub.co.il" description="מדריכים וניסויים בקריאה והפקה של ספרים דיגיטליים. בחרו נושא, רמת קושי או מילה שמעניינת אתכם.">
   <section class="page-head">
     <p class="kicker">ספריית המדריכים והניסויים</p>
     <h1>כל המאמרים</h1>
+    <a class="course-jump" href="/course/">לקורס EPUB מאפס למאה · 40 שיעורי עומק לפי הסדר</a>
   </section>
   <form id="filters" role="search" hidden>
     <label>מילה בכותרת או בתיאור
@@ -23,19 +26,29 @@ const articles = (await getCollection("articles", ({data}) => !data.draft))
         {sections.map(s => <option value={s.key}>{s.title}</option>)}
       </select>
     </label>
-    <label>רמת קושי
-      <select name="level">
-        <option value="">כל הרמות</option>
-        <option>מתחילים</option><option>ביניים</option><option>מתקדמים</option>
-      </select>
-    </label>
     <button type="reset">ניקוי סינון</button>
+    <fieldset>
+      <legend>בחירת רמה</legend>
+      {["", ...levels].map((level, rank) => (
+        <label class="choice">
+          <input type="radio" name="level" value={level} checked={!level} />
+          <span class="level-tag" data-rank={rank}>{rank > 0 && <i aria-hidden="true"></i>}{level || "כל הרמות"}</span>
+        </label>
+      ))}
+      <label class="choice">
+        <input type="checkbox" name="course" value="1" />
+        <span class="level-tag">רק קורס EPUB</span>
+      </label>
+    </fieldset>
   </form>
   <p id="count" role="status">{articles.length} מאמרים</p>
   <ul id="catalog" data-pagefind-ignore>
     {articles.map(article => (
-      <li data-section={article.data.section} data-level={article.data.level}>
-        <p class="kicker">{sectionMap[article.data.section]} · {article.data.level}</p>
+      <li data-section={article.data.section} data-level={article.data.level} data-course={article.data.courseStep}>
+        <p class="kicker article-labels">
+          <LevelTag level={article.data.level!} /> {sectionMap[article.data.section]}
+          {article.data.courseStep && <a href={`/course/#step-${article.data.courseStep}`}>שיעור {article.data.courseStep}</a>}
+        </p>
         <h2><a href={articlePath(article)}>{article.data.title}</a></h2>
         <p>{article.data.description}</p>
       </li>
@@ -51,18 +64,19 @@ const articles = (await getCollection("articles", ({data}) => !data.draft))
   }));
   function filter() {
     const params = new URLSearchParams(location.search);
+    const data = new FormData(form);
     const value = (name: string) => {
-      const field = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
-      const val = field.value.trim();
+      const val = String(data.get(name) ?? "").trim();
       if (val) params.set(name, val);
       else params.delete(name);
       return val;
     };
     const section = value('section'), level = value('level');
+    const course = value('course');
     const words = clean(value('q')).split(/\s+/);
     let matches = 0;
     for (const { item, text } of items) {
-      item.hidden = !!((section && section !== item.dataset.section) ||
+      item.hidden = !!((course && !item.dataset.course) || (section && section !== item.dataset.section) ||
         (level && level !== item.dataset.level) || !words.every(word => text.includes(word)));
       if (!item.hidden) matches++;
     }
@@ -74,13 +88,31 @@ const articles = (await getCollection("articles", ({data}) => !data.draft))
   }
   function restore() {
     const params = new URLSearchParams(location.search);
-    for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')) {
+    const choices = Array.from(form.querySelectorAll<HTMLInputElement>('input[name=level]'));
+    const selected = choices.find(field => field.value === params.get('level')) ?? choices[0];
+    selected.checked = true;
+    form.querySelector<HTMLInputElement>('input[name=course]')!.checked = params.get('course') === '1';
+    for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input[type=search], select')) {
       field.value = params.get(field.name) ?? '';
       if (field instanceof HTMLSelectElement && field.selectedIndex < 0) field.selectedIndex = 0;
     }
     filter();
   }
   form.hidden = false;
+  document.querySelector('#catalog')!.addEventListener('click', event => {
+    if (!(event.target instanceof Element) || !(event instanceof MouseEvent) ||
+        event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    const tag = event.target.closest<HTMLAnchorElement>('a.level-tag');
+    if (!tag) return;
+    event.preventDefault();
+    const level = new URL(tag.href).searchParams.get('level');
+    const option = Array.from(form.querySelectorAll<HTMLInputElement>('input[name=level]')).find(input => input.value === level);
+    if (option) {
+      option.checked = true;
+      filter();
+      option.focus();
+    }
+  });
   form.addEventListener('input', filter);
   form.addEventListener('submit', e => { e.preventDefault(); filter(); });
   form.addEventListener('reset', () => setTimeout(filter, 0));
@@ -89,14 +121,27 @@ const articles = (await getCollection("articles", ({data}) => !data.draft))
 </script>
 <style>
   form:not([hidden]) { display:flex; flex-wrap:wrap; gap:1rem; align-items:end; margin-block: 1.5rem 1rem; }
-  label { flex:1 0 11rem; font-size:1rem; font-weight:600; min-width:0; }
-  label:first-child { flex-grow:2; }
-  input, select, button {
+  form > label { flex:1 0 11rem; font-size:1rem; font-weight:600; min-width:0; }
+  form > label:first-child { flex-grow:2; }
+  input[type=search], select, button {
     display:block; width:100%; font:inherit; font-size:1rem; font-weight:400;
     border:1px solid var(--muted); border-radius:.25rem; color:var(--ink); background:var(--paper);
     padding:.4rem .7rem; min-height:3rem;
   }
   button { width:auto; color:var(--accent); border-color:currentColor; }
+  fieldset { display:flex; flex-wrap:wrap; gap:.55rem; min-width:0; width:100%; border:0; margin:0; padding:0; }
+  legend { padding:0 0 .5rem; font-weight:600; font-size:1rem; }
+  .choice { position:relative; cursor:pointer; }
+  .choice input { position:absolute; margin:0; inset:0; width:100%; height:100%; cursor:pointer; opacity:0; }
+  .choice .level-tag { min-height:2.75rem; padding-inline:1rem; font-size:.97rem; }
+  .choice:last-child { margin-inline-start:auto; }
+  .choice:last-child span, .choice:first-of-type span { --tone:var(--ink); }
+  .choice:last-child span::before { content:""; border:1px solid; width:.8em; height:.8em; line-height:.75em; border-radius:.15em; }
+  .choice:last-child input:checked + span::before { content:"✓"; }
+  .choice input:checked + span { color:var(--paper); background:var(--tone); border-color:var(--tone); }
+  .choice input:focus-visible + span { outline:2px solid var(--accent); outline-offset:3px; }
+  .choice:hover span { border-color:var(--tone); }
+  .article-labels { margin-block:0 .6rem; }
   #count { font-size:1rem; color:var(--muted); }
   ul { list-style:none; padding:0; display:grid; gap:0 2.5rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr)); }
   li { padding:1.4rem 0; border-top:1px solid var(--rule); overflow-wrap:anywhere; }

@@ -1,14 +1,14 @@
 ---
 import { articlePath } from "../lib/links";
 
-const { previous, next } = Astro.props;
+const { previous, next, course } = Astro.props;
 ---
 
 <nav class="prev-next" aria-label="מאמרים סמוכים">
   {
     previous ? (
       <a href={articlePath(previous)}>
-        <small>המאמר הקודם</small>
+        <small>{course ? "השיעור הקודם" : "המאמר הקודם"}</small>
         {previous.data.title}
       </a>
     ) : (
@@ -18,9 +18,11 @@ const { previous, next } = Astro.props;
   {
     next ? (
       <a href={articlePath(next)}>
-        <small>המאמר הבא</small>
+        <small>{course ? "השיעור הבא" : "המאמר הבא"}</small>
         {next.data.title}
       </a>
+    ) : course ? (
+      <a href="/course/">חזרה למסלול המלא</a>
     ) : (
       <span />
     )

@@ -1,0 +1,103 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import LevelTag from "../../components/LevelTag.astro";
+import { levels, stages, stageFor, courseSize, stepLabel } from "../../lib/course";
+import { articlePath } from "../../lib/links";
+const lessons = (await getCollection("articles", ({data}) => !data.draft && !!data.courseStep))
+  .sort((a,b) => a.data.courseStep! - b.data.courseStep!);
+const groups = stages.map((stage, i) => ({
+  ...stage, level: levels[i],
+  lessons: lessons.filter(({data}) => stageFor(data.courseStep!) === i),
+}));
+if (lessons.length !== courseSize || lessons.some(({data}, index) =>
+  data.courseStep !== index + 1 || data.level !== levels[stageFor(index + 1)])) {
+  throw new Error("Expected a complete EPUB course with consecutive steps and matching levels.");
+}
+---
+<BaseLayout title="קורס EPUB מאפס למאה | epub.co.il" description="ארבעה שלבים, 40 שיעורי עומק וספר עברי אחד שאפשר לפרק ולבנות מחדש. מתחילים בקריאה ומסיימים בבדיקות נגישות ובהכנת קובץ להפצה.">
+  <div class="course-intro" data-pagefind-body>
+    <div>
+      <p class="kicker">קורס מעשי בספרים דיגיטליים · {lessons.length} מאמרי עומק</p>
+      <h1>EPUB מאפס למאה</h1>
+      <p class="lede">מה הקשר בין מפתח שנמצא בבטן של דג לסדר הפרקים בספר דיגיטלי? נלווה סיפור עברי קצר מהפתיחה בטלפון ועד לבדיקת הקובץ לפני הפצה.</p>
+      <a data-resume href={articlePath(lessons[0])} class="button-primary">לשיעור הראשון</a>
+      <a class="download" href="/course/epub-course.epub" download>הורדת כל הקורס כ־EPUB</a>
+      <progress hidden aria-label="התקדמות בקורס" data-progress max={lessons.length} value="0" />
+      <p data-progress-message class="meta" role="status"></p>
+    </div>
+    <aside>
+      <img width="600" height="900" src="/course/cover.png" alt="עטיפת האור בנמל עם מגדלור מול הים" />
+      <div>
+        <p class="kicker">ספר התרגול</p>
+        <h2>האור בנמל</h2>
+        <p>שני פרקים שאפשר לקרוא, לערוך ולארוז מחדש.</p>
+        <a href="/course/harbor.epub" download>הורדת הספר · EPUB</a>
+        <a href="/course/harbor-source.zip" download>קובצי המקור · ZIP</a>
+      </div>
+    </aside>
+  </div>
+  <nav aria-label="דילוג לשלב בקורס">
+    {groups.map((g,i) => <a href={`#stage-${i+1}`}><bdi>{stepLabel(g.lessons[0].data.courseStep!)}–{g.lessons.at(-1)!.data.courseStep}</bdi>{g.level}</a>)}
+  </nav>
+  {groups.map((g,i) => (
+    <section class="stage" id={`stage-${i+1}`} aria-labelledby={`title-${i+1}`}>
+      <header>
+        <LevelTag level={g.level} />
+        <h2 id={`title-${i+1}`}>{g.title}</h2>
+        <p>{g.summary}</p>
+      </header>
+      <ol start={g.lessons[0].data.courseStep} role="list">
+        {g.lessons.map(lesson => <li id={`step-${lesson.data.courseStep}`}>
+          <a href={articlePath(lesson)} data-lesson={lesson.data.courseStep}>
+            <bdi>{stepLabel(lesson.data.courseStep!)}</bdi>
+            <div><h3>{lesson.data.title}</h3><p>{lesson.data.description}</p><small data-done hidden>✓ הושלם</small></div>
+          </a>
+        </li>)}
+      </ol>
+    </section>
+  ))}
+</BaseLayout>
+<script>
+  import "../../scripts/course-progress";
+</script>
+<style>
+  .course-intro { display:grid; gap:2rem; align-items:center; }
+  .course-intro > div { min-width:0; }
+  .course-intro h1 { text-wrap:balance; }
+  .course-intro aside { background:color-mix(in srgb, #316577 9%, var(--paper)); padding:clamp(1rem,2.5vw,2rem); display:grid; gap:clamp(.9rem,2vw,1.5rem); grid-template-columns:34% 1fr; align-items:center; }
+  .course-intro img { box-shadow:-.22rem .28rem 0 #bdaf98, -.3rem .85rem 1.25rem #13282f30; }
+  .course-intro aside h2 { margin:.25rem 0 .5rem; font-size:1.55rem; }
+  .course-intro aside p:not(.kicker) { font-size:1rem; line-height:1.55; margin-block-end:.75rem; }
+  .course-intro aside a { display:block; font-size:.93rem; min-block-size:2.2rem; font-weight:600; }
+  .download { display:inline-flex; align-items:center; margin-inline:.8rem; font-weight:600; font-size:1rem; }
+  progress { accent-color:var(--accent); width:min(100%,20rem); height:.65rem; vertical-align:middle; }
+  progress:not([hidden]) { display:block; margin-block:1rem .25rem; }
+  .meta { margin:0; }
+  nav { display:grid; grid-template-columns:repeat(2,1fr); margin-block:2rem 3rem; border-block:1px solid var(--ink); }
+  nav a { display:flex; gap:.65rem; align-items:center; text-decoration:none; padding:.75rem .1rem; font-size:1rem; font-weight:600; }
+  bdi { font-variant-numeric:tabular-nums; font-size:.88rem; color:var(--accent); direction:ltr; }
+  .stage { display:grid; align-items:start; column-gap:clamp(2rem,6vw,6rem); margin-block:2.5rem; border-top:1px solid var(--ink); padding-block-start:1.5rem; }
+  .stage:first-of-type { border:0; padding-block-start:0; }
+  .stage, li { scroll-margin-top:1.75rem; }
+  h2 { margin:.7rem 0; }
+  ol { list-style:none; padding:0; margin:0; }
+  li + li { border-top:1px solid var(--rule); }
+  li:target { background:var(--accent-soft); }
+  li a { display:grid; gap:1rem; grid-template-columns:2ch 1fr; padding-block:1.2rem; text-decoration:none; }
+  li:first-child a { padding-block-start:.3rem; }
+  li bdi { font-size:1.12rem; font-weight:600; }
+  h3 { font-size:1.35rem; line-height:1.4; font-weight:650; margin:0 0 .35rem; }
+  li a:hover h3 { text-decoration:underline; }
+  .stage p { color:var(--muted); font-size:1.04rem; }
+  li p { margin:0; }
+  small { color:var(--accent); }
+  @media(min-width:740px) {
+    nav {grid-template-columns:repeat(4,1fr);}
+    .stage { grid-template-columns:1fr 2.2fr; }
+    .stage header { position:sticky; top:2rem; }
+  }
+  @media(min-width:960px) {
+    .course-intro { grid-template-columns:1.35fr 1fr; }
+  }
+</style>

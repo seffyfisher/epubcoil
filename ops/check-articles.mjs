@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import yaml from 'js-yaml';
+import JSZip from 'jszip';
 
 const read = file => readFileSync(file, 'utf8');
 const html = read('dist/articles/index.html');
@@ -10,6 +11,9 @@ const sitemap = read('dist/sitemap-0.xml');
 const titles = new Set();
 const bodies = new Set();
 const levels = {};
+const course = read('dist/course/index.html');
+const lessons = new Map();
+const rank = ['מתחילים', 'ביניים', 'מתקדמים', 'מומחים'];
 let drafts = 0;
 const base = 'src/content/articles';
 for (const entry of readdirSync(base, {recursive: true})) {
@@ -32,6 +36,14 @@ for (const entry of readdirSync(base, {recursive: true})) {
   assert(text && !bodies.has(text), path);
   bodies.add(text);
   assert(data.level && data.sources.length, path);
+  assert(read(page).includes('data-rank="' + (rank.indexOf(data.level) + 1) + '"'), path);
+  if (data.courseStep) {
+    const step = data.courseStep;
+    assert(!lessons.has(step), path);
+    assert.equal(data.level, rank[Math.floor((step - 1) / 10)], path);
+    assert(course.includes('href="' + path + '"'), path);
+    lessons.set(step, path);
+  }
   levels[data.level] = (levels[data.level] || 0) + 1;
   for (const slug of data.related || []) {
     assert(existsSync('dist/' + slug + '/index.html'), path + ' → ' + slug);
@@ -40,4 +52,29 @@ for (const entry of readdirSync(base, {recursive: true})) {
 const review = JSON.parse(read('dist/_review.json'));
 assert.deepEqual(review.missingInternalLinks, []);
 assert.deepEqual(review.descriptionOutsideRange, []);
-console.log({ articles: titles.size, levels, drafts });
+assert.equal(lessons.size, 40);
+async function openBook(name) {
+  const bytes = readFileSync('dist/course/' + name + '.epub');
+  assert.equal(bytes.readUInt16LE(8), 0, 'mimetype must be uncompressed');
+  assert.equal(bytes.readUInt16LE(28), 0, 'mimetype must have no extra field');
+  assert.equal(bytes.subarray(30, 58).toString(), 'mimetypeapplication/epub+zip');
+  return JSZip.loadAsync(bytes);
+}
+const book = await openBook('epub-course');
+const toc = await book.file('EPUB/nav.xhtml').async('text');
+const opf = await book.file('EPUB/package.opf').async('text');
+for (let n = 1; n <= lessons.size; n++) {
+  const id = 'lesson-' + String(n).padStart(2, '0');
+  assert(toc.includes('href="' + id + '.xhtml"'), id);
+  assert(opf.includes('idref="' + id + '"'), id);
+  const chapter = await book.file('EPUB/' + id + '.xhtml').async('text');
+  assert(chapter.includes('https://epub.co.il' + lessons.get(n) + '"'), id);
+  assert(!/<code[^>]*>\s*<\/code>/.test(chapter), id);
+}
+const sample = await openBook('harbor');
+const source = await JSZip.loadAsync(readFileSync('dist/course/harbor-source.zip'));
+assert.deepEqual(Object.keys(source.files), Object.keys(sample.files).map(key => 'harbor/' + key));
+for (const [key, file] of Object.entries(sample.files)) {
+  assert.deepEqual(await file.async('nodebuffer'), await source.file('harbor/' + key).async('nodebuffer'), key);
+}
+console.log({ articles: titles.size, levels, drafts, course: lessons.size });

@@ -1,0 +1,4 @@
+body { margin: 0 5%; }
+h1 { margin: 1.6em 0 .9em; font-size: 1.7em; text-align: center; }
+p { margin: 0; line-height: 1.65; text-align: start; }
+p + p { text-indent: 1.2em; }

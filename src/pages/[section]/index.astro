@@ -1,4 +1,5 @@
 ---
+import LevelTag from "../../components/LevelTag.astro";
 import { inlineMarkup } from "../../lib/links";
 import { getCollection } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
@@ -39,8 +40,10 @@ const intro = sections.find(item => item.key === section)!.description;
               <a href={articlePath(article)}>{article.data.title}</a>
             </h2>
             <p set:html={inlineMarkup(article.data.answer)} />
-            <p class="entry-meta">
-              {article.data.level && `${article.data.level} · `}<time datetime={article.data.updated.toISOString()}>
+            <p class="entry-meta article-labels">
+              <LevelTag level={article.data.level} section={section} />
+              {article.data.courseStep && <a href={`/course/#step-${article.data.courseStep}`}>שיעור {article.data.courseStep}</a>}
+              <time datetime={article.data.updated.toISOString()}>
                 {formatHebrewDate(article.data.updated)}
               </time>
             </p>

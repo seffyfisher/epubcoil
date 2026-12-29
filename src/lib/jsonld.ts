@@ -36,6 +36,8 @@ export function articleJsonLd(entry: CollectionEntry<"articles">) {
       mainEntityOfPage: url,
       image: "https://epub.co.il/og/brand.png",
       articleSection: sectionMap[data.section],
+      educationalLevel: data.level,
+      ...(data.courseStep ? { isPartOf: { "@type": "CreativeWorkSeries", name: "EPUB מאפס למאה", url: "https://epub.co.il/course/" }, position: data.courseStep } : {}),
       abstract: data.answer,
     },
   ];

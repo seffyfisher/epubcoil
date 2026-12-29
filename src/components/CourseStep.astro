@@ -1,0 +1,19 @@
+---
+import { articlePath } from "../lib/links";
+const {step, next} = Astro.props;
+---
+<aside class="step-end" aria-label="המשך הלימוד" data-pagefind-ignore>
+  <button type="button" data-toggle-step={step} hidden>סיימתי את השיעור</button>
+  <a href={next ? articlePath(next) : '/course/'}>{next ? `לשיעור ${step + 1} · ${next.data.title}` : 'לכל שיעורי הקורס'}</a>
+  <small data-progress-message role="status"></small>
+</aside>
+<script>
+  import "../scripts/course-progress";
+</script>
+<style>
+  .step-end { margin-block-start:2.5rem; padding:1.25rem; background:var(--accent-soft); display:flex; flex-wrap:wrap; gap:1rem; align-items:center; }
+  .step-end a { flex:1 1 14rem; min-block-size:0; font-size:1.05rem; font-weight:600; }
+  button { background:var(--paper); border:1px solid var(--accent); color:var(--accent); border-radius:.25rem; padding:.45rem .8rem; font-size:1rem; }
+  button[aria-pressed=true] { background:var(--accent); color:var(--paper); }
+  small:empty { display:none; }
+</style>

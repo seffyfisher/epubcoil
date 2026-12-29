@@ -31,7 +31,8 @@ npm run preview   # הצגת dist מקומית
 |---|---|---|
 |title, description, answer|string|התיאור רצוי באורך 120–160 תווים|
 |section|enum|basics, reading, hebrew, accessibility, workshop, production, design, css, js, experiments|
-|level|enum|מתחילים, ביניים, מתקדמים|
+|level|enum|מתחילים, ביניים, מתקדמים, מומחים|
+|courseStep|number|מספר שיעור בסדרת EPUB מאפס למאה בלבד, 1 עד 40. השמיטו ממאמר רגיל.|
 |order|number|סדר במדור|
 |published, updated|date|YYYY-MM-DD|
 |faq|מערך `{q,a}`|3–6 שאלות כשיש FAQ|
@@ -47,6 +48,8 @@ npm run preview   # הצגת dist מקומית
 להוספת מונח העתיקו את `src/content/glossary/_template.md.example`; השדות הם `term`, `termEn`, `short`, `related`, `sources`, `updated`, `needsReview`, `draft`.
 
 הוסיפו אובייקט אחד למערך YAML המתאים ב־`src/data/resources/`: בכל הרשימות `id`, `url`, `checked`; בקישורים: `title`, `description`, `category`, `region`, `lang`; בתוכנות: `name`, `description`, `category`, `platforms`, `pricing`, `openSource`, `rtlNotes`; בניסויים: `title`, `description`, `kind`, `creator`, `year`; בדמויות: `name`, `kind`, `region`, `why`; בספקים: `name`, `services`, `city`, `description`, `sourceUrl`.
+
+עמוד הקורס `/course/` אוסף את השיעורים לפי `courseStep`, עשרה בכל רמה. מהדורת ה־EPUB נוצרת ישירות מתוכן השיעורים. ספר התרגול וארכיון המקור שלו נבנים מאותם קבצים ב־`src/course/harbor/`. אחרי שינויים בדקו את שני קובצי ה־EPUB ב־EPUBCheck.
 
 העמוד `/articles/` מציג את המאמרים הגלויים וכולל סינון לפי מדור ורמה. אחרי הבנייה הריצו `node ops/check-articles.mjs` לבדיקת הכותרות, הקישורים וההפרדה של טיוטות מהאינדקס, מ־RSS וממפת האתר.
 

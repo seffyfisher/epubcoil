@@ -1,0 +1,16 @@
+---
+import { levels, type Level } from "../lib/course";
+interface Props {
+  level: Level;
+  section?: string;
+  meta?: boolean;
+}
+const { level, section, meta } = Astro.props;
+const params = new URLSearchParams({ level });
+if (section) params.set("section", section);
+---
+<a class="level-tag" data-rank={levels.indexOf(level) + 1}
+   data-pagefind-meta={meta ? "level" : undefined}
+   href={`/articles/?${params}`} aria-label={`מאמרים ברמת ${level}`}>
+  <i aria-hidden="true"></i>{level}
+</a>

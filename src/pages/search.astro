@@ -1,4 +1,5 @@
 ---
+import { levels } from "../lib/course";
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
@@ -12,7 +13,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <button type="submit">חיפוש</button>
   </form>
   <div id="search" class="prose" aria-live="polite">טוענים את החיפוש…</div>
-  <script is:inline>
+  <script is:inline define:vars={{levels}}>
     (async () => {
       const root = document.querySelector("#search");
       const q = new URLSearchParams(location.search).get("q") || "";
@@ -42,6 +43,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           a.href = d.url;
           a.textContent = title;
           li.querySelector("p").innerHTML = d.excerpt || "";
+          const rank = levels.indexOf(d.meta?.level);
+          if (rank >= 0) {
+            const tag = document.createElement("a");
+            tag.className = "level-tag";
+            tag.dataset.rank = rank + 1;
+            tag.href = "/articles/?level=" + encodeURIComponent(levels[rank]);
+            tag.append(document.createElement("i"), levels[rank]);
+            li.prepend(tag);
+          }
           ol.appendChild(li);
         }
       } catch (e) {
