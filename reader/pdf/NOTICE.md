@@ -77,6 +77,13 @@ for a particular purpose. See [LICENSE](LICENSE) for the full terms and
   [document import libraries](../vendor/documents/LICENSES.txt). The upstream
   catalogue, scene and word division data are not bundled.
 
+## Studio 3D preview
+
+On 29 December 2026 we adapted the reader's closed BookModel, binding measurements
+and right-to-left texture coordinates for the [interactive studio](js/studio-3d.js).
+The preview reuses the three print plates. It uses the bundled Three.js renderer
+and includes an orthographic fallback for browsers without WebGL2.
+
 ## Studio art collection
 
 On 29 December 2026 we added [24 original abstract generators](../js/cover-abstract.js)

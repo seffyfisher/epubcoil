@@ -53,7 +53,7 @@ let variant = Number.isSafeInteger(requestedVariant) && requestedVariant > 0 ? r
 const meta = () => ({
   title: title.value.trim() || 'שם הספר', author: author.value.trim(),
   pages: Math.max(1, Math.min(10000, parseInt(pages.value, 10) || 1)),
-  rtl: el('direction').value === 'rtl', aspect: Number(params.get('aspect')) || 0,
+  rtl: el('direction').value !== 'ltr', aspect: Number(params.get('aspect')) || 0,
   paper: Math.min(4, Math.max(0.2, Number(params.get('paper')) || 1)),
 });
 let work;
@@ -127,13 +127,46 @@ for (const b of el('browse').children) b.onclick = () => {
 };
 el('designs-tab').onclick = () => library(false);
 
+const modelPages = el('model-pages');
+const modelCanvas = el('book-model');
+let viewer, viewerLoad;
+function preview3D() {
+  if (viewer) return viewer.update(meta(), look(style));
+  if (viewerLoad) return;
+  el('message').textContent = '';
+  download.disabled = true;
+  modelCanvas.setAttribute('aria-busy', 'true');
+  viewerLoad = import('./studio-3d.js').then(({ createPreview }) => {
+    viewer = createPreview(modelCanvas, el('rotate'), el('reset-view'));
+    if (side === '3d') viewer.update(meta(), look(style));
+  }).catch(error => {
+    console.warn('3D preview', error);
+    viewerLoad = null;
+    if (side !== '3d') return;
+    side = 'front';
+    render(false);
+    el('message').textContent = 'התצוגה התלת־ממדית לא נטענה. אפשר לנסות שוב.';
+  }).finally(() => {
+    download.disabled = false;
+    modelCanvas.setAttribute('aria-busy', 'false');
+  });
+}
+
 let pending;
 function render(refreshGallery = true) {
   const book = meta();
   const classic = Boolean(classicMotif(style));
-  paintJacket(cover, book, look(style), side, 1200);
-  cover.parentElement.style.setProperty('--ratio', cover.width / cover.height);
   el('stage').dataset.view = side;
+  if (side === '3d') {
+    if (document.activeElement !== modelPages) modelPages.value = book.pages;
+    const { d } = jacketSize(book, '3d', 1);
+    el('orbit-hint').textContent = d.tp === 5.6 ? 'עובי מרבי בהדמיה · גררו לסיבוב ולהטיה' : 'גררו לסיבוב ולהטיה או השתמשו בחיצים';
+    preview3D();
+  } else {
+    viewer?.hide();
+    paintJacket(cover, book, look(style), side, 1200);
+    cover.parentElement.style.setProperty('--ratio', cover.width / cover.height);
+  }
   el('stage').dataset.edge = book.rtl ? 'right' : 'left';
   for (const b of el('sides').children) b.setAttribute('aria-pressed', b.dataset.side === side);
   for (const o of el('resolution').options) {
@@ -141,8 +174,8 @@ function render(refreshGallery = true) {
     o.text = width + ' × ' + o.value;
   }
   const sideLabel = el('sides').querySelector('[aria-pressed=true]').textContent;
-  cover.setAttribute('aria-label', [book.title, book.author, sideLabel].filter(Boolean).join(' · '));
-  download.title = 'הורדת ' + sideLabel + ' כ־PNG';
+  (side === '3d' ? modelCanvas : cover).setAttribute('aria-label', [book.title, book.author, sideLabel].filter(Boolean).join(' · '));
+  download.title = side === '3d' ? 'הורדת תמונה של הספר בזווית הנוכחית' : 'הורדת ' + sideLabel + ' כ־PNG';
   const museum = useArt();
   el('type-options').hidden = classic;
   el('art-settings').hidden = !museum;
@@ -229,6 +262,11 @@ groups.forEach(([name], i) => {
   button(el('groups'), name, () => filter(i)).textContent = name;
 });
 for (const field of settings) field.oninput = () => render(!['back', 'spine', 'direction'].includes(field.id));
+modelPages.oninput = () => {
+  pages.value = modelPages.value;
+  pages.oninput();
+};
+pages.onchange = modelPages.onchange = () => { pages.value = modelPages.value = meta().pages; };
 function step(delta) {
   if (useArt()) {
     const i = layouts.findIndex(([key]) => key === (layout.value || 'fade'));
@@ -254,7 +292,10 @@ el('shuffle').onclick = () => {
 download.onclick = () => {
   const book = meta();
   const image = document.createElement('canvas');
-  paintJacket(image, book, look(style), side, Number(el('resolution').value));
+  if (side === '3d' && !viewer) return;
+  const height = Number(el('resolution').value);
+  if (side === '3d') viewer.snapshot(image, jacketSize(book, side, height).width, height);
+  else paintJacket(image, book, look(style), side, height);
   const name = book.title.replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) + '-' + style
     + (classicMotif(style) ? '-' + cloth.slice(1) : '-' + (variant + 1)) + (side === 'front' ? '' : '-' + side);
   download.disabled = true;

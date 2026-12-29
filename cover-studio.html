@@ -7,6 +7,7 @@
 <link rel="canonical" href="https://epub.co.il/cover-studio">
 <meta name="description" content="עיצוב כריכות לספרים בעברית עם גרפיקה מחוללת, אמנות וצילום בנחלת הכלל. בחירת גופן, צבעים ופריסה והורדת כריכה מלאה עם שדרה וגב.">
 <title>סטודיו לכריכות · epub.co.il</title>
+<script type="importmap">{"imports":{"three":"/reader/pdf/vendor/three/three.module.min.js"}}</script>
 <style>
 * { box-sizing: border-box }
 [hidden] { display: none !important }
@@ -71,6 +72,25 @@ canvas { display: block; width: 100%; height: auto }
 #sides { display: flex; justify-self: center; margin-top: 14px; padding: 3px; border-radius: 10px; background: #dcd9cf }
 #sides button { font-size: 15px; padding: 7px clamp(6px,.8vw,15px); border-radius: 8px; color: #545248 }
 #sides button[aria-pressed=true] { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 4px #45301723 }
+#sides [data-side="3d"] { display: flex; align-items: center; gap: 4px; direction: ltr }
+#sides svg { width: 16px; height: 16px }
+#stage[data-view="3d"] { padding: 0 0 16px; grid-template-rows: minmax(0,1fr) auto; min-width: 0 }
+#stage[data-view="3d"] .jacket { display: none }
+#stage:not([data-view="3d"]) :is(#model-frame,#orbit) { display: none }
+#model-frame { position: relative; width: 100%; height: 100%; min-height: 200px; max-height: 860px; align-self: center }
+#book-model { position: absolute; inset: 0; height: 100%; touch-action: none; cursor: grab; border-radius: 12px }
+#book-model:active { cursor: grabbing }
+#orbit { display: flex; flex-direction: column; align-items: center; gap: 9px; max-width: 100% }
+#orbit-hint { font-size: 14px; color: var(--muted) }
+#motion { display: flex; gap: 4px; align-items: center; background: #fcfbf5c9; padding: 4px; border-radius: 12px; box-shadow: 0 1px 3px #41332512 }
+#motion button { display: flex; justify-content: center; align-items: center; gap: 6px; height: 36px; padding: 0 8px; border-radius: 8px; font-size: 15px }
+#motion button:hover { background: white }
+#motion svg { width: 17px; height: 17px }
+#motion #rotate { min-width: 79px }
+#rotate svg { stroke: none; fill: currentColor }
+#rotate[aria-pressed=true] .play, #rotate[aria-pressed=false] .pause { display: none }
+#motion label { display: flex; align-items: center; gap: 8px; padding-inline: 12px 4px; border-inline-start: 1px solid #d3d0c6; font-size: 15px }
+#model-pages { background: #fff; height: 32px; font-size: 16px; margin: 0; width: 68px; padding: 0 5px; text-align: center; direction: ltr }
 #cloths { display: grid; grid-template-columns: repeat(8,1fr); gap: 9px; margin-block: 17px }
 #cloths button { border-radius: 5px; aspect-ratio: .85 }
 #cloths [aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 3px }
@@ -142,6 +162,7 @@ input[type=range] { height: 25px; margin: 0; padding: 0; width: 72%; direction: 
 @media (max-width: 900px) {
   header { position: sticky; top: 0; z-index: 3; height: 68px }
   main { display: grid; grid-template-columns: 1fr 1fr; height: auto }
+  #model-frame { height: min(58dvh, 440px) }
   #browse { display: flex; justify-content: center; gap: 25px; padding-top: 6px }
   #browse button { color: var(--accent); font-size: 15px; min-height: 36px }
   #browse button::after { content: ' ↓' }
@@ -165,6 +186,11 @@ input[type=range] { height: 25px; margin: 0; padding: 0; width: 72%; direction: 
   main { display: flex; flex-direction: column }
   #preview { order: -1; padding: 13px var(--pad) 15px }
   #stage { padding-block: 9px 24px }
+  #model-frame { height: clamp(235px,42dvh,395px) }
+  #stage[data-view="3d"] { padding-bottom: 12px }
+  #sides button { padding-inline: 7px; white-space: nowrap }
+  #orbit { gap: 5px }
+  #motion button { min-height: 40px }
   .jacket { --max-h: min(72vw, 36dvh) }
   .settings { padding-block: 16px 20px; border-bottom: 1px solid var(--line) }
   .fields { grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 7px }
@@ -179,7 +205,8 @@ input[type=range] { height: 25px; margin: 0; padding: 0; width: 72%; direction: 
   #styles { grid-template-columns: repeat(3,1fr); gap: 16px }
 }
 @media (max-width: 375px) {
-  .brand svg, #download svg { display: none }
+  .brand svg, #download svg, #sides svg { display: none }
+  #sides button { font-size: 14px; padding-inline: 6px }
   h1 { font-size: 17px }
 }
 </style>
@@ -210,9 +237,12 @@ input[type=range] { height: 25px; margin: 0; padding: 0; width: 72%; direction: 
       <label>מחבר או מחברת<input id="author" dir="auto" value="שירה רז" maxlength="150" placeholder="לא חובה"></label>
       <div class="font-row">
         <label>גופן הכותרת<select id="font"><option value="">לפי הסגנון</option></select></label>
-        <label>עמודים<input id="pages" type="number" inputmode="numeric" min="1" max="10000" value="216"></label>
+        <label>מס׳ עמודים<input id="pages" type="number" inputmode="numeric" min="1" max="10000" value="216"></label>
       </div>
       <label>גופן שם המחבר<select id="byline"><option value="">ברירת מחדל</option></select></label>
+    </div>
+    <div class="fields">
+      <label>כיוון הדפדוף<select id="direction"><option value="rtl" selected>מימין לשמאל · שדרה מימין</option><option value="ltr">משמאל לימין · שדרה משמאל</option></select></label>
     </div>
     <div class="fields pair" id="type-options">
       <label>פריסת הטקסט<select id="layout"></select></label>
@@ -234,9 +264,6 @@ input[type=range] { height: 25px; margin: 0; padding: 0; width: 72%; direction: 
       <label>שדרה<select id="spine"></select></label>
       <label>גב הספר<select id="back"></select></label>
     </div>
-    <div class="fields">
-      <label>כיוון הכריכה<select id="direction"><option value="rtl">עברית · שדרה מימין</option><option value="ltr">לועזית · שדרה משמאל</option></select></label>
-    </div>
     <div class="paints" id="binding" hidden>
       <div class="row"><h2>הטבעה קלאסית</h2><span id="cloth-name"></span></div>
       <div id="cloths" role="group" aria-label="צבע כריכה"></div>
@@ -255,8 +282,25 @@ input[type=range] { height: 25px; margin: 0; padding: 0; width: 72%; direction: 
     <div id="sides" role="group" aria-label="צד לתצוגה ולהורדה">
       <button data-side="front">חזית</button><button data-side="spine">שדרה</button>
       <button data-side="back">גב</button><button data-side="wrap">מעטפת מלאה</button>
+      <button data-side="3d" title="תצוגה תלת־ממדית" aria-controls="model-frame orbit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg>3D</button>
     </div>
-    <div id="stage"><div class="jacket"><canvas id="cover" width="800" height="1200" role="img"></canvas></div></div>
+    <div id="stage">
+      <div class="jacket"><canvas id="cover" width="800" height="1200" role="img"></canvas></div>
+      <div id="model-frame">
+        <canvas id="book-model" tabindex="0" aria-label="תצוגת הספר בתלת־ממד" aria-describedby="orbit-hint" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Space Home"></canvas>
+      </div>
+      <div id="orbit">
+        <span id="orbit-hint">גררו לסיבוב ולהטיה או השתמשו בחיצים</span>
+        <div id="motion">
+          <button id="rotate" aria-pressed="false" aria-label="סיבוב אוטומטי">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 3v18l15-9z"/><path class="pause" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+            <span>סיבוב</span>
+          </button>
+          <button id="reset-view" aria-label="איפוס זווית" title="איפוס זווית"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg></button>
+          <label>עמודים<input id="model-pages" type="number" min="1" max="10000" inputmode="numeric" aria-label="מספר עמודים בתצוגת התלת־ממד"></label>
+        </div>
+      </div>
+    </div>
     <div class="step">
       <button id="previous" aria-label="גרסה קודמת" title="גרסה קודמת" disabled><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
       <button id="next"><span>עוד גרסה</span><svg viewBox="0 0 24 24"><path d="M5 8a8 8 0 1 1-1 6M5 3v5h5"/></svg></button>
