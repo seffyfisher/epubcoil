@@ -191,6 +191,8 @@ h3 {
 }
 .menu-panel {
   position: absolute;
+  max-block-size: calc(100vh - 6rem);
+  overflow-y: auto;
   z-index: 5;
   inset-inline-end: 0;
   inline-size: 16rem;
@@ -497,7 +499,7 @@ p {
 }
 .answer-box {
   margin-block-end: 2.25rem;
-  padding: 0.2rem 0 0.15rem 1.25rem;
+  padding: 0.2rem 1.25rem 0.15rem 0;
   border-inline-start: 3px solid var(--accent);
   font-family: "Noto Hebrew", system-ui, sans-serif;
   font-size: 1.12rem;
@@ -551,7 +553,8 @@ p {
   /* Isolate LTR tokens (attributes, property names) inside Hebrew lines. */
   direction: ltr;
   unicode-bidi: isolate;
-  white-space: nowrap; /* keep tokens like page-progression-direction whole */
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   padding: 0.08em 0.28em;
   background: var(--accent-soft);
@@ -839,4 +842,8 @@ p {
 .page-head:has(+ .reader-cta) {
   padding-block-end: 1.6rem;
   border-block-end: 0;
+}
+
+.article-main, .article-header, .entry-list, .story, .toc {
+  overflow-wrap: anywhere;
 }

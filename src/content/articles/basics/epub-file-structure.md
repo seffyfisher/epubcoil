@@ -2,6 +2,7 @@
 title: "מבנה קובץ EPUB: מה יש בתוך הקובץ"
 description: "מבנה קובץ EPUB: mimetype, container.xml, OPF, manifest, spine ומסמך ניווט, עם XHTML, CSS, גופנים ובדיקת אריזה לפני הפצה."
 section: basics
+level: "ביניים"
 order: 20
 answer: "EPUB הוא ארכיון ZIP בעל מבנה מוסכם: קובץ mimetype ראשון ולא דחוס, container.xml שמפנה ל־OPF, ומסמכי תוכן ומשאבים המנויים במסמך החבילה. ה־manifest אומר מה נמצא בספר וה־spine אומר באיזה סדר לקרוא אותו."
 published: 2026-10-24

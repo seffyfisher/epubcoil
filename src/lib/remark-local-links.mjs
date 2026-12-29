@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 
 const localPath =
-  /^\/(glossary|basics|reading|hebrew|production|design|css|js|experiments)\/([a-z0-9-]+)\/?$/;
+  /^\/(glossary|basics|reading|hebrew|production|workshop|accessibility|design|css|js|experiments)\/([a-z0-9-]+)\/?$/;
 
 /** Planned pages are plain text until their Markdown source exists. */
 export default function remarkLocalLinks() {

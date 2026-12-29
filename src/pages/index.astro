@@ -29,10 +29,10 @@ const counts = new Map(
 >
   <section class="page-head">
     <p class="kicker">ספרים דיגיטליים בעברית</p>
-    <h1>ידע מעשי על EPUB, קריאה והפקה</h1>
+    <h1>ספרים דיגיטליים, מהקריאה הראשונה ועד הקוד</h1>
     <p class="lede">
-      מדריכים קצרים ומדויקים למי שקוראים, מייצרים ובודקים ספרים דיגיטליים — עם
-      תשומת לב מיוחדת לעברית ולימין־לשמאל.
+      איך מוצאים משפט מספר ששכחתם את שמו? איך מתארים איור בלי לקלקל את המתח?
+      <a href="/articles/">לכל {articles.length} המאמרים לפי נושא ורמת קושי</a>
     </p>
     <form class="searchbox" action="/search/" method="get">
       <input name="q" aria-label="חיפוש באתר" placeholder="חיפוש באתר" /><button
@@ -55,7 +55,7 @@ const counts = new Map(
       stories.length ? (
         <section class="home-section featured">
           <>
-            <p class="kicker">בחירת העורכת</p>
+            <p class="kicker">מקומות טובים להתחיל בהם</p>
             <h2>מאמרים נבחרים</h2>
             <div class="story-grid">
               {stories.map((article) => (

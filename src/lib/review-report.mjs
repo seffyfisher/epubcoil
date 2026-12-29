@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 
 const localLink =
-  /\]\(\/?((?:glossary|basics|reading|hebrew|production|design|css|js|experiments)\/[\w-]+)\/?\)/g;
+  /\]\(\/?((?:glossary|basics|reading|hebrew|production|workshop|accessibility|design|css|js|experiments)\/[\w-]+)\/?\)/g;
 
 async function files(directory) {
   const entries = await readdir(directory, { withFileTypes: true });

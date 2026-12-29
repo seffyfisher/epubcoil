@@ -1,0 +1,122 @@
+---
+const { id } = Astro.props;
+---
+{id === "js/grapheme" && (
+  <div class="lab" id="letters" hidden>
+    <label>בחרו מילה לניסוי <input maxlength="48" value="שָׁלוֹם" /></label>
+    <p><output aria-live="polite"></output></p>
+    <button type="button">האות הבאה</button>
+    <button type="button" data-restart>התחלה מחדש</button>
+  </div>
+)}
+{id === "js/interactivity-examples" && (
+  <div class="lab" id="riddle">
+    <p>יש לי כריכה, הרבה עלים ואפילו גב, אבל אין בי מילה אחת. מי אני?</p>
+    <button type="button" hidden>רמז קטן</button>
+    <p role="status"></p>
+    <details><summary>הצצה בתשובה</summary>מחברת ריקה. גם אלבום ריק מתקבל.</details>
+  </div>
+)}
+{id === "hebrew/search-without-nikud" && (
+  <div class="lab" id="find-vowels" hidden>
+    <label>חפשו מילה <input type="search" value="ספר" /></label>
+    <label><input type="checkbox" /> התאמה מדויקת לניקוד</label>
+    <p role="status"></p>
+    <p>נסו להעתיק לשדה את סֵפֶר, סָפַר או סַפָּר ולשנות את מצב החיפוש.</p>
+  </div>
+)}
+{id === "css/line-height" && (
+  <div class="lab" id="height-lab" hidden>
+    <label><input type="checkbox" /> לעבור מ־1.5 ל־1.5em</label>
+    <div class="chapter" style="font-size:16px;line-height:1.5">
+      <p style="font-weight:700;line-height:inherit;font-size:32px">הַצִּפֳּרִים שֶׁעָפוּ<br/>מֵעַל הַגֶּשֶׁר</p>
+    </div>
+    <output aria-live="polite"></output>
+  </div>
+)}
+<script>
+  const find = document.querySelector<HTMLElement>('#find-vowels');
+  if (find) {
+    const term = find.querySelector<HTMLInputElement>('input[type=search]')!;
+    const exact = find.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    const lines = ['סֵפֶר', 'סַפָּר', 'סָפַר', 'סופר', 'ס־פר'];
+    const key = (s:string) => exact.checked ? s.normalize() :
+      s.normalize('NFD').replace(/[\u0591-\u05bd\u05bf\u05c1-\u05c2\u05c4-\u05c5\u05c7]/gu,'');
+    function results() {
+      const matches = lines.filter(word => key(word) === key(term.value.trim()));
+      find!.querySelector('[role=status]')!.textContent = matches.join(' · ') || 'לא נמצאה התאמה';
+    }
+    find.addEventListener('input', results);
+    results();
+    find.hidden = false;
+  }
+  const heightLab = document.querySelector<HTMLElement>('#height-lab');
+  if (heightLab) {
+    const toggle = heightLab.querySelector('input')!;
+    const chapter = heightLab.querySelector<HTMLElement>('.chapter')!;
+    function measure() {
+      chapter.style.lineHeight = toggle.checked ? '1.5em' : '1.5';
+      const px = getComputedStyle(chapter.querySelector('p')!).lineHeight;
+      heightLab!.querySelector('output')!.textContent = 'גובה שורה בכותרת ' + px;
+    }
+    heightLab.hidden = false;
+    toggle.onchange = measure;
+    measure();
+  }
+  const letters = document.querySelector<HTMLElement>('#letters');
+  if (letters && globalThis.Intl?.Segmenter) {
+    const input = letters.querySelector('input')!;
+    const output = letters.querySelector('output')!;
+    const next = letters.querySelector('button')!;
+    const segmenter = new Intl.Segmenter('he', {granularity: 'grapheme'});
+    let pieces: string[] = [];
+    function restart() {
+      pieces = Array.from(segmenter.segment(input.value), entry => entry.segment);
+      output.textContent = '';
+      next.disabled = !pieces.length;
+    }
+    next.onclick = () => {
+      output.textContent += pieces.shift() ?? '';
+      next.disabled = !pieces.length;
+    };
+    input.oninput = restart;
+    letters.querySelector('[data-restart]')!.addEventListener('click', restart);
+    restart();
+    letters.hidden = false;
+  }
+  const riddle = document.querySelector('#riddle');
+  if (riddle) {
+    const hint = riddle.querySelector('button')!;
+    hint.onclick = () => {riddle.querySelector('[role=status]')!.textContent = 'המילה הראשונה תלויה בכם.'};
+    hint.hidden = false;
+  }
+  const ride = document.querySelector<SVGAnimateTransformElement>('#ride');
+  if (ride && typeof ride.beginElement === 'function') {
+    const run = document.querySelector<HTMLButtonElement>('.rail-demo button')!;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const check = () => {
+      run.hidden = motion.matches;
+      if (motion.matches && ride.closest('g')?.transform.animVal.numberOfItems) ride.endElement();
+    };
+    motion.addEventListener('change', check);
+    run.onclick = () => { if (!motion.matches) ride.beginElement() };
+    check();
+  }
+</script>
+<style is:global>
+  .lab, .rail-demo {
+    padding: 1rem; margin-block: 1.5rem;
+    background: var(--accent-soft); border-inline-start: 3px solid var(--accent);
+  }
+  .lab input, .lab button, .rail-demo button {
+    max-width: 100%; padding: .4rem .8rem; color: var(--ink);
+    border: 1px solid var(--muted); background: var(--paper); border-radius: .25rem;
+  }
+  .lab button + button { margin-inline-start: .45em; }
+  .lab label { display: block; margin-block: .5rem; }
+  #letters output { font-size: 2rem; min-block-size: 1.8em; display: block; }
+  .lab button:disabled { opacity: .55; cursor: default; }
+  .lab summary, .prose details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+  .prose details { margin-block: 1rem; padding-block: .6rem; border-block-end: 1px solid var(--rule); }
+  .prose p:target { background-color:var(--accent-soft); outline: 2px solid var(--accent); outline-offset: .3em; }
+</style>

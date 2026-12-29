@@ -6,6 +6,8 @@ export const SECTION_KEYS = [
   "basics",
   "reading",
   "hebrew",
+  "accessibility",
+  "workshop",
   "production",
   "design",
   "css",
@@ -31,6 +33,7 @@ const articles = defineCollection({
     /** Meta description, aim for 120-160 chars (reported in dist/_review.json if outside). */
     description: z.string().min(50).max(220),
     section: z.enum(SECTION_KEYS),
+    level: z.enum(["מתחילים", "ביניים", "מתקדמים"]).optional(),
     order: z.number().default(100),
     /** 1-2 sentence direct answer: answer box + JSON-LD. */
     answer: z.string().min(20),

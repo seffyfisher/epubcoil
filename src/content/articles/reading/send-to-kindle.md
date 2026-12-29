@@ -2,6 +2,7 @@
 title: "איך שולחים EPUB לקינדל"
 description: "איך שולחים EPUB לקינדל דרך Send to Kindle, האתר, היישומים או הדוא״ל, ואיך בודקים ספר עברי לאחר ההמרה בכל קורא ובכל מכשיר."
 section: reading
+level: "מתחילים"
 order: 20
 answer: "אפשר לשלוח EPUB אישי לספריית Kindle דרך Send to Kindle בדפדפן, ביישומי Kindle או בדוא״ל לחשבון Kindle. השירות מקבל EPUB, ממיר את המסמך לפורמט קריאה של Kindle ומסנכרן אותו אל הספרייה." 
 published: 2026-10-24

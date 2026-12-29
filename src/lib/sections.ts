@@ -2,6 +2,8 @@ export type SectionKey =
   | "basics"
   | "reading"
   | "hebrew"
+  | "accessibility"
+  | "workshop"
   | "production"
   | "design"
   | "css"
@@ -20,7 +22,17 @@ export const sections: readonly Section[] = [
     title: "יסודות",
     description: "מבנה הפורמט והמושגים הראשונים.",
   },
-  { key: "reading", title: "קריאה", description: "פתיחה, שליחה ובחירת קורא." },
+  { key: "reading", title: "קריאה", description: "ספריות, סימניות, קריאה והאזנה בכל מכשיר." },
+  {
+    key: "accessibility",
+    title: "נגישות",
+    description: "קוראי מסך, תיאורי תמונות וניווט בספר.",
+  },
+  {
+    key: "workshop",
+    title: "סדנת כלים",
+    description: "מדריכים לעבודה עם קבצים, עורכים וכלי המרה.",
+  },
   {
     key: "hebrew",
     title: "עברית וימין־לשמאל",
@@ -43,13 +55,13 @@ export const sections: readonly Section[] = [
   },
   {
     key: "js",
-    title: "JavaScript ב־EPUB",
-    description: "אינטראקטיביות, אבטחה ו־fallback.",
+    title: "JavaScript ו־Web APIs",
+    description: "קוד לקוראי רשת וספרים אינטראקטיביים.",
   },
   {
     key: "experiments",
-    title: "ניסויים ומיוחדים",
-    description: "SVG, MathML ומדיה עשירה.",
+    title: "מעבדת קריאה",
+    description: "משחקים בטקסט, בתנועה ובצליל.",
   },
 ];
 
@@ -57,6 +69,8 @@ export const sectionMap = Object.fromEntries(
   sections.map(({ key, title }) => [key, title]),
 ) as Record<SectionKey, string>;
 export const plannedTopics: Record<SectionKey, string[]> = {
+  accessibility: [],
+  workshop: [],
   basics: [
     "what-is-epub",
     "epub2-vs-epub3",

@@ -1,0 +1,106 @@
+---
+import { getCollection } from "astro:content";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { sections, sectionMap } from "../lib/sections";
+import { articlePath } from "../lib/links";
+
+const articles = (await getCollection("articles", ({data}) => !data.draft))
+  .sort((a, b) => b.data.published.valueOf() - a.data.published.valueOf()
+    || a.data.order - b.data.order || a.id.localeCompare(b.id));
+---
+<BaseLayout title="כל המאמרים | epub.co.il" description="מדריכים וניסויים בקריאה והפקה של ספרים דיגיטליים. בחרו נושא, רמת קושי או מילה שמעניינת אתכם.">
+  <section class="page-head">
+    <p class="kicker">ספריית המדריכים והניסויים</p>
+    <h1>כל המאמרים</h1>
+  </section>
+  <form id="filters" role="search" hidden>
+    <label>מילה בכותרת או בתיאור
+      <input type="search" name="q" placeholder="למשל ניקוד או calibre" />
+    </label>
+    <label>מדור
+      <select name="section">
+        <option value="">כל המדורים</option>
+        {sections.map(s => <option value={s.key}>{s.title}</option>)}
+      </select>
+    </label>
+    <label>רמת קושי
+      <select name="level">
+        <option value="">כל הרמות</option>
+        <option>מתחילים</option><option>ביניים</option><option>מתקדמים</option>
+      </select>
+    </label>
+    <button type="reset">ניקוי סינון</button>
+  </form>
+  <p id="count" role="status">{articles.length} מאמרים</p>
+  <ul id="catalog" data-pagefind-ignore>
+    {articles.map(article => (
+      <li data-section={article.data.section} data-level={article.data.level}>
+        <p class="kicker">{sectionMap[article.data.section]} · {article.data.level}</p>
+        <h2><a href={articlePath(article)}>{article.data.title}</a></h2>
+        <p>{article.data.description}</p>
+      </li>
+    ))}
+  </ul>
+</BaseLayout>
+<script>
+  const form = document.querySelector<HTMLFormElement>('#filters')!;
+  const status = document.querySelector('#count')!;
+  const clean = (text: string) => text.toLowerCase().replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4-\u05c5\u05c7]/g,'').replace(/[־–-]/g,' ');
+  const items = Array.from(document.querySelectorAll<HTMLElement>('#catalog li'), item => ({
+    item, text: clean(item.textContent ?? ''),
+  }));
+  function filter() {
+    const params = new URLSearchParams(location.search);
+    const value = (name: string) => {
+      const field = form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement;
+      const val = field.value.trim();
+      if (val) params.set(name, val);
+      else params.delete(name);
+      return val;
+    };
+    const section = value('section'), level = value('level');
+    const words = clean(value('q')).split(/\s+/);
+    let matches = 0;
+    for (const { item, text } of items) {
+      item.hidden = !!((section && section !== item.dataset.section) ||
+        (level && level !== item.dataset.level) || !words.every(word => text.includes(word)));
+      if (!item.hidden) matches++;
+    }
+    status.textContent = matches ? (matches === 1 ? 'מאמר אחד' : matches + ' מאמרים') :
+      'אין מאמרים שמתאימים. נסו מילה אחת או נקו את הסינון.';
+    const url = new URL(location.href);
+    url.search = params.toString();
+    if (url.href !== location.href) history.replaceState(null, '', url);
+  }
+  function restore() {
+    const params = new URLSearchParams(location.search);
+    for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')) {
+      field.value = params.get(field.name) ?? '';
+      if (field instanceof HTMLSelectElement && field.selectedIndex < 0) field.selectedIndex = 0;
+    }
+    filter();
+  }
+  form.hidden = false;
+  form.addEventListener('input', filter);
+  form.addEventListener('submit', e => { e.preventDefault(); filter(); });
+  form.addEventListener('reset', () => setTimeout(filter, 0));
+  window.addEventListener('popstate', restore);
+  restore();
+</script>
+<style>
+  form:not([hidden]) { display:flex; flex-wrap:wrap; gap:1rem; align-items:end; margin-block: 1.5rem 1rem; }
+  label { flex:1 0 11rem; font-size:1rem; font-weight:600; min-width:0; }
+  label:first-child { flex-grow:2; }
+  input, select, button {
+    display:block; width:100%; font:inherit; font-size:1rem; font-weight:400;
+    border:1px solid var(--muted); border-radius:.25rem; color:var(--ink); background:var(--paper);
+    padding:.4rem .7rem; min-height:3rem;
+  }
+  button { width:auto; color:var(--accent); border-color:currentColor; }
+  #count { font-size:1rem; color:var(--muted); }
+  ul { list-style:none; padding:0; display:grid; gap:0 2.5rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr)); }
+  li { padding:1.4rem 0; border-top:1px solid var(--rule); overflow-wrap:anywhere; }
+  h2 { font-size:1.35rem; margin:.4rem 0; line-height:1.45; }
+  li p { margin:0; }
+  li > p:last-child { font-size:1rem; color:var(--muted); }
+</style>

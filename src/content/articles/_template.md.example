@@ -3,7 +3,8 @@
 # slug באנגלית, אותיות קטנות ומקפים בלבד (למשל what-is-epub)
 title: "כותרת המאמר בעברית"
 description: "תיאור מטא בעברית, 120 עד 160 תווים. משפט אחד או שניים שמסבירים מה הקורא יקבל מהעמוד, בלי סימני קריאה ובלי מילות באזז."
-section: basics # basics | reading | hebrew | production | design | css | js | experiments
+section: basics # basics | reading | hebrew | accessibility | workshop | production | design | css | js | experiments
+level: מתחילים # מתחילים | ביניים | מתקדמים
 order: 10 # מיקום ברשימת המדור (קטן = למעלה)
 answer: "תשובה ישירה במשפט או שניים לשאלה שבכותרת. מוצגת בראש העמוד ובנתונים המובנים."
 published: 2026-10-24

@@ -22,13 +22,13 @@ const list = (
     ({ data }) => data.section === section && !data.draft,
   )
 ).sort((a, b) => a.data.order - b.data.order);
-const intro = `כאן נאספים מאמרים על ${sectionMap[section]}. כל טקסט נכתב כדי לתת תשובה שימושית לפני הפרטים הטכניים, ולסמן מקורות להמשך קריאה.`;
+const intro = sections.find(item => item.key === section)!.description;
 ---
 
 <BaseLayout title={`${sectionMap[section]} | epub.co.il`} description={intro}
   ><section class="page-head" data-pagefind-body>
     <p class="kicker">מדור</p><h1>{sectionMap[section]}</h1><p class="lede">
-      {intro}
+      {intro} <a href={`/articles/?section=${section}`}>סינון {list.length} מאמרים לפי רמה</a>
     </p>
   </section><ol class="entry-list">
     {
@@ -40,7 +40,7 @@ const intro = `כאן נאספים מאמרים על ${sectionMap[section]}. כ�
             </h2>
             <p set:html={inlineMarkup(article.data.answer)} />
             <p class="entry-meta">
-              <time datetime={article.data.updated.toISOString()}>
+              {article.data.level && `${article.data.level} · `}<time datetime={article.data.updated.toISOString()}>
                 {formatHebrewDate(article.data.updated)}
               </time>
             </p>

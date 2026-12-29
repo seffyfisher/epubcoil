@@ -2,6 +2,7 @@
 title: "EPUB בעברית: כיוון ימין־לשמאל (RTL) בשלוש שכבות"
 description: "איך מגדירים EPUB עברי בכיוון ימין־לשמאל: spine, XHTML, תגי שפה, מספרים וקטעים לטיניים, ואיך בודקים בקוראים שונים לפני הפצה."
 section: hebrew
+level: "ביניים"
 order: 10
 answer: "ספר EPUB עברי תקין מגדיר RTL בשלוש שכבות: `page-progression-direction=\"rtl\"` ב־spine, ‏`dir=\"rtl\"` ותגי שפה במסמכי התוכן, ו־CSS תומך. CSS לבדו אינו תחליף לכיוון ולשפה במבנה המסמך."
 published: 2026-10-24
