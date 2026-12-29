@@ -218,3 +218,55 @@ test('online art search is opt-in, filters license and source, and leaves the bu
   await page.selectOption('#art-source', 'met');
   await expect(page.locator('#works button')).toHaveCount(16);
 });
+
+test('all collections search translates on submit, verifies image rights, and paginates surviving providers', async ({ page }) => {
+  const calls = [];
+  const image = { path: 'reader/pdf/assets/collection/met-45434-sm.webp', contentType: 'image/webp' };
+  await page.route('https://**/*', route => {
+    const url = new URL(route.request().url());
+    const host = url.hostname;
+    const reply = json => route.fulfill({ json });
+    calls.push(url);
+    if (host === 'www.wikidata.org') return reply({ search: [{ label: 'kingfisher' }] });
+    if (host === 'api.wellcomecollection.org') {
+      const number = url.searchParams.get('page');
+      const entry = (id, license) => ({
+        id, source: { id, title: 'Kingfisher ' + id },
+        locations: [{ locationType: { id: 'iiif-image' }, license: { id: license },
+          url: 'https://iiif.wellcomecollection.org/image/' + id + '/info.json' }],
+      });
+      return reply({ totalPages: 2, results: [entry(number, 'pdm'), entry('bad', 'cc-by'), entry(number, 'pdm')] });
+    }
+    if (host === 'api.inaturalist.org') {
+      const photo = (id, license_code) => ({ id, license_code,
+        url: 'https://inaturalist-open-data.s3.amazonaws.com/photos/' + id + '/square.jpg' });
+      return reply({ total_results: 2, results: [
+        { photos: [photo(9, 'cc0')], species_guess: 'Bird' },
+        { photos: [photo(10, 'cc-by-sa')] },
+      ] });
+    }
+    if (host === 'iiif.wellcomecollection.org' || host === 'inaturalist-open-data.s3.amazonaws.com') return route.fulfill(image);
+    return route.fulfill({ status: 429, body: 'Unavailable' });
+  });
+  await page.goto('/cover-studio');
+  await page.locator('#art-tab').click();
+  await expect(page.locator('#art-source')).toHaveValue('everywhere');
+  await page.fill('#art-query', 'שלדג');
+  expect(calls).toHaveLength(0);
+  await page.press('#art-query', 'Enter');
+  const grid = page.locator('#works button');
+  await expect(grid).toHaveCount(2);
+  await expect(page.locator('#art-status')).toContainText('kingfisher');
+  await expect(page.locator('#art-status')).toContainText('Openverse');
+  expect(calls.find(u => u.hostname === 'api.inaturalist.org').searchParams.get('q')).toBe('kingfisher');
+  await page.locator('#more-works').click();
+  await expect(grid).toHaveCount(3);
+  await expect(page.locator('#more-works')).toBeHidden();
+  expect(calls.filter(u => u.hostname === 'api.inaturalist.org')).toHaveLength(1);
+  await page.locator('[data-work="wellcome-2"]').click();
+  await expect(page.locator('#art-credit')).toContainText('Wellcome Collection');
+  await expect(page.locator('#art-credit')).toHaveAttribute('href', 'https://wellcomecollection.org/works/2');
+  await page.fill('#art-query', '');
+  await expect(grid).toHaveCount(32);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

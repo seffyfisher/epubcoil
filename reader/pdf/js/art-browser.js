@@ -1,54 +1,9 @@
-// The built-in collection is hosted alongside the reader. Openverse is contacted
-// only on a submitted search. No title, author or reader metadata leaves the app.
+// Online searches are explicit. No title, author or reader metadata is sent.
 import { COLLECTION } from './collection.js';
+import { names, providersList, searchProvider, searchTerm, validCredit } from './art-sources.js';
 
 const el = (id) => document.getElementById(id);
-const names = { met: 'מוזיאון המטרופוליטן', cma: 'מוזיאון קליבלנד', wikimedia: 'Wikimedia Commons', flickr: 'Flickr' };
-const licenses = { cc0: 'CC0', pdm: 'PDM' };
 const local = (key, files) => (files ? files[key] : new URL('../assets/collection/' + key + '.webp', import.meta.url).href);
-
-// The providers expose thumbnails in standard sizes. Only the chosen image
-// needs full resolution. Openverse's proxy is a fallback for unusual paths.
-function preview(src) {
-  const path = src.pathname;
-  if (src.hostname === 'upload.wikimedia.org' && path.startsWith('/wikipedia/commons/') && !path.includes('/thumb/')) {
-    return src.origin + path.replace('/commons/', '/commons/thumb/') + '/330px-' + path.split('/').pop();
-  }
-  if (src.hostname === 'live.staticflickr.com') return src.origin + path.replace(/(?:_[a-z])?\.jpg$/i, '_n.jpg');
-}
-
-function publicRecord(item) {
-  if (!['cc0', 'pdm'].includes(item.license) || item.mature || !['wikimedia', 'flickr'].includes(item.source)) return null;
-  try {
-    const src = new URL(item.url),
-      url = new URL(item.foreign_landing_url);
-    if (
-      src.protocol !== 'https:' ||
-      url.protocol !== 'https:' ||
-      !['upload.wikimedia.org', 'live.staticflickr.com'].includes(src.hostname) ||
-      !['commons.wikimedia.org', 'www.flickr.com', 'flickr.com'].includes(url.hostname) ||
-      !/\.(jpe?g|png|webp)$/i.test(src.pathname)
-    )
-      return null;
-    const fallback = 'https://api.openverse.org/v1/images/' + encodeURIComponent(item.id) + '/thumb/';
-    return {
-      key: item.id,
-      source: item.source,
-      license: licenses[item.license],
-      title: (item.title || 'Untitled')
-        .replace(/^File:/, '')
-        .replace(/\.(jpg|png|jpeg|webp)$/i, '')
-        .slice(0, 200),
-      artist: (item.creator || '').slice(0, 100),
-      url: url.href,
-      image: src.href,
-      thumbnail: preview(src) || fallback,
-      fallback,
-    };
-  } catch {
-    return null;
-  }
-}
 
 // Pick two strong tones from the artwork, then mix lighter and darker inks
 // for the text and its background. Sample only a small copy.
@@ -76,8 +31,26 @@ function tones(image) {
   return [mix(colors[348], 0.78, 255), mix(colors[48], 0.59, 9), mix(accent), mix(colors[232])];
 }
 
-async function decode(blob) {
-  if (!blob || !/^image\/(jpeg|png|webp)$/i.test(blob.type) || blob.size > 25 * 1024 * 1024) throw new Error('image');
+// PhyloPic silhouettes are often transparent. Rasterize the provider's vector
+// as a detached image on white. No SVG markup is inserted into the page or saved.
+async function silhouette(blob) {
+  const image = await decode(blob, true);
+  // Add portrait margins so the cover's default crop keeps the whole animal.
+  const c = document.createElement('canvas');
+  c.width = 1800;
+  c.height = 2700;
+  const scale = Math.min(c.width * .84 / image.width, c.height * .64 / image.height);
+  const w = image.width * scale, h = image.height * scale;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(image, (c.width - w) / 2, c.height * .43 - h / 2, w, h);
+  return new Promise(resolve => c.toBlob(resolve, 'image/png'));
+}
+
+async function decode(blob, allowVector = false) {
+  const vector = allowVector && /^image\/svg\+xml(?:;|$)/i.test(blob?.type);
+  if (!blob || (!vector && !/^image\/(jpeg|png|webp)$/i.test(blob.type)) || blob.size > 25 * 1024 * 1024) throw new Error('image');
   const url = URL.createObjectURL(blob);
   const image = new Image();
   try {
@@ -93,6 +66,7 @@ export function artBrowser(files, select) {
   const grid = el('works'),
     query = el('art-query'),
     kind = el('art-source'),
+    imageStatus = el('image-status'),
     status = el('art-status');
   const more = el('more-works');
   let selected,
@@ -100,7 +74,6 @@ export function artBrowser(files, select) {
     request,
     loading,
     results = [];
-  const online = () => kind.value === 'openverse';
   function mark(key) {
     selected = key;
     for (const b of grid.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.work === key);
@@ -109,7 +82,7 @@ export function artBrowser(files, select) {
     loading?.abort();
     const controller = (loading = new AbortController());
     const timeout = setTimeout(() => controller.abort(), 22000);
-    status.textContent = 'טוען תמונה באיכות מלאה…';
+    imageStatus.textContent = 'טוען תמונה באיכות מלאה…';
     grid.setAttribute('aria-busy', 'true');
     try {
       let blob = saved;
@@ -122,25 +95,35 @@ export function artBrowser(files, select) {
         for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
         blob = new Blob([bytes], { type: 'image/webp' });
       }
-      if (!blob) {
-        const response = await fetch(work.image || local(work.key, files), {
-          credentials: 'omit',
-          referrerPolicy: 'no-referrer',
-          signal: controller.signal,
+      const load = async url => {
+        const response = await fetch(url, {
+          credentials: 'omit', referrerPolicy: 'no-referrer', signal: controller.signal,
         });
-        if (!response.ok) throw new Error('image');
-        blob = await response.blob();
+        if (!response.ok || Number(response.headers.get('Content-Length')) > 25 * 1024 * 1024) {
+          await response.body?.cancel();
+          throw new Error('image');
+        }
+        const bytes = await response.blob();
+        return work.source === 'phylo' ? silhouette(bytes) : bytes;
+      };
+      let image;
+      try {
+        blob ||= await load(work.image || local(work.key, files));
+        image = await decode(blob);
+      } catch (error) {
+        if (!work.alternative || controller.signal.aborted) throw error;
+        blob = await load(work.alternative);
+        image = await decode(blob);
       }
-      const image = await decode(blob);
       if (loading !== controller) return;
       const { key, title, date, artist, source, license, url } = work;
       const record = { key, title, date, artist, source, license, url };
-      status.textContent = results.length ? results.length + ' יצירות' : '';
+      imageStatus.textContent = '';
       mark(work.key);
       select({ record: { ...record, inks: work.inks || tones(image) }, image, blob }, Boolean(saved));
     } catch {
       if (loading === controller) {
-        status.textContent = 'לא ניתן לטעון את היצירה לייצוא. נסו יצירה אחרת או בחרו מהאוסף המובנה.';
+        imageStatus.textContent = 'לא ניתן לטעון את היצירה לייצוא. נסו יצירה אחרת או בחרו מהאוסף המובנה.';
       }
     } finally {
       clearTimeout(timeout);
@@ -155,6 +138,7 @@ export function artBrowser(files, select) {
     b.onclick = () => choose(work);
     b.title = work.title + (work.artist ? ' · ' + work.artist : '');
     b.setAttribute('aria-pressed', work.key === selected);
+    if (work.source === 'phylo') img.className = 'silhouette';
     img.alt = '';
     img.loading = 'lazy';
     img.referrerPolicy = 'no-referrer';
@@ -167,7 +151,7 @@ export function artBrowser(files, select) {
       artist = document.createElement('span');
     title.dir = artist.dir = 'auto';
     title.textContent = work.title;
-    artist.textContent = work.artist || work.date || names[work.source];
+    artist.textContent = [names[work.source], work.artist || work.date].filter(Boolean).join(' · ');
     const link = document.createElement('a');
     link.href = work.url;
     link.target = '_blank';
@@ -178,85 +162,124 @@ export function artBrowser(files, select) {
     figure.append(b, link);
     grid.append(figure);
   }
-  async function search(appendMore = false) {
+  const everywhere = () => kind.value === 'everywhere';
+  const provider = () => kind.value === 'met-online' ? 'met' : kind.value;
+  const online = () => everywhere() || (kind.value !== 'met' && providersList.includes(provider()));
+  let next = [], term, shown, failed;
+  const seen = new Set();
+  function add(works, source) {
+    for (const w of works) {
+      if (everywhere() && (seen.has(w.url) || seen.has(w.image))) continue;
+      seen.add(w.url);
+      if (w.image) seen.add(w.image);
+      results.push(w);
+      if (source) shown.add(source);
+      append(w);
+    }
+  }
+  function stop() {
     request?.abort();
     request = null;
+    more.hidden = true;
     loading?.abort();
     loading = null;
+    imageStatus.textContent = '';
     grid.setAttribute('aria-busy', 'false');
-    if (!appendMore) {
-      results = [];
-      page = 0;
-      grid.replaceChildren();
-      grid.scrollTop = 0;
-    }
-    more.hidden = true;
-    const q = query.value.trim();
-    let rows;
-    if (!online()) {
-      rows = COLLECTION.filter(
-        (w) =>
-          (kind.value === 'all' || [w.source, w.type].includes(kind.value)) &&
-          [w.tags, w.artist, w.title, w.date, names[w.source]].join(' ').toLowerCase().includes(q.toLowerCase()),
-      );
-    } else {
-      if (!q) {
-        status.textContent = 'הקלידו נושא או שם אמן. מומלץ לחפש באנגלית.';
-        return;
-      }
-      const controller = (request = new AbortController());
-      const timeout = setTimeout(() => controller.abort(), 15000);
-      status.textContent = 'מחפש ב־Openverse…';
-      try {
-        const params = new URLSearchParams({
-          q,
-          license: 'cc0,pdm',
-          source: 'wikimedia,flickr',
-          mature: 'false',
-          page_size: '20',
-          page: String(page + 1),
-        });
-        const response = await fetch('https://api.openverse.org/v1/images/?' + params, {
-          signal: controller.signal,
-          credentials: 'omit',
-          referrerPolicy: 'no-referrer',
-        });
-        if (!response.ok) throw new Error('search');
-        const data = await response.json();
-        if (controller !== request) return;
-        rows = data.results.map(publicRecord).filter(Boolean);
-        page++;
-        more.hidden = page >= data.page_count;
-      } catch {
-        if (request === controller) status.textContent = 'החיפוש ברשת לא זמין כרגע. אפשר לחפש באוסף המובנה.';
-        return;
-      } finally {
-        clearTimeout(timeout);
-      }
-    }
-    results.push(...rows);
-    for (const record of rows) append(record);
-    status.textContent = results.length ? results.length + ' יצירות' : 'לא נמצאו יצירות מתאימות. נסו חיפוש אחר.';
   }
-  el('art-search').onsubmit = (e) => {
+  function localResults(q) {
+    return COLLECTION.filter(w =>
+      (everywhere() || kind.value === 'all' || [w.source, w.type].includes(kind.value)) &&
+      [w.tags, w.artist, w.title, w.date, names[w.source]].join(' ').toLowerCase().includes(q.toLowerCase()));
+  }
+  function reset(q) {
+    stop();
+    results = [];
+    shown = new Set();
+    failed = [];
+    seen.clear();
+    grid.replaceChildren();
+    grid.scrollTop = 0;
+    if (!online() || everywhere()) add(localResults(q));
+    if (online() && q) status.textContent = 'לחצו על חיפוש כדי לחפש ברשת';
+    else if (online() && !everywhere()) status.textContent = 'הקלידו נושא או שם אמן לחיפוש במאגר';
+    else status.textContent = results.length ? results.length + ' יצירות באוסף המובנה' : 'לא נמצאו יצירות מתאימות.';
+  }
+  async function search(appendMore = false) {
+    const q = query.value.trim();
+    if (!appendMore) reset(q);
+    if (!q || !online()) return;
+    more.hidden = true;
+    const controller = (request = new AbortController());
+    const sources = appendMore ? next : everywhere() ? providersList : [provider()];
+    let pending = sources.length;
+    const queues = [];
+    next = [];
+    failed = [];
+    if (!appendMore) {
+      page = 0;
+      status.textContent = 'מחפש…';
+      const resolved = await searchTerm(q, controller.signal);
+      if (controller !== request) return;
+      term = resolved;
+      if (everywhere() && q !== term) add(localResults(term));
+    }
+    page++;
+    const progress = () => {
+      const parts = [];
+      if (q !== term) parts.push('חיפוש לפי ״' + term + '״');
+      if (results.length) parts.push(results.length + ' יצירות');
+      if (everywhere() && shown.size) parts.push(shown.size === 1 ? 'מאגר אחד' : shown.size + ' מאגרים');
+      if (pending) parts.push(everywhere() ? 'מחפש בעוד ' + pending + '…' : 'מחפש…');
+      else if (!results.length) {
+        parts.push(failed.length === sources.length ? 'החיפוש ברשת לא זמין כרגע. אפשר לחפש באוסף המובנה.' : 'לא נמצאו יצירות מתאימות. נסו חיפוש אחר.');
+      }
+      if (!pending && failed.length && failed.length === sources.length && results.length) parts.push('החיפוש ברשת לא זמין כרגע');
+      if (!pending && failed.length && failed.length < sources.length) {
+        const label = failed.length === 1 ? 'לא זמין כרגע — ' : 'לא זמינים כרגע — ';
+        parts.push(label + failed.map(s => names[s]).join(', '));
+      }
+      status.textContent = parts.join(' · ');
+    };
+    progress();
+    await Promise.all(sources.map(async source => {
+      try {
+        const batch = await searchProvider(source, term, page, controller.signal);
+        if (controller !== request) return;
+        if (batch.more) next.push(source);
+        // Show an initial pair from each collection as soon as it arrives, then
+        // interleave the rest without moving anything under the user's pointer.
+        add(batch.works.splice(0, everywhere() ? 2 : batch.works.length), source);
+        queues.push({ source, works: batch.works });
+      } catch {
+        if (controller === request) failed.push(source);
+      } finally {
+        if (controller === request && --pending) progress();
+      }
+    }));
+    if (controller !== request) return;
+    while (queues.some(row => row.works.length)) {
+      for (const row of queues) add(row.works.splice(0, 2), row.source);
+    }
+    more.hidden = !next.length;
+    progress();
+  }
+  el('art-search').onsubmit = e => {
     e.preventDefault();
     search();
   };
   more.onclick = () => search(true);
-  query.oninput = () => {
-    if (!online()) search();
-  };
+  query.oninput = () => reset(query.value.trim());
   kind.onchange = () => {
     el('rights-note').hidden = !online();
-    query.value = '';
-    search();
+    if (!online()) query.value = '';
+    reset(query.value.trim());
   };
   return {
     show() {
-      if (!results.length && !online()) search();
+      if (!results.length && !query.value.trim()) reset('');
     },
     cancel() {
-      if (grid.getAttribute('aria-busy') === 'true') status.textContent = '';
+      if (grid.getAttribute('aria-busy') === 'true') imageStatus.textContent = '';
       loading?.abort();
       loading = null;
       grid.setAttribute('aria-busy', 'false');
@@ -274,6 +297,6 @@ export function credit(work) {
   const link = el('art-credit');
   link.textContent = [work.title, work.artist, work.date, names[work.source], work.license + ' ↗'].filter(Boolean).join(' · ');
   // Saved records can also come from an imported library backup.
-  if (typeof work.url === 'string' && work.url.startsWith('https://')) link.href = work.url;
+  if (validCredit(work)) link.href = work.url;
   else link.removeAttribute('href');
 }

@@ -1,5 +1,6 @@
 // The panel: every book, one book, one of your shelves, the settings. What a book is made of is shown as swatches of the
 // real thing and as this very book's covers and spines.
+import { validCredit } from './art-sources.js';
 import { mountReading, upgradeLayout } from './ui-reading.js';
 import { canTypeset } from './reading-options.js';
 import { ICON, nameIt } from './icons.js';
@@ -23,13 +24,11 @@ const families = [...COVER_GROUPS, ['הטבעה קלאסית', CLASSIC_STYLES]];
 
 // Only accept design fields. A studio tab cannot change metadata or choose a different book.
 function studioArt(a, blob) {
-  if (!a || !['CC0', 'PDM'].includes(a.license) || !['met', 'cma', 'wikimedia', 'flickr'].includes(a.source)) return;
+  if (!a || !validCredit(a)) return;
   if (!(blob instanceof Blob) || !/^image\/(jpeg|png|webp)$/.test(blob.type) || !blob.size || blob.size > 25 * 1024 * 1024) return;
   if (!Array.isArray(a.inks) || a.inks.length !== 4 || !a.inks.every(s => /^#[0-9a-f]{6}$/i.test(s))) return;
-  const url = new URL(a.url);
-  if (url.protocol !== 'https:' || !['www.metmuseum.org', 'www.clevelandart.org', 'commons.wikimedia.org', 'www.flickr.com', 'flickr.com'].includes(url.hostname)) return;
   const text = s => String(s || '').slice(0, 250);
-  return { key: text(a.key), url: url.href, title: text(a.title), artist: text(a.artist), date: text(a.date),
+  return { key: text(a.key), url: a.url, title: text(a.title), artist: text(a.artist), date: text(a.date),
     source: a.source, license: a.license, inks: a.inks, mime: blob.type };
 }
 
