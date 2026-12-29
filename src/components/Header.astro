@@ -17,6 +17,7 @@ const path = Astro.url.pathname;
         <div class="menu-panel">
           <a href="/articles/"><strong>כל המאמרים</strong></a>
           <a href="/course/">קורס EPUB מאפס למאה</a>
+          <a href="/books/" aria-current={path === "/books/" ? "page" : undefined}>ספרי EPUB להורדה</a>
           <p class="menu-label">כל המדורים</p>{
             sections.map((section) => (
               <a

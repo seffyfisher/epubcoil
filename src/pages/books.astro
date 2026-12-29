@@ -1,0 +1,160 @@
+---
+import { readFileSync, statSync } from "node:fs";
+import BaseLayout from "../layouts/BaseLayout.astro";
+
+type Book = { id: string; title: string; author: string; feature: string; task: string; bytes: number };
+// In an assembled site the reader branch supplies these same files.
+const root = "/reader/samples";
+const books: Book[] = JSON.parse(readFileSync(`public${root}/catalog.json`, "utf8"));
+const bundle = `${root}/ben-yehuda-epub.zip`;
+const totalMB = (statSync(`public${bundle}`).size / 1_000_000).toFixed(1);
+---
+<BaseLayout
+  title="ספרי EPUB להורדה בחינם | epub.co.il"
+  description={`${books.length} ספרי EPUB בעברית מיצירות פרויקט בן־יהודה. הורידו ספר בודד או את האוסף המלא ונסו ניקוד, גופנים, איורים, צלילים והערות שוליים בקורא שלכם.`}
+>
+  <div data-pagefind-body>
+    <header class="intro">
+      <div>
+        <p class="kicker">יצירות מפרויקט בן־יהודה</p>
+        <h1>ספרי EPUB להורדה</h1>
+        <p class="lede">
+          {books.length} ספרים בחינם, ובכל ספר ניסוי אחר. נסו להסתיר בית בשיר של רחל,
+          להגדיל את האות הפותחת בסיפור של חמדה בן־יהודה או לנדנד את הנדנדה של ביאליק בדפדוף.
+        </p>
+      </div>
+      <a class="button-primary bundle" href={bundle} download>
+        <span>הורדת כל הספרים</span><bdi dir="ltr">ZIP · {totalMB} MB</bdi>
+      </a>
+    </header>
+
+    <p class="how">
+      הורידו קובץ EPUB וגררו אותו אל <a href="/reader/?format=epub">הקורא הקלאסי</a>
+      או אל <a href="/reader/pdf/">המדף התלת־ממדי</a>.
+      אם הורדתם את כל האוסף, חלצו תחילה את קובץ ה־ZIP. בתלת־ממד הספרים עוברים עימוד מחדש.
+    </p>
+
+    <ul class="books" role="list">
+      {books.map(({id, title, author, feature, task, bytes}, i) => (
+        <li id={id}>
+          <img src={`${root}/covers/${id}.png`} alt="" width="600" height="900" loading={i < 4 ? "eager" : "lazy"} />
+          <div class="heading">
+            <p class="feature">{feature}</p>
+            <h2>{title}</h2>
+            <p class="author">{author}</p>
+          </div>
+          <p class="task">{task}</p>
+          <div class="actions" data-pagefind-ignore>
+            <a class="download" href={`${root}/books/${id}.epub`} download aria-label={`הורדת EPUB — ${title}`}>
+              <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>
+              </svg>
+              הורדת EPUB <small dir="ltr">{Math.round(bytes / 1000)} KB</small>
+            </a>
+            <button class="copy" type="button" hidden aria-label={`העתקת קישור לקובץ EPUB — ${title}`}>העתקת קישור</button>
+            <span class="notice" role="status"></span>
+          </div>
+        </li>
+      ))}
+    </ul>
+    <p class="credits">
+      תודה למתנדבות ולמתנדבי <a href="https://benyehuda.org/">פרויקט בן־יהודה</a>
+      על הקלדת היצירות והגהתן. הטקסטים לקוחים מ<a href="https://github.com/projectbenyehuda/public_domain_dump">מאגר נחלת הכלל של הפרויקט</a>.
+      בכל ספר תמצאו קישור למקור. התמיכה בצלילים, בתנועה ובכפתורים תלויה באפליקציית הקריאה.
+    </p>
+  </div>
+  <script>
+    for (const button of document.querySelectorAll<HTMLButtonElement>(".books .copy")) {
+      const actions = button.parentElement!;
+      const link = actions.querySelector<HTMLAnchorElement>("a.download")!;
+      const status = actions.querySelector<HTMLElement>(".notice")!;
+      let timer = 0;
+      button.hidden = false;
+      button.addEventListener("click", async () => {
+        window.clearTimeout(timer);
+        try {
+          await navigator.clipboard.writeText(link.href);
+          status.textContent = "הקישור הועתק";
+          timer = window.setTimeout(() => (status.textContent = ""), 2400);
+        } catch {
+          const url = document.createElement("input");
+          url.value = link.href;
+          url.dir = "ltr";
+          url.readOnly = true;
+          url.setAttribute("aria-label", "קישור ישיר לקובץ להעתקה ידנית");
+          status.replaceChildren(url);
+          url.select();
+        }
+      });
+    }
+  </script>
+</BaseLayout>
+
+<style>
+  .intro {
+    display: grid;
+    align-items: center;
+    gap: 1.35rem;
+  }
+  .intro p.lede { margin: 0; max-inline-size: 55ch; }
+  .bundle { gap: .9rem; font-size: 1rem; padding: .85rem 1.1rem; }
+  .bundle bdi { font-size: .8rem; font-weight: 400; }
+  .how, .credits { font-size: 1rem; color: var(--muted); }
+  .how { margin: 1.6rem 0 0; padding: 1rem 0; border-top: 1px solid var(--rule); }
+  .credits { max-inline-size: 72ch; margin: 2rem 0 0; }
+  .books {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    column-gap: clamp(2rem, 4vw, 4rem);
+    border-block: 1px solid var(--ink);
+  }
+  li {
+    padding-block: 1.7rem;
+    border-bottom: 1px solid var(--rule);
+    display: grid;
+    grid-template-columns: clamp(5.5rem, 11vw, 8.3rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: .65rem 1.4rem;
+    align-items: start;
+    scroll-margin-top: 1rem;
+  }
+  li:target h2 { color: var(--accent); }
+  li:last-child { border: 0; }
+  img { grid-row: 1 / 4; width: 100%; aspect-ratio: 2 / 3; box-shadow: 1px 4px 10px #0002; }
+  h2 { font-size: clamp(1.3rem, 2.25vw, 1.8rem); margin: .2rem 0; font-weight: 650; }
+  li p { margin: 0; line-height: 1.55; }
+  .feature { color: var(--accent); font-size: .88rem; font-weight: 650; }
+  .author, .task { font-size: 1rem; }
+  .author { color: var(--muted); }
+  .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0 1rem; }
+  .download {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    color: var(--accent);
+    font-weight: 650;
+    font-size: 1rem;
+    text-decoration: none;
+  }
+  .download small { color: var(--muted); font-weight: 400; }
+  .copy { background: none; padding: 0; border: 0; color: var(--muted); font-size: .88rem; }
+  .copy:hover, .download:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .notice { font-size: .88rem; color: var(--accent); }
+  .notice:not(:empty) { flex-basis: 100%; min-width: 0; }
+  .notice :global(input) { width: 100%; }
+  @media (min-width: 900px) {
+    .intro { grid-template-columns: 1fr auto; }
+    .books { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    li:nth-last-child(2):nth-child(odd) { border: 0; }
+  }
+  @media (max-width: 540px) {
+    li { gap: .8rem 1rem; padding-block: 1.35rem; }
+    img { grid-row: 1; }
+    .heading { align-self: center; }
+    .task, .actions { grid-column: 1 / -1; }
+    .actions { justify-content: space-between; gap: 0 .35rem; }
+    .bundle { justify-self: stretch; }
+  }
+</style>
