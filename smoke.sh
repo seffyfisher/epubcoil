@@ -11,7 +11,7 @@ if [ -n "$EXPECT" ]; then
   done
 fi
 bad=0
-for u in / /reader/ /writer/ /hebrew.epub /writer/sw.js /reader/sw.js /writer/manifest.webmanifest /sitemap-0.xml /basics/; do
+for u in / /cover-studio /reader/ /writer/ /hebrew.epub /writer/sw.js /reader/sw.js /writer/manifest.webmanifest /sitemap-0.xml /basics/; do
   code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE$u?smoke=$RANDOM")
   echo "$code $u"; [ "$code" = 200 ] || bad=1
 done

@@ -58,6 +58,11 @@ cp -a "$WORK/hub/dist/." "$OUT/"
 rm -rf "$OUT/reader" "$OUT/writer"
 mkdir -p "$OUT/reader" "$OUT/writer"
 (cd "$WORK/reader/reader" && tar --exclude=./README.md -cf - .) | (cd "$OUT/reader" && tar -xf -)
+# Keep the short URL on the same source as the installed reader's offline studio.
+# Pages serves this file at /cover-studio, retaining the hash for book settings.
+sed 's|src="./js/cover-studio.js"|src="/reader/pdf/js/cover-studio.js"|' "$OUT/reader/pdf/cover-studio.html" > "$OUT/cover-studio.html"
+grep -q 'src="/reader/pdf/js/cover-studio.js"' "$OUT/cover-studio.html" || { echo 'missing studio module'; exit 1; }
+
 cp -a "$WORK/writer/dist/." "$OUT/writer/"
 echo "epub.co.il" > "$OUT/CNAME"
 touch "$OUT/.nojekyll"
