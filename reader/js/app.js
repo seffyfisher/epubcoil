@@ -1488,6 +1488,15 @@ export async function initApp() {
 
   // Library controls
   $('#open-demo')?.addEventListener('click', () => openDemoBook());
+  const samples = $('#sample-shelf');
+  samples?.addEventListener('click', async () => {
+    try {
+      const { showSamples } = await import('../samples/shelf.js');
+      await showSamples(samples, 'classic', file => routeIncomingFile(file, 'picker'));
+    } catch {
+      showToast('לא ניתן לפתוח את ספרי הניסוי. בדקו את החיבור ונסו שוב.');
+    }
+  });
   $('#file-input')?.addEventListener('change', e => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -1627,6 +1636,12 @@ export async function initApp() {
       restore();
       globalThis.addEventListener('pagehide', restore);
     }
+    return;
+  }
+
+  if (samples && params.get('samples') === '1') {
+    setFormatTab('epub');
+    samples.click();
     return;
   }
 

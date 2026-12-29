@@ -1,0 +1,119 @@
+.by-shelf {
+  --by-paper: #f8f5ed;
+  --by-card: #fffefa;
+  --by-ink: #172c32;
+  --by-quiet: #4e6064;
+  --by-line: #dbd9ce;
+  --by-green: #126450;
+  --by-inv: white;
+  color: var(--by-ink);
+  background: var(--by-paper);
+  font: 16px/1.5 Arial, sans-serif;
+  user-select: text;
+  -webkit-user-select: text;
+  text-align: start;
+  padding: 0;
+  margin: auto;
+}
+@media (prefers-color-scheme: dark) {
+  .by-shelf {
+    --by-paper: #152126;
+    --by-card: #1e2d32;
+    --by-ink: #fff8e9;
+    --by-quiet: #b9cbc9;
+    --by-line: #3e5053;
+    --by-green: #91dbc3;
+    --by-inv: #0b3529;
+  }
+}
+dialog.by-shelf {
+  position: fixed;
+  width: min(1120px, 95vw);
+  max-width: 100%;
+  max-height: 93dvh;
+  border: 0;
+  border-radius: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  box-shadow: 0 20px 90px #0004;
+}
+dialog.by-shelf::backdrop { background: #101b20a8; }
+.by-shelf *, .by-shelf { box-sizing: border-box; }
+.by-shelf [hidden] { display: none; }
+.by-shelf a { color: var(--by-green); text-decoration: underline; text-underline-offset: 3px; }
+.by-shelf :is(button, .by-action) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 15px/1.3 Arial, sans-serif;
+  border: 1px solid var(--by-line);
+  background: transparent;
+  color: var(--by-green);
+  cursor: pointer;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 8px 13px;
+  text-decoration: none;
+}
+.by-shelf :is(button, .by-action):hover { border-color: var(--by-green); }
+.by-shelf :is(.by-primary, [aria-pressed="true"]) {
+  background: var(--by-green);
+  color: var(--by-inv);
+  border-color: var(--by-green);
+}
+.by-shelf :is(button, a):focus-visible { outline: 3px solid #d67a24; outline-offset: 2px; }
+.by-shelf .by-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--by-paper);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--by-line);
+  font-size: 14px;
+}
+.by-shelf .by-bar button { flex-shrink: 0; margin-inline-start: auto; }
+.by-shelf .by-body { max-width: 1160px; margin: auto; padding: clamp(16px, 3vw, 40px); }
+.by-shelf .by-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.by-shelf :is(h1,h2) { font-family: "Times New Roman", serif; line-height: 1.06; margin: 5px 0; color: inherit; }
+.by-shelf h1 { font-size: clamp(40px, 5vw, 60px); }
+.by-shelf h2 { font-size: 26px; }
+.by-shelf p { margin: 0; color: var(--by-quiet); }
+.by-shelf .by-help { margin-block: 14px; max-width: 85ch; }
+.by-shelf .by-overline, .by-shelf .by-label { color: var(--by-green); font-weight: bold; font-size: 14px; }
+.by-shelf .by-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0; }
+.by-shelf .by-filter button { border-radius: 40px; min-width: 70px; }
+.by-shelf .by-count { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.by-shelf .by-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 292px), 1fr)); gap: 16px; }
+.by-shelf .by-card {
+  background: var(--by-card);
+  border: 1px solid var(--by-line);
+  padding: 19px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.by-shelf .by-card[hidden] { display: none; }
+.by-shelf .by-head { display: flex; align-items: center; gap: 16px; }
+.by-shelf .by-head img { width: 84px; height: 126px; border-radius: 3px; box-shadow: 1px 4px 9px #0c292729; }
+.by-shelf .by-author { color: var(--by-quiet); font-size: 15px; }
+.by-shelf .by-test { margin: 15px 0 3px; font-size: 18px; }
+.by-shelf .by-sources { font-size: 14px; padding: 12px 0 16px; line-height: 1.8; }
+.by-shelf .by-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.by-shelf .by-actions :is(button,a) { flex: auto; padding-inline: 7px; }
+.by-shelf .by-filename { color: var(--by-quiet); font-size: 14px; }
+@media (max-width: 460px) {
+  dialog.by-shelf { width: 100%; max-height: 100dvh; border-radius: 0; }
+  .by-shelf .by-filter button { min-width: 0; padding-inline: 10px; }
+  .by-shelf .by-card { padding: 15px; }
+}

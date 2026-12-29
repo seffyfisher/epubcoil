@@ -8,11 +8,16 @@
  */
 
 // Bump VERSION on every deploy that changes any shell file (triggers the update prompt).
-const VERSION = 'reader-v2-20261229-r23-fixed-layout';
+const VERSION = 'reader-v2-20261229-r25-sample-books';
 // Only ever delete this app's own caches: other apps on the origin (e.g. /writer/) keep theirs.
 const OWN_CACHE = key => key.startsWith('reader-') || key.startsWith('epubcoil-reader-');
 
 const SHELL_ASSETS = [
+  './samples/gallery.js',
+  './samples/shelf.js',
+  './samples/shelf.css',
+  './samples/catalog.json',
+  './samples/covers/swing.png',
   // './' only: the host 308-redirects index.html, and a redirected response cannot answer a navigation.
   './',
   './reader.css',

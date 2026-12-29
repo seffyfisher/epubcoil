@@ -1,0 +1,444 @@
+[
+  {
+    "id": "swing",
+    "number": 1,
+    "title": "נדנדה",
+    "author": "חיים נחמן ביאליק",
+    "category": "עיצוב",
+    "feature": "איור ועמוד קבוע",
+    "task": "דפדפו בחמש תמונות וסובבו את המסך. הנדנדה משנה זווית בכל עמוד והמילים נשארות ליד האיור.",
+    "sources": [
+      {
+        "id": 6768,
+        "title": "נַדְנֵדָה",
+        "author": "חיים נחמן ביאליק",
+        "url": "https://benyehuda.org/read/6768",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p89/m6768.txt"
+      }
+    ],
+    "colors": [
+      "#17384c",
+      "#ffca5e",
+      "#ef6c52"
+    ],
+    "bytes": 152654,
+    "sha256": "787470caa23d39a0043f6af9761e09f95318990e2b4807e9d43baf9f48ad0af2"
+  },
+  {
+    "id": "echo",
+    "number": 2,
+    "title": "זמר נוגה",
+    "author": "רחל בלובשטיין",
+    "category": "מדיה",
+    "feature": "צלילים מסונכרנים",
+    "task": "הפעילו נגן Media Overlays אם יש כזה. לכל שורה צליל אחר. אפשר גם להשמיע את הצלילים בדף נפרד. זהו ניסוי מוזיקלי ללא קריינות.",
+    "sources": [
+      {
+        "id": 4548,
+        "title": "זֶמֶר נוּגֶה",
+        "author": "רחל בלובשטיין",
+        "url": "https://benyehuda.org/read/4548",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p141/m4548.txt"
+      }
+    ],
+    "colors": [
+      "#46277a",
+      "#ffb689",
+      "#82d7cc"
+    ],
+    "bytes": 195491,
+    "sha256": "d8f959fa3e5e9b2d5a11f8c14a4800d54fe5eb645e21bf5f6ed69e59a1d009c2"
+  },
+  {
+    "id": "east",
+    "number": 3,
+    "title": "לבי במזרח",
+    "author": "יהודה הלוי",
+    "category": "ניווט",
+    "feature": "שבע הערות שוליים",
+    "task": "פתחו את הערה 3 מתוך השיר וחזרו לאותה מילה. בדקו אם ההערה נפתחה בחלונית או בדף נפרד.",
+    "sources": [
+      {
+        "id": 18581,
+        "title": "לִבִּי בְמִזְרָח",
+        "author": "יהודה הלוי",
+        "url": "https://benyehuda.org/read/18581",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p161/m18581.txt"
+      }
+    ],
+    "colors": [
+      "#efe1c0",
+      "#223b61",
+      "#b64a35"
+    ],
+    "bytes": 24220,
+    "sha256": "033065ba065630e3bd88e3036c8b2c2427086bfc03e8e192a7f371c135878d80"
+  },
+  {
+    "id": "gate",
+    "number": 4,
+    "title": "גן נעול",
+    "author": "רחל בלובשטיין",
+    "category": "מדיה",
+    "feature": "שער אינטראקטיבי",
+    "task": "נסו להסתיר ולגלות את הבית השני. בקורא שחוסם תסריטים שני הבתים נשארים גלויים והכפתור נעלם.",
+    "sources": [
+      {
+        "id": 3441,
+        "title": "גַּן נָעוּל",
+        "author": "רחל בלובשטיין",
+        "url": "https://benyehuda.org/read/3441",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p141/m3441.txt"
+      }
+    ],
+    "colors": [
+      "#17433f",
+      "#f2e6a7",
+      "#ef9268"
+    ],
+    "bytes": 22036,
+    "sha256": "d18875886a6a24a8325ec34997162cc2850bfed70b0b8ea0f327b6d53200c69e"
+  },
+  {
+    "id": "window",
+    "number": 5,
+    "title": "על-יד החלון",
+    "author": "יצחק ליבוש פרץ",
+    "category": "עיצוב",
+    "feature": "מחזה בשני קולות",
+    "task": "מצאו את הלחישה הראשונה ואת רגע הדממה. הגדילו אותיות ובדקו אם שמות הדוברים נשארים עם השורה שלהם.",
+    "sources": [
+      {
+        "id": 1031,
+        "title": "על-יד החלון",
+        "author": "יצחק ליבוש פרץ",
+        "url": "https://benyehuda.org/read/1031",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p155/m1031.txt"
+      }
+    ],
+    "colors": [
+      "#561f34",
+      "#ffc99f",
+      "#ee6254"
+    ],
+    "bytes": 24105,
+    "sha256": "5f02ced6ecc7ecbf04cfdf8fcf1634cfb73fb9a98a2c186265135269cbde3179"
+  },
+  {
+    "id": "shore",
+    "number": 6,
+    "title": "כנרת",
+    "author": "רחל בלובשטיין",
+    "category": "עברית",
+    "feature": "שני גופנים מוטמעים",
+    "task": "עברו בין שתי מהדורות של אותו שיר. השוו את מיקום הנקודות במילה ״שם״ ובדקו מה משתנה כשכופים גופן משלכם.",
+    "sources": [
+      {
+        "id": 4207,
+        "title": "כִּנֶּרֶת",
+        "author": "רחל בלובשטיין",
+        "url": "https://benyehuda.org/read/4207",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p141/m4207.txt"
+      }
+    ],
+    "colors": [
+      "#bfe0e4",
+      "#11364b",
+      "#cf5b31"
+    ],
+    "bytes": 163156,
+    "sha256": "4b902be9a5fda9e597f631379d2008025806997fb2893cba671aca9ad0735024"
+  },
+  {
+    "id": "fork",
+    "number": 7,
+    "title": "שלושה משלים",
+    "author": "יהודה ליב גורדון",
+    "category": "ניווט",
+    "feature": "סיפור מתפצל בקישורים",
+    "task": "בחרו חיה בשער המשלים. מכל משל אפשר לעבור לשניים האחרים או לחזור לצומת בלי לדפדף דרך ההתחלה.",
+    "sources": [
+      {
+        "id": 1139,
+        "title": "הַשּׁוּעָל, הַזְּבוּבִים וְהַקִּפֹּד",
+        "author": "יהודה ליב גורדון",
+        "url": "https://benyehuda.org/read/1139",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p46/m1139.txt"
+      },
+      {
+        "id": 1237,
+        "title": "הַנָּחָשׁ וְהַמַּזְלֵג",
+        "author": "יהודה ליב גורדון",
+        "url": "https://benyehuda.org/read/1237",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p46/m1237.txt"
+      },
+      {
+        "id": 1636,
+        "title": "הַדֹּב וְהָאָדָם",
+        "author": "יהודה ליב גורדון",
+        "url": "https://benyehuda.org/read/1636",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p46/m1636.txt"
+      }
+    ],
+    "colors": [
+      "#e4b440",
+      "#382409",
+      "#806133"
+    ],
+    "bytes": 28071,
+    "sha256": "5948fd68fd4f8513a9ac7c0d19bc10b70b8326ba283503ddd9feb9b2354834d9"
+  },
+  {
+    "id": "dress",
+    "number": 8,
+    "title": "שמלה חדשה",
+    "author": "חמדה בן־יהודה",
+    "category": "עברית",
+    "feature": "אות פתיחה והערות סיום",
+    "task": "הגדילו את הסיפור. בדקו אם הזי״ן הגדולה בתחילת הפסקה נוגעת בשורה הבאה. פתחו הערת מהדיר בסוף וחזרו ממנה.",
+    "sources": [
+      {
+        "id": 44969,
+        "title": "שמלה חדשה: ציור",
+        "author": "חמדה בן־יהודה",
+        "url": "https://benyehuda.org/read/44969",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p903/m44969.txt"
+      }
+    ],
+    "colors": [
+      "#deaeaf",
+      "#401c3c",
+      "#994757"
+    ],
+    "bytes": 27440,
+    "sha256": "c927b4aa480a76e20dc90ded1cceaded3bd49a51e88832d1d0d4bda6fd77f37b"
+  },
+  {
+    "id": "sea",
+    "number": 9,
+    "title": "ים הדממה פולט סודות",
+    "author": "חיים נחמן ביאליק",
+    "category": "מדיה",
+    "feature": "גלי SVG ומצב לילה",
+    "task": "החליפו בין יום ללילה ובדקו את האיור. הגלים יכולים לנוע בקוראים תומכים ונעצרים בהעדפה לתנועה מופחתת.",
+    "sources": [
+      {
+        "id": 3225,
+        "title": "יָם הַדְּמָמָה פּוֹלֵט סוֹדוֹת",
+        "author": "חיים נחמן ביאליק",
+        "url": "https://benyehuda.org/read/3225",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p89/m3225.txt"
+      }
+    ],
+    "colors": [
+      "#102b48",
+      "#e8c978",
+      "#60c7c5"
+    ],
+    "bytes": 33116,
+    "sha256": "1c1aa19bcea052baa591f4ec455f53b6f0af93a4b6615d66e19c59b1733d4511"
+  },
+  {
+    "id": "mirror",
+    "number": 10,
+    "title": "אני מאמין",
+    "author": "שאול טשרניחובסקי",
+    "category": "עברית",
+    "feature": "ניקוד וחיפוש",
+    "task": "חפשו ״שחקי״. השוו כמה תוצאות קיבלתם בפרק המנוקד ובפרק שבו הוסרו סימנים. עברו לבית המקביל בקישור.",
+    "sources": [
+      {
+        "id": 5452,
+        "title": "אֲנִי מַאֲמִין",
+        "author": "שאול טשרניחובסקי",
+        "url": "https://benyehuda.org/read/5452",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p57/m5452.txt"
+      }
+    ],
+    "colors": [
+      "#f7dbc8",
+      "#752f22",
+      "#d55333"
+    ],
+    "bytes": 36200,
+    "sha256": "1b4ceb81897c4a372fe21c48742de0d509a315e2783e7233a4e895bc146ca6f9"
+  },
+  {
+    "id": "years",
+    "number": 11,
+    "title": "בשנת ויתר עז",
+    "author": "רחל מורפורגו",
+    "category": "עברית",
+    "feature": "עברית, לטינית ומספרים",
+    "task": "העתיקו את שורת התאריך. בדקו את סדר השנים ואת הספרות הרומיות, ואז חפשו את השם הלועזי בהערה הראשונה.",
+    "sources": [
+      {
+        "id": 304,
+        "title": "בשנת ויתר עז",
+        "author": "רחל מורפורגו",
+        "url": "https://benyehuda.org/read/304",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p137/m304.txt"
+      }
+    ],
+    "colors": [
+      "#333867",
+      "#f6e9be",
+      "#b688cf"
+    ],
+    "bytes": 29988,
+    "sha256": "4693d15136b316f3790e4a1ca605825d6f8de4a562866940a35482c77e8b76c9"
+  },
+  {
+    "id": "signs",
+    "number": 12,
+    "title": "גילוי וכיסוי בלשון",
+    "author": "חיים נחמן ביאליק",
+    "category": "ניווט",
+    "feature": "רשימת עמודים נגישה",
+    "task": "עברו לעמוד 4 של מהדורת הניסוי. הגדילו גופן ומצאו שוב את העוגן דרך רשימת העמודים. המספרים שייכים למהדורה זו בלבד.",
+    "sources": [
+      {
+        "id": 6049,
+        "title": "גילוי וכיסוי בלשון",
+        "author": "חיים נחמן ביאליק",
+        "url": "https://benyehuda.org/read/6049",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p89/m6049.txt"
+      }
+    ],
+    "colors": [
+      "#282a2f",
+      "#f7eede",
+      "#ec644a"
+    ],
+    "bytes": 26794,
+    "sha256": "d930a99092f2a04ae8f60a7d81ade6dbefc5d6c86746ef8398c50bfa0669328d"
+  },
+  {
+    "id": "bird",
+    "number": 13,
+    "title": "אל הציפור",
+    "author": "חיים נחמן ביאליק",
+    "category": "תאימות",
+    "feature": "EPUB 2 וניווט NCX",
+    "task": "פתחו את תוכן העניינים הוותיק ודלגו ישירות לבית האחרון. בדקו את כיוון הטקסט ואת כיוון הדפדוף בנפרד.",
+    "sources": [
+      {
+        "id": 20,
+        "title": "אל הציפור",
+        "author": "חיים נחמן ביאליק",
+        "url": "https://benyehuda.org/read/20",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p89/m20.txt"
+      }
+    ],
+    "colors": [
+      "#d5d5a2",
+      "#233a32",
+      "#b74f2b"
+    ],
+    "bytes": 32993,
+    "sha256": "f6823724f93275cf195866931b47099a829c4b31de1aa4f983b789d7bdbb391d"
+  },
+  {
+    "id": "twilight",
+    "number": 14,
+    "title": "חמש שעות לילה",
+    "author": "טשרניחובסקי, סנש וביאליק",
+    "category": "ניווט",
+    "feature": "אסופה ותוכן מקונן",
+    "task": "פתחו את קבוצת השירים של חנה סנש ובחרו את השיר השני. סמנו אותו, סגרו את הספר וחזרו דרך הסימנייה.",
+    "sources": [
+      {
+        "id": 6302,
+        "title": "הָעֶרֶב",
+        "author": "שאול טשרניחובסקי",
+        "url": "https://benyehuda.org/read/6302",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p57/m6302.txt"
+      },
+      {
+        "id": 457,
+        "title": "גינוסר",
+        "author": "חנה סנש",
+        "url": "https://benyehuda.org/read/457",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p60/m457.txt"
+      },
+      {
+        "id": 896,
+        "title": "לוּ בָּאתָ...",
+        "author": "חנה סנש",
+        "url": "https://benyehuda.org/read/896",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p60/m896.txt"
+      },
+      {
+        "id": 2663,
+        "title": "צָנַח לוֹ זַלְזַל",
+        "author": "חיים נחמן ביאליק",
+        "url": "https://benyehuda.org/read/2663",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p89/m2663.txt"
+      },
+      {
+        "id": 5987,
+        "title": "הכניסיני תחת כנפך",
+        "author": "חיים נחמן ביאליק",
+        "url": "https://benyehuda.org/read/5987",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p89/m5987.txt"
+      }
+    ],
+    "colors": [
+      "#242341",
+      "#eab9db",
+      "#f17267"
+    ],
+    "bytes": 31089,
+    "sha256": "2387057adccc2b28b5880980a29187ea91a3bb72bbc641d5d29fe2a617e96f62"
+  },
+  {
+    "id": "alphabet",
+    "number": 15,
+    "title": "ההברה הנכונה בלשוננו",
+    "author": "אליעזר בן־יהודה",
+    "category": "ניווט",
+    "feature": "מפתח מילים חי",
+    "task": "בחרו מילה במפתח שבסוף המכתב. כל מספר מוביל לפסקה אחרת במקור. בדקו אם אפשר לחזור למפתח בלחיצה.",
+    "sources": [
+      {
+        "id": 1397,
+        "title": "ההברה הנכונה בלשוננו",
+        "author": "אליעזר בן־יהודה",
+        "url": "https://benyehuda.org/read/1397",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p22/m1397.txt"
+      }
+    ],
+    "colors": [
+      "#9bcbb1",
+      "#123c36",
+      "#b44529"
+    ],
+    "bytes": 26229,
+    "sha256": "bd90f603dc0c8a6b2dfe31a83ef5d95c77286263ff8b9b9724bb49d2e5386f3b"
+  },
+  {
+    "id": "zion",
+    "number": 16,
+    "title": "אהבת ציון",
+    "author": "אברהם מאפו",
+    "category": "תאימות",
+    "feature": "רומן מלא ב־29 פרקים",
+    "task": "קפצו לפרק ט״ו, סמנו משפט ושנו גודל גופן. סגרו ופתחו מחדש. בדקו אם חזרתם למשפט גם כשהעמוד השתנה.",
+    "sources": [
+      {
+        "id": 957,
+        "title": "אהבת ציון",
+        "author": "אברהם מאפו",
+        "url": "https://benyehuda.org/read/957",
+        "text": "https://raw.githubusercontent.com/projectbenyehuda/public_domain_dump/5e4277fead7b565f32cc4b352abd3565023a77d8/txt/p6/m957.txt"
+      }
+    ],
+    "colors": [
+      "#853625",
+      "#f9dca3",
+      "#e38c59"
+    ],
+    "bytes": 204936,
+    "sha256": "0d82216f5982e68431b2105b9e0aa4e28395ff8a48572999bcc8ca9a55159d81"
+  }
+]

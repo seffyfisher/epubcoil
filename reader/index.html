@@ -6,6 +6,7 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
     <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
+    <link rel="stylesheet" href="./samples/shelf.css">
     <link rel="stylesheet" href="./reader.css" blocking="render">
   </template>
   <script>
@@ -110,6 +111,15 @@
               <path d="M19 12H5M12 19l-7-7 7-7"/>
             </svg>
           </span>
+        </button>
+
+        <button type="button" id="sample-shelf" class="demo-card" aria-haspopup="dialog">
+          <img src="./samples/covers/swing.png" alt="" width="38" height="57">
+          <span class="demo-card-text">
+            <b>ספרי ניסוי</b>
+            <small>יצירות מפרויקט בן־יהודה לפתיחה ולהורדה. נסו ניקוד, איורים, צלילים ועוד.</small>
+          </span>
+          <span class="demo-arrow" aria-hidden="true">←</span>
         </button>
 
         <p id="drop-note" class="drop-note">אפשר לגרור לכאן קובץ. הספרים והמסמכים נשמרים במכשיר בלבד.</p>

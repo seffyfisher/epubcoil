@@ -13,6 +13,18 @@ export class ShelfUI {
     $('add-folder-btn').addEventListener('click', folder);
     $('empty-add').addEventListener('click', files);
     $('empty-folder').addEventListener('click', folder);
+    const samples = async ({ currentTarget }) => {
+      this.toggleAddMenu(false);
+      const trigger = currentTarget === $('empty-samples') ? currentTarget : $('add-btn');
+      try {
+        const { showSamples } = await import('../../samples/shelf.js');
+        await showSamples(trigger, '3d', file => app.addFiles([file]));
+      } catch {
+        this.toast('לא ניתן לפתוח את ספרי הניסוי. בדקו את החיבור ונסו שוב.', 5000);
+      }
+    };
+    $('add-samples')?.addEventListener('click', samples);
+    $('empty-samples')?.addEventListener('click', samples);
 
     $('sort-btn').addEventListener('click', () => this.toggleArrangePop());
     const views = $('ap-view');
