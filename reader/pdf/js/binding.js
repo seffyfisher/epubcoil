@@ -173,7 +173,12 @@ void main() {
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(cameraPosition - vP);
   vec2 cm = vUv * face;
-  vec4 a = texture2D(art, vUv * artRepeat);
+  vec2 artUv = vUv * artRepeat;
+#ifdef STAMPED
+  // Scale the print about the spine's centre, independently of the cloth.
+  artUv += (1.0 - artRepeat) * 0.5;
+#endif
+  vec4 a = texture2D(art, artUv);
   vec3 base = tint * a.rgb;
 #ifdef TINTED
   base *= vTint;
@@ -248,8 +253,8 @@ void main() {
   vec2 slope = (s.rg * 2.0 - 1.0) * ${SLOPE.toFixed(1)} * feel.x * (1.0 - mix(0.8, 0.42, metal) * stamp) * (1.0 - flat1);
 #ifdef STAMPED
   // the edge of an impression, no finer than what a pixel shows
-  vec2 e = max(artPx, fwidth(vUv));
-  vec2 d = vec2(texture2D(art, vUv + vec2(e.x, 0.0)).a - texture2D(art, vUv - vec2(e.x, 0.0)).a, texture2D(art, vUv + vec2(0.0, e.y)).a - texture2D(art, vUv - vec2(0.0, e.y)).a);
+  vec2 e = max(artPx, fwidth(artUv));
+  vec2 d = vec2(texture2D(art, artUv + vec2(e.x, 0.0)).a - texture2D(art, artUv - vec2(e.x, 0.0)).a, texture2D(art, artUv + vec2(0.0, e.y)).a - texture2D(art, artUv - vec2(0.0, e.y)).a);
   slope -= 0.0035 * d / (2.0 * e * face);
 #endif
   // the face's own directions, from how its place changes across the picture

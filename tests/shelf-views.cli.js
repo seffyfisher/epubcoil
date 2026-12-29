@@ -21,7 +21,8 @@ async page => {
     const file = await getFile(src.id);
     for (let i = 0; i < 12; i++) {
       const id = 'shelf-fixture-' + i;
-      await addBook({ ...src, id, addedAt: Date.now() + i, title: 'ספר ' + i }, file, null);
+      const look = { ...src.look, coverMode: i % 2 ? 'modern' : 'cloth' };
+      await addBook({ ...src, id, look, addedAt: Date.now() + i, title: 'ספר ' + i }, file, null);
     }
     await a.loadLibrary(src.id);
     return a.shelf.entries.map(e => e.meta.id);
@@ -30,6 +31,18 @@ async page => {
     window.__folioApp.advance(2, 1 / 30);
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   });
+  // One pixel of lettering should occupy the same distance across and along
+  // the spine, even when the slot makes a thin book easier to tap.
+  const checkSpines = async label => check(await page.evaluate(() => {
+    const books = window.__folioApp.shelf.entries.filter(e => e.model);
+    return books.length > 1 && books.every(({ d, slot, mats }) => {
+      const { art, artRepeat } = mats.spine.uniforms;
+      const { width, height } = art.value.image;
+      const across = d.arc * slot.scale.z / width;
+      const along = d.Hc * slot.scale.y / height;
+      return artRepeat.value.x === 1 && Math.abs(across / along - 1) < 0.01;
+    });
+  }), label + ' preserves spine lettering proportions');
   const choose = async view => {
     await page.locator('#sort-btn').click();
     const label = page.locator('#ap-view label').filter({ has: page.locator('[value="' + view + '"]') });
@@ -37,6 +50,7 @@ async page => {
     else await label.click();
     await page.locator('#arrange-pop').waitFor({ state: 'hidden' });
     await settle();
+    await checkSpines(view);
     check(await page.evaluate(() => window.__folioApp.titles.group.visible) === (view === 'classic'), view + ' title visibility');
     check(await page.evaluate(v => window.__folioApp.shelf.view === v && localStorage.getItem('folio.shelfView') === v, view), view + ' preference');
   };
@@ -84,6 +98,7 @@ async page => {
   }), 'Aligned stack in reading order');
   await hit(0);
   check((await faces()).join() === ids[0], 'First tap stands up the chosen book');
+  await checkSpines('Raised book');
   check(await page.evaluate(() => !window.__folioApp.titles.group.visible), 'A raised stack book has no title above it');
   await hit(0);
   await page.waitForFunction(() => window.__folioApp.reader.phase === 'reading');
@@ -93,9 +108,12 @@ async page => {
   await page.waitForFunction(() => !window.__folioApp.reader.isOpen);
   await settle();
   check(!(await faces()).length, 'Closing restores the stack');
+  await checkSpines('Restored stack');
   await choose('tower');
   const shape = () => page.evaluate(() => window.__folioApp.shelf.entries.map(e => [e.x, e.shape.length, e.shape.turn]));
   const original = await shape();
+  const spineIds = () => page.evaluate(() => window.__folioApp.shelf.entries.map(e => e.tex?.spine.id));
+  const beforeScroll = await spineIds();
   check(new Set(original.map(x => x[0])).size > 10, 'Staggered tower');
   const { width, height } = page.viewportSize();
   if (touch) {
@@ -115,6 +133,7 @@ async page => {
   await page.waitForFunction(() => window.__folioApp.shelf.pTarget > 0);
   await settle();
   check(!(await faces()).length && JSON.stringify(await shape()) === JSON.stringify(original), 'Scroll moves the tower without changing the pile');
+  check(JSON.stringify(await spineIds()) === JSON.stringify(beforeScroll), 'Scrolling reuses spine textures');
   await page.context().setOffline(true);
   try {
     await page.reload();
