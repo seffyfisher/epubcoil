@@ -1,5 +1,5 @@
 // The interface's pictures: choices shown as the things themselves. The tools standing in the tray (rendered in Blender,
-// tools/blender/tray.py, and inked here), lights, papers and boards (photographs of this app: tools/ui), and a book's
+// tools/blender/tray.py, and inked here), lights and papers (photographs of this app: tools/ui), and a book's
 // own cover and spine, stamped by the same dies as the real ones (stamping.js).
 
 import { drawModernCover, drawModernBack, drawModernSpine } from '../../js/modern-cover.js';
@@ -13,7 +13,6 @@ const at = (name) => new URL(`../assets/ui/${name}.webp`, import.meta.url).href;
 /** One picture of a strip of `n`, as a style. */
 export const tile = (name, k, n) => `background-image:url(${at(name)});background-size:${n * 100}% 100%;background-position:${n > 1 ? (k / (n - 1)) * 100 : 0}% 0`;
 export const LIGHT_TILES = ['candle', 'oil', 'desk', 'fire', 'sun', 'rain'];
-export const BOARD_TILES = ['none', 'painted', 'oak', 'glass'];
 
 function load(name) {
   return new Promise((ok, no) => {

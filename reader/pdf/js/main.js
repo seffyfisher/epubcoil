@@ -21,7 +21,7 @@ import { importFiles, exportAnnotated, folderShelves, filesFromDrop } from './li
 import { fromFor, fromOf, relay } from './leaves.js';
 import { canvasToBlob, openPdf, renderPageToCanvas, samplePages, TONE_V } from './pdfdoc.js';
 import { COVER_V, analyseCover, coverCut, judgeCover } from './cover.js';
-import { GROUPS, ORDERS, layout as arrangeLayout, sortBooks, loadShelves, saveShelves, reconcileShelves, newShelfId, seedManualOrder, orderBetween } from './arrange.js';
+import { GROUPS, ORDERS, SHELF_VIEWS, layout as arrangeLayout, sortBooks, loadShelves, saveShelves, reconcileShelves, newShelfId, seedManualOrder, orderBetween } from './arrange.js';
 import { chooseLook, coverPicture, hexToRgb, luminance } from './textures.js';
 import { PaperMaps } from './papermaps.js';
 import { fromType, reliefOf, resolvePaper, loadLibraryPaper, saveLibraryPaper, loadLivingWear, saveLivingWear, loadStrongThrough, saveStrongThrough } from './paper.js';
@@ -154,7 +154,8 @@ class App {
     }
     this.initScene();
     this.ui = new UI(this);
-    this.shelf = new Shelf(this);
+    const view = pref('shelfView', 'classic');
+    this.shelf = new Shelf(this, SHELF_VIEWS.some(v => v.key === view) ? view : 'classic');
     this.reader = new Reader(this);
     this.lighting = new Lighting(this);
     this.magnifier = new Loupe();
@@ -536,11 +537,18 @@ class App {
   arrangeLabel() {
     const g = GROUPS.find((x) => x.key === this.group) || GROUPS[0];
     const o = ORDERS.find((x) => x.key === this.sort) || ORDERS[0];
-    return `${g.title} · ${o.short}${this.reverse ? ' ↓' : ''}`;
+    const view = SHELF_VIEWS.find(v => v.key === this.shelf.view);
+    return `${view.label} · ${g.title} · ${o.short}${this.reverse ? ' ↓' : ''}`;
   }
 
-  /** Change how the books stand: { group, order, reverse, plank }. The books glide to their new places. */
+  /** Change how the books stand: { view, group, order, reverse, plank }. */
   async setArrangement(patch) {
+    if (!this.reader.isOpen && SHELF_VIEWS.some(v => v.key === patch.view)) {
+      this.pending = null;
+      this.clearPeek();
+      this.shelf.setView(patch.view);
+      setPref('shelfView', patch.view);
+    }
     if (patch.plank) {
       this.plank = patch.plank;
       setPref('plank', this.plank);
@@ -831,10 +839,10 @@ class App {
     const e = this.shelf.entries[this.shelf.selected];
     if (!e) return;
     this.ui.closePanel();
-    if (Math.abs(this.shelf.p - this.shelf.selected) > 0.02 || Math.abs(e.yaw) > 0.05) {
+    if (e.fromPose || Math.abs(this.shelf.p - this.shelf.selected) > 0.02 || Math.abs(e.yaw) > 0.05) {
       // let the book finish turning face-out first
       this.pending = { id: e.meta.id };
-      this.shelf.select(this.shelf.selected);
+      this.shelf.select(this.shelf.selected, { reveal: true });
       return;
     }
     this.reader.open(e);
@@ -858,6 +866,7 @@ class App {
   }
 
   async onReaderClosed(entry) {
+    this.shelf.reveal();
     if (this.magnifier.enabled) this.toggleMagnifier();
     if (this.theme === 'color') this.setTheme(this.shelf.entries[this.shelf.selected]?.look);
     if (await this.lay(entry.meta)) await store.putBook(entry.meta).catch(() => {});
@@ -1461,7 +1470,7 @@ class App {
       if (beside && this.reader.gesture) this.reader.gesture.quiet = true;
       return;
     }
-    const sp = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: false, lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0, type: e.pointerType, axis: null, lift: false };
+    const sp = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: false, lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0, type: e.pointerType, row: false, lift: false };
     this.shelfPointer = sp;
     // press and hold a book to lift it and carry it to a new place
     clearTimeout(this.liftTimer);
@@ -1515,21 +1524,22 @@ class App {
       sp.ly = e.clientY;
       sp.lt = now;
       if (sp.lift) {
-        this.shelf.liftMove(e.clientX);
+        this.shelf.liftMove(e.clientX, e.clientY);
         return;
       }
       if (!sp.moved && Math.hypot(dx, dy) > 6) {
         sp.moved = true;
         clearTimeout(this.liftTimer);
         this.clearPeek();
-        // up and down moves between the bookcase's shelves; sideways browses
-        sp.axis = this.shelf.mode === 'case' && Math.abs(dy) > Math.abs(dx) * 1.2 ? 'y' : 'x';
-        if (sp.axis === 'y') this.shelf.rowDragStart();
+        this.pending = null;
+        const vertical = Math.abs(dy) > Math.abs(dx) * 1.2;
+        sp.row = this.shelf.mode === 'case' && (this.shelf.tower ? !vertical : vertical);
+        if (sp.row) this.shelf.rowDragStart();
         else this.shelf.dragStart();
       }
       if (sp.moved) {
-        if (sp.axis === 'y') this.shelf.rowDragMove(dy);
-        else this.shelf.dragMove(dx);
+        if (sp.row) this.shelf.rowDragMove(this.shelf.tower ? dx : dy);
+        else this.shelf.dragMove(this.shelf.tower ? dy : dx);
       }
       return;
     }
@@ -1558,8 +1568,8 @@ class App {
     }
     if (sp.moved) {
       const still = performance.now() - sp.lt > 80;
-      if (sp.axis === 'y') this.shelf.rowDragEnd(still ? 0 : sp.vy);
-      else this.shelf.dragEnd(still ? 0 : sp.vx);
+      if (sp.row) this.shelf.rowDragEnd(still ? 0 : this.shelf.tower ? sp.vx : sp.vy);
+      else this.shelf.dragEnd(still ? 0 : this.shelf.tower ? sp.vy : sp.vx);
       return;
     }
     if (e.type === 'pointercancel') return;
@@ -1570,7 +1580,8 @@ class App {
     if (fh) return void this.flagTap(fh, 'shelf');
     this.clearPeek();
     const hit = this.shelf.pick(this.ndc(e.clientX, e.clientY));
-    if (!hit) return;
+    this.pending = null;
+    if (!hit) return this.shelf.reveal();
     if (hit.tab) return void this.shelf.select(hit.tab.section.from);
     if (hit.plate) return void this.ui.openShelfPanel(hit.plate.row);
     if (hit.entry.row !== this.shelf.r) {
@@ -1579,8 +1590,10 @@ class App {
       return;
     }
     const i = this.shelf.entryIndex(hit.entry);
-    if (i === this.shelf.selected && Math.abs(hit.entry.yaw) < 0.3) this.openSelected();
-    else this.shelf.select(i);
+    // A second tap during the turn should open the same title once it settles.
+    if (this.shelf.view === 'covers' || this.shelf.revealed === hit.entry.meta.id) this.openBookById(hit.entry.meta.id);
+    else if (!this.shelf.spinesOnly && i === this.shelf.selected && Math.abs(hit.entry.yaw) < 0.3) this.openSelected();
+    else this.shelf.select(i, { reveal: true });
   }
 
   /** A carried book was put down: give it its place in your own order. */
@@ -1627,11 +1640,13 @@ class App {
       this.reader.wheel(e);
       return;
     }
-    // in the bookcase, a vertical wheel moves between shelves (one shelf per gesture)
-    if (this.shelf.mode === 'case' && Math.abs(e.deltaY) > Math.abs(e.deltaX) * 1.5) {
+    this.pending = null;
+    // A tower reserves vertical gestures for the books and horizontal ones for shelves.
+    const [across, along] = this.shelf.tower ? [e.deltaX, e.deltaY] : [e.deltaY, e.deltaX];
+    if (this.shelf.mode === 'case' && Math.abs(across) > Math.abs(along) * 1.5) {
       const now = performance.now();
-      if (Math.abs(e.deltaY) > 4 && now - (this.rowWheelT || 0) > 380) this.shelf.stepRow(e.deltaY > 0 ? 1 : -1);
-      if (Math.abs(e.deltaY) > 4) this.rowWheelT = now;
+      if (Math.abs(across) > 4 && now - (this.rowWheelT || 0) > 380) this.shelf.stepRow(across > 0 ? 1 : -1);
+      if (Math.abs(across) > 4) this.rowWheelT = now;
       return;
     }
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -1665,6 +1680,10 @@ class App {
     if (e.key === 'Escape') {
       if (this.ui.escape()) return;
       if (this.peek) return this.clearPeek();
+      if (!this.reader.isOpen) {
+        this.pending = null;
+        this.shelf.reveal();
+      }
       if (this.magnifier.enabled && this.reader.isOpen) return this.toggleMagnifier();
     }
     if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f')) {
@@ -1687,18 +1706,20 @@ class App {
       if (this.reader.key(e)) e.preventDefault();
       return;
     }
+    if (e.key.startsWith('Arrow')) this.pending = null;
     switch (e.key) {
       case 'ArrowRight':
-        this.shelf.step(1);
-        e.preventDefault();
-        break;
       case 'ArrowLeft':
-        this.shelf.step(-1);
+        if (this.shelf.tower && this.shelf.mode === 'case') this.shelf.stepRow(e.key === 'ArrowRight' ? 1 : -1);
+        else this.shelf.step(e.key === 'ArrowRight' ? 1 : -1);
         e.preventDefault();
         break;
       case 'ArrowDown':
       case 'ArrowUp':
-        if (this.shelf.mode === 'case') {
+        if (this.shelf.tower) {
+          this.shelf.step(e.key === 'ArrowDown' ? 1 : -1);
+          e.preventDefault();
+        } else if (this.shelf.mode === 'case') {
           this.shelf.stepRow(e.key === 'ArrowDown' ? 1 : -1);
           e.preventDefault();
         }
@@ -1775,7 +1796,7 @@ class App {
     // pending open once the shelf has settled
     if (this.pending && this.pending.id && !this.pending.page && !this.reader.isOpen) {
       const e = this.shelf.entries[this.shelf.selected];
-      if (e && e.meta.id === this.pending.id && Math.abs(this.shelf.p - this.shelf.selected) < 0.02 && Math.abs(e.yaw) < 0.04) {
+      if (e && !e.fromPose && e.meta.id === this.pending.id && Math.abs(this.shelf.p - this.shelf.selected) < 0.02 && Math.abs(e.yaw) < 0.04) {
         const at = this.pending.at ?? null;
         this.pending = null;
         this.reader.open(e, { at });

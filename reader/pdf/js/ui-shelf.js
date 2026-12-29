@@ -1,6 +1,6 @@
 // Adding books, and how they stand: grouped, in which order, on which of your own shelves.
 import { ICON, nameIt } from './icons.js';
-import { GROUPS, ORDERS } from './arrange.js';
+import { GROUPS, ORDERS, SHELF_VIEWS } from './arrange.js';
 import { $, choose, esc, typing } from './ui-common.js';
 
 export class ShelfUI {
@@ -15,6 +15,18 @@ export class ShelfUI {
     $('empty-folder').addEventListener('click', folder);
 
     $('sort-btn').addEventListener('click', () => this.toggleArrangePop());
+    const views = $('ap-view');
+    views.insertAdjacentHTML('beforeend', SHELF_VIEWS.map(({ key, label, icon, hint }) =>
+      `<label title="${esc(hint)}"><input type="radio" name="shelf-view" value="${key}">${ICON[icon]}${esc(label)}</label>`
+    ).join(''));
+    views.addEventListener('change', (e) => app.setArrangement({ view: e.target.value }));
+    views.addEventListener('click', (e) => {
+      if (e.target.matches('input') && !app.tabbing) this.closePopovers();
+    });
+    views.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === 'Escape') this.closePopovers();
+      e.stopPropagation();
+    });
     const menu = (box, list, attr) =>
       box.insertAdjacentHTML('beforeend', list.map((o) => `<button type="button" role="radio" data-${attr}="${o.key}">${ICON.check}<span>${esc(o.label)}</span></button>`).join(''));
     menu($('ap-group'), GROUPS, 'group');
@@ -39,6 +51,7 @@ export class ShelfUI {
   }
 
   setSortLabel(label) {
+    document.body.dataset.shelfView = this.app.shelf.view;
     nameIt($('sort-btn'), `סידור המדף: ${label}`);
   }
 
@@ -50,6 +63,7 @@ export class ShelfUI {
 
   syncArrangePop() {
     const app = this.app;
+    $('ap-view').querySelector(`input[value="${app.shelf.view}"]`).checked = true;
     choose($('ap-group'), 'group', app.group);
     choose($('ap-order'), 'order', app.sort);
     for (const b of $('ap-order').querySelectorAll('[data-order]')) {

@@ -499,6 +499,75 @@ body[data-mode='reading'][data-chrome='hidden'][data-tool] #tray-mini {
 }
 #arrange-pop {
   padding: 8px;
+  width: 354px;
+}
+#arrange-pop .cols > div {
+  flex: 1;
+}
+@media (min-width: 350px) {
+  #arrange-pop .cols {
+    flex-direction: row;
+  }
+  #arrange-pop .menu button {
+    padding-inline: 10px 4px;
+    gap: 6px;
+  }
+}
+/* In a tall pile the spines pass under the toolbar. */
+body[data-mode='shelf'][data-shelf-view='tower'] :is(.cap, #bar-name, #back-to-reader) {
+  background: var(--panel);
+  box-shadow: var(--lift);
+}
+@media (min-width: 621px) {
+  body[data-mode='shelf'][data-shelf-view='tower'] #back-to-reader {
+    box-shadow: none;
+  }
+}
+#ap-view {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  border: 0;
+  border-bottom: 1px solid var(--fill2);
+  margin: 0 0 6px;
+  padding: 4px 0 10px;
+  min-width: 0;
+}
+#ap-view legend {
+  padding: 5px 10px;
+  color: var(--text2);
+  font-size: 13px;
+}
+#ap-view label {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 9px 0 7px;
+  border-radius: 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+#ap-view svg {
+  width: 25px;
+  height: 25px;
+}
+#ap-view input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+#ap-view label:hover {
+  background: var(--fill);
+}
+#ap-view label:has(:checked) {
+  background: var(--fg);
+  color: var(--panel);
+  font-weight: 700;
+}
+#ap-view label:has(:focus-visible) {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
 }
 #ap-shelves {
   margin-top: 8px;
@@ -544,22 +613,115 @@ body[data-mode='reading'][data-chrome='hidden'][data-tool] #tray-mini {
 }
 .room {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 8px;
+}
+.room, .board-picker {
+  font-size: 15px;
+  font-weight: 700;
+  border-top: 1px solid var(--fill2);
+  padding-top: 14px;
 }
 .swatches {
   display: flex;
   flex-wrap: wrap;
   gap: 9px;
 }
-#lp-board {
-  gap: 8px;
+.board-picker {
+  margin-top: 16px;
 }
-#lp-board .pic {
-  width: 42px;
-  height: 34px;
-  border-radius: 9px;
+#lp-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin-top: 10px;
+}
+#lp-board button {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  border-radius: 12px;
+  font-weight: 400;
+  text-align: center;
+}
+#lp-board [aria-checked='true'] {
+  font-weight: 700;
+}
+.board-sample {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 62px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #0002;
+}
+#lp-board [aria-checked='true'] .board-sample {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+.board-check {
+  display: none;
+  position: absolute;
+  inset: 6px 6px auto auto;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--panel);
+  box-shadow: 0 0 0 1px var(--panel);
+}
+.board-check svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.7;
+}
+[aria-checked='true'] .board-check {
+  display: block;
+}
+/* Close-ups of the surface and front edge, using the WebGL board's own oak grain. */
+[data-board='oak'] .board-sample {
+  background: linear-gradient(#54270630, transparent 65%, #ffce8b33), url(../assets/oak.webp) 50% 55% / 154% auto;
+}
+.board-sample::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 18%;
+}
+[data-board='oak'] .board-sample::after {
+  background: linear-gradient(#ffe6b984, #33140050 24%, #2a0e0066), url(../assets/oak.webp) 15% bottom / 135% auto;
+}
+[data-board='glass'] .board-sample {
+  background:
+    linear-gradient(126deg, transparent 24%, #fff9 25% 33%, transparent 34% 37%, #fffb 38% 40%, transparent 41% 70%, #fff6 72%, transparent 90%),
+    linear-gradient(165deg, #caedea, #84b5ba 48%, #e8f7f3 85%);
+}
+[data-board='glass'] .board-sample::after {
+  background: linear-gradient(125deg, transparent 20%, #fff8 23%, transparent 36%),
+    linear-gradient(#fff 8%, #96dacb 18%, #287562 52%, #7cbaa9 78%, #dffff6 91%, #679588);
+}
+[data-board='painted'] .board-sample {
+  background: linear-gradient(115deg, #c9c5b9, #fbfaf3 41%, #dedbcf 87%);
+}
+[data-board='painted'] .board-sample::after {
+  background: linear-gradient(#fff, #bab5a8 24%, #d7d3c8 78%, #7c7263 85%, #514433);
+}
+body[data-theme='dark'] [data-board='painted'] .board-sample {
+  filter: brightness(0.24);
+}
+[data-board='none'] .board-sample {
+  background: var(--fill);
+  box-shadow: none;
+  border: 1px dashed var(--text2);
+}
+[data-board='none'] .board-sample::after {
+  position: static;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--text2);
+  background: linear-gradient(135deg, transparent 46%, var(--text2) 47% 53%, transparent 54%);
 }
 .dot {
   width: 34px;

@@ -18,7 +18,7 @@ import { openPdf, renderQueue, readOutline } from './pdfdoc.js';
 import * as pagestore from './pagestore.js';
 import { canvasTexture, standInPage } from './textures.js';
 import * as store from './store.js';
-import { DEG, _N, _P, _T, _U, _e, _m, _q, _v, _w } from './reader-common.js';
+import { DEG, _N, _P, _T, _U, _m, _q, _v, _w } from './reader-common.js';
 import { ReaderFit } from './reader-fit.js';
 import { Pages } from './pages.js';
 import { Turning } from './turning.js';
@@ -345,7 +345,7 @@ export class Reader {
   shelfPose(out) {
     const slot = this.entry.slot;
     out.pos.copy(slot.position);
-    out.quat.setFromEuler(_e.set(0, slot.rotation.y, 0));
+    out.quat.copy(slot.quaternion);
     out.scale = slot.scale.x;
     return out;
   }

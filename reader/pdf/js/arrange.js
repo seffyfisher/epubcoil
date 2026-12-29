@@ -16,6 +16,14 @@
 import { readTo } from './leaves.js';
 import { hexToRgb } from './textures.js';
 
+export const SHELF_VIEWS = [
+  { key: 'classic', label: 'רגילה', icon: 'featured', hint: 'הספר במרכז פונה אליך' },
+  { key: 'stack', label: 'ערמה', icon: 'stack', hint: 'ספרים שוכבים זה על זה, לחיצה מעמידה ספר' },
+  { key: 'tower', label: 'מגדל', icon: 'tower', hint: 'ערמה חופשית בגלילה לגובה' },
+  { key: 'covers', label: 'כריכות', icon: 'covers', hint: 'כל הכריכות פונות קדימה' },
+  { key: 'spines', label: 'שדרות', icon: 'spines', hint: 'שדרות בלבד עד שלוחצים על ספר' },
+];
+
 export const GROUPS = [
   { key: 'none', label: 'ללא', title: 'כל הספרייה' },
   { key: 'author', label: 'לפי מחבר', title: 'לפי מחבר' },
