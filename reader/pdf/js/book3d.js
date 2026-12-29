@@ -531,14 +531,21 @@ export function ageBookMaterials(mats, r, seed, d) {
   u.page.value.set(d.Wp, d.Hp, seed);
 }
 
-/** Recolour / change the binding of a material set in place. */
-export function restyleBookMaterials(mats, look, plain) {
-  const kind = bindingKind(look);
-  const cloth = new THREE.Color(look.cloth);
-  for (const k of ['cover', 'back', 'endpaper', 'cloth', 'spine']) setBindingKind(mats[k], kind);
-  for (const k of ['endpaper', 'cloth']) mats[k].color.copy(cloth);
-  if (plain || !['modern', 'cloth'].includes(look.coverMode)) mats.back.color.copy(cloth);
-  if (plain) mats.cover.color.copy(cloth);
+/** The turned-in edges and the silk share the dye that shows through a worn print. */
+export function tintBinding(mats, color) {
+  const cloth = mats.cloth.color.set(color);
+  mats.endpaper.color.copy(cloth);
   for (const k of ['cover', 'back', 'cloth', 'spine']) mats[k].uniforms.dye.value.copy(cloth);
   setBindingArt(mats.headband, headbandTexture(cloth));
+}
+
+/** Changing material alone keeps the current print's dye. */
+export function restyleBookMaterials(mats, look, plain) {
+  const kind = bindingKind(look);
+  for (const k of ['cover', 'back', 'endpaper', 'cloth', 'spine']) setBindingKind(mats[k], kind);
+  if (plain) {
+    tintBinding(mats, look.cloth);
+    mats.back.color.set(look.cloth);
+    mats.cover.color.set(look.cloth);
+  }
 }
